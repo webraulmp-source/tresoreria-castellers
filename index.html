@@ -1,0 +1,744 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
+<html>
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <meta http-equiv="Content-Style-Type" content="text/css">
+  <title></title>
+  <meta name="Generator" content="Cocoa HTML Writer">
+  <meta name="CocoaVersion" content="2575.7">
+  <style type="text/css">
+    p.p1 {margin: 0.0px 0.0px 0.0px 0.0px; font: 12.0px Helvetica}
+    p.p2 {margin: 0.0px 0.0px 0.0px 0.0px; font: 12.0px Helvetica; min-height: 14.0px}
+  </style>
+</head>
+<body>
+<p class="p1">&lt;!DOCTYPE html&gt;</p>
+<p class="p1">&lt;html lang="ca"&gt;</p>
+<p class="p1">&lt;head&gt;</p>
+<p class="p1">&lt;meta charset="UTF-8"&gt;</p>
+<p class="p1">&lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;</p>
+<p class="p1">&lt;meta name="theme-color" content="#6B1C23"&gt;</p>
+<p class="p1">&lt;title&gt;Tresoreria - Castellers de Castellar&lt;/title&gt;</p>
+<p class="p1">&lt;script src="https://unpkg.com/react@18/umd/react.production.min.js"&gt;&lt;/script&gt;</p>
+<p class="p1">&lt;script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"&gt;&lt;/script&gt;</p>
+<p class="p1">&lt;script src="https://unpkg.com/@babel/standalone/babel.min.js"&gt;&lt;/script&gt;</p>
+<p class="p1">&lt;style&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>*{margin:0;padding:0;box-sizing:border-box;}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;background:#f5f5f5;}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>input,select,textarea,button{font-family:inherit;}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>::-webkit-scrollbar{width:6px;height:6px;}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>::-webkit-scrollbar-thumb{background:#6B1C23;border-radius:3px;}</p>
+<p class="p1">&lt;/style&gt;</p>
+<p class="p1">&lt;/head&gt;</p>
+<p class="p1">&lt;body&gt;</p>
+<p class="p1">&lt;div id="root"&gt;&lt;/div&gt;</p>
+<p class="p1">&lt;script type="text/babel"&gt;</p>
+<p class="p1">const { useState, useEffect, useCallback } = React;</p>
+<p class="p2"><br></p>
+<p class="p1">// ── Constants ──────────────────────────────────────────────</p>
+<p class="p1">const PAYMENT_METHODS = ['Efectiu','Transferència','Targeta','Rebut domiciliat'];</p>
+<p class="p1">const DEFAULT_CATEGORIES = [</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Quotes Socis','Actuacions','Subvencions','Esdeveniments','Canalla',</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Paradeta','Loteria','Patrocinadors','Tallers','Tresoreria',</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Condicionament Local','Autocars','Camises, samarretes','Patrimoni',</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Cascos, fundes','Material músics','Seguretat','Ambulancia',</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Despeses representació','Obsequis','Donacions','Nouvinguts',</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Internet, Web i Mòbil','Copisteria, Difusió Colla','Assegurances','Altres'</p>
+<p class="p1">];</p>
+<p class="p1">const CALENDARI_INICIAL = [</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{id:'e1', data:'2026-03-07', nom:'Participació als 100 pilars per al centenari dels Nens del Vendrell', lloc:'Davant monument al 4d8. El Vendrell', tipus:'collaboracio', hora:'17:00h'},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{id:'e2', data:'2026-03-14', nom:'Col·laboració Vilabarrakes', lloc:'Espai Tolrà (Castellar del Vallès)', tipus:'collaboracio', hora:'17:15h'},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{id:'e3', data:'2026-03-15', nom:'Diada Estrella Damm', lloc:'Barcelona', tipus:'foracastellar', hora:'12:00h'},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{id:'e4', data:'2026-03-21', nom:'Pilars a les residències', lloc:'Castellar del Vallès', tipus:'castellar', hora:'10:30h'},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{id:'e5', data:'2026-03-22', nom:'Diada aniversari Esperxats', lloc:'Plaça Major (Banyoles)', tipus:'foracastellar', hora:'12:00h'},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{id:'e6', data:'2026-04-11', nom:'Col·laboració Suma+', lloc:'Castellar del Vallès', tipus:'collaboracio', hora:''},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{id:'e7', data:'2026-04-12', nom:'Diada Castellers del Foix de Cubelles', lloc:'Cubelles', tipus:'foracastellar', hora:'12:00h'},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{id:'e8', data:'2026-04-26', nom:'Diada Aniversari Capgirat', lloc:"Plaça d'El Mirador (Castellar)", tipus:'castellar', hora:'12:00h'},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{id:'e9', data:'2026-05-17', nom:'Aplec Castellar Vell', lloc:'Castellar Vell', tipus:'castellar', hora:'mati'},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{id:'e10',data:'2026-05-24', nom:"Diada Castellers de l'Adroc", lloc:'Sant Andreu de la Barca', tipus:'foracastellar', hora:'12:00h'},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{id:'e11',data:'2026-06-07', nom:'Diada aniv. Castellers Sta. Coloma', lloc:'Plaça de la Vila (Sta. Coloma de Gramanet)', tipus:'foracastellar', hora:'12:00h'},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{id:'e12',data:'2026-07-04', nom:'Diada de la Bolera', lloc:'Plaça Moreu (Caldes de Montbui)', tipus:'foracastellar', hora:'17:30h'},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{id:'e13',data:'2026-08-18', nom:'Festa Major Sant Feliu del Racó', lloc:'Sant Feliu del Racó', tipus:'foracastellar', hora:'17:30h'},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{id:'e14',data:'2026-09-05', nom:'Festa Major Sant Quirze', lloc:'Sant Quirze del Vallès', tipus:'foracastellar', hora:'17:00h'},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{id:'e15',data:'2026-09-06', nom:'Col·laboració a Les Arenes', lloc:'Les Arenes', tipus:'collaboracio', hora:'mati migdia'},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{id:'e16',data:'2026-09-11', nom:'Seguici de Festa Major', lloc:'Castellar del Vallès', tipus:'castellar', hora:'18:00h'},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{id:'e17',data:'2026-09-12', nom:'Festa Major Castellar', lloc:"Plaça d'El Mirador (Castellar)", tipus:'castellar', hora:'17:30h'},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{id:'e18',data:'2026-10-12', nom:'Fira del Bolet de Llagostera', lloc:'Plaça de Catalunya (Llagostera)', tipus:'foracastellar', hora:'12:00h'},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{id:'e19',data:'2026-10-17', nom:"Diada Xerrics d'Olot", lloc:'Plaça Rector Ferrer (Olot)', tipus:'foracastellar', hora:'17:30h'},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{id:'e20',data:'2026-10-25', nom:'Diada de la colla', lloc:'Espai Tolrà (Castellar)', tipus:'castellar', hora:'12:00h'},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{id:'e21',data:'2026-11-15', nom:'Diada Salats de Suria', lloc:'Plaça de la Serradora (Súria)', tipus:'foracastellar', hora:'12:00h'},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{id:'e22',data:'2026-01-24', nom:'Assemblea General Ordinària', lloc:"Sala d'Actes del Mirador", tipus:'altres', hora:'18:00h'},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{id:'e23',data:'2026-09-27', nom:'Concurs de Castells (fase)', lloc:'Torredembarra', tipus:'foracastellar', hora:''},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{id:'e24',data:'2026-10-04', nom:'Concurs de Castells', lloc:'Tarragona', tipus:'foracastellar', hora:''},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>{id:'e25',data:'2026-11-21', nom:'Possible Sopar de Gala', lloc:'Sala Blava (Espai Tolrà)', tipus:'altres', hora:''},</p>
+<p class="p1">];</p>
+<p class="p1">const TIPUS_COLOR = {</p>
+<p class="p1"><span class="Apple-converted-space">  </span>castellar:<span class="Apple-converted-space">    </span>{bg:'#8B1C23', label:'Actuació a Castellar'},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>foracastellar:{bg:'#2d7a9a', label:'Actuació fora de Castellar'},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>collaboracio: {bg:'#c97d20', label:'Col·laboració'},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>altres: <span class="Apple-converted-space">      </span>{bg:'#7c3aed', label:'Altres'},</p>
+<p class="p1">};</p>
+<p class="p1">const DEFAULT_BUDGET = {</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Quotes Socis': <span class="Apple-converted-space">      </span>{income:3000,<span class="Apple-converted-space">  </span>expense:0},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Actuacions': <span class="Apple-converted-space">        </span>{income:2000,<span class="Apple-converted-space">  </span>expense:0},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Subvencions':<span class="Apple-converted-space">        </span>{income:3500,<span class="Apple-converted-space">  </span>expense:0},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Esdeveniments':<span class="Apple-converted-space">      </span>{income:5000,<span class="Apple-converted-space">  </span>expense:5000},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Canalla':<span class="Apple-converted-space">            </span>{income:200, <span class="Apple-converted-space">  </span>expense:1500},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Paradeta': <span class="Apple-converted-space">          </span>{income:2500,<span class="Apple-converted-space">  </span>expense:800},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Loteria':<span class="Apple-converted-space">            </span>{income:6300,<span class="Apple-converted-space">  </span>expense:5500},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Patrocinadors':<span class="Apple-converted-space">      </span>{income:2500,<span class="Apple-converted-space">  </span>expense:0},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Tallers':<span class="Apple-converted-space">            </span>{income:0, <span class="Apple-converted-space">    </span>expense:0},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Tresoreria': <span class="Apple-converted-space">        </span>{income:0, <span class="Apple-converted-space">    </span>expense:0},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Condicionament Local':<span class="Apple-converted-space">      </span>{income:0, expense:100},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Autocars':<span class="Apple-converted-space">                  </span>{income:0, expense:7000},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Camises, samarretes': <span class="Apple-converted-space">      </span>{income:0, expense:1000},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Patrimoni': <span class="Apple-converted-space">                </span>{income:0, expense:500},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Cascos, fundes':<span class="Apple-converted-space">            </span>{income:0, expense:300},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Material músics': <span class="Apple-converted-space">          </span>{income:0, expense:200},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Seguretat': <span class="Apple-converted-space">                </span>{income:0, expense:100},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Ambulancia':<span class="Apple-converted-space">                </span>{income:0, expense:300},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Despeses representació':<span class="Apple-converted-space">    </span>{income:0, expense:150},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Obsequis':<span class="Apple-converted-space">                  </span>{income:0, expense:0},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Donacions': <span class="Apple-converted-space">                </span>{income:0, expense:100},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Nouvinguts':<span class="Apple-converted-space">                </span>{income:0, expense:100},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Internet, Web i Mòbil': <span class="Apple-converted-space">    </span>{income:0, expense:350},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Copisteria, Difusió Colla': {income:0, expense:700},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Assegurances':<span class="Apple-converted-space">              </span>{income:0, expense:1300},</p>
+<p class="p1"><span class="Apple-converted-space">  </span>'Altres':<span class="Apple-converted-space">                    </span>{income:0, expense:0},</p>
+<p class="p1">};</p>
+<p class="p1">const CAPITAL_INICIAL = 10786.01;</p>
+<p class="p1">const MONTH_NAMES = ['Gener','Febrer','Març','Abril','Maig','Juny','Juliol','Agost','Setembre','Octubre','Novembre','Desembre'];</p>
+<p class="p1">const STORAGE_KEY = 'tresoreria-castellers-2026';</p>
+<p class="p1">const EMPTY_EV = {data:'', nom:'', lloc:'', tipus:'castellar', hora:''};</p>
+<p class="p2"><br></p>
+<p class="p1">// ── Helpers ──────────────────────────────────────────────</p>
+<p class="p1">function fmt(n){ return `${Number(n).toLocaleString('ca-ES',{minimumFractionDigits:2,maximumFractionDigits:2})} €`; }</p>
+<p class="p1">function today(){ return new Date().toISOString().split('T')[0]; }</p>
+<p class="p2"><br></p>
+<p class="p1">function load(key, def){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : def; } catch(e){ return def; }</p>
+<p class="p1">}</p>
+<p class="p1">function save(key, val){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>try { localStorage.setItem(key, JSON.stringify(val)); } catch(e){ console.error(e); }</p>
+<p class="p1">}</p>
+<p class="p2"><br></p>
+<p class="p1">// ── App ──────────────────────────────────────────────────</p>
+<p class="p1">function App(){</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [view, setView] <span class="Apple-converted-space">          </span>= useState('dashboard');</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [transactions, setTxns] <span class="Apple-converted-space">  </span>= useState(() =&gt; load(STORAGE_KEY+'-txns', []));</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [budget, setBudget] <span class="Apple-converted-space">      </span>= useState(() =&gt; load(STORAGE_KEY+'-budget', DEFAULT_BUDGET));</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [categories, setCats] <span class="Apple-converted-space">    </span>= useState(() =&gt; load(STORAGE_KEY+'-cats', DEFAULT_CATEGORIES));</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [cashBalances, setCash] <span class="Apple-converted-space">  </span>= useState(() =&gt; load(STORAGE_KEY+'-cash', {}));</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [calendari, setCal] <span class="Apple-converted-space">      </span>= useState(() =&gt; load(STORAGE_KEY+'-cal', CALENDARI_INICIAL));</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [lastSaved, setLastSaved] = useState(null);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>// Form</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [txType, setTxType] <span class="Apple-converted-space">      </span>= useState('expense');</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [amount, setAmount] <span class="Apple-converted-space">      </span>= useState('');</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [category, setCategory] <span class="Apple-converted-space">  </span>= useState('');</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [payMethod, setPayMethod] = useState('');</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [date, setDate] <span class="Apple-converted-space">          </span>= useState(today());</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [desc, setDesc] <span class="Apple-converted-space">          </span>= useState('');</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [attachments, setAtts]<span class="Apple-converted-space">    </span>= useState([]);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [linkedEv, setLinkedEv] <span class="Apple-converted-space">  </span>= useState('');</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>// Cashflow</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const now = new Date();</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [cashMonth, setCashMonth] = useState(`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [openingInput, setOpeningInput] = useState('');</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>// Settings</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [settingsTab, setSettingsTab] = useState('categories');</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [newCat, setNewCat] <span class="Apple-converted-space">      </span>= useState('');</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [editEv, setEditEv] <span class="Apple-converted-space">      </span>= useState(null);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [evForm, setEvForm] <span class="Apple-converted-space">      </span>= useState(EMPTY_EV);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>// Modals</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [modalAtt, setModalAtt] <span class="Apple-converted-space">  </span>= useState(null);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const [modalEv, setModalEv] <span class="Apple-converted-space">    </span>= useState(null);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>// Persist helpers</p>
+<p class="p1"><span class="Apple-converted-space">  </span>function updTxns(v) { setTxns(v); save(STORAGE_KEY+'-txns', v); stamp(); }</p>
+<p class="p1"><span class="Apple-converted-space">  </span>function updBudget(v){ setBudget(v); save(STORAGE_KEY+'-budget', v); stamp(); }</p>
+<p class="p1"><span class="Apple-converted-space">  </span>function updCats(v)<span class="Apple-converted-space">  </span>{ setCats(v);<span class="Apple-converted-space">  </span>save(STORAGE_KEY+'-cats', v); <span class="Apple-converted-space">  </span>stamp(); }</p>
+<p class="p1"><span class="Apple-converted-space">  </span>function updCash(v)<span class="Apple-converted-space">  </span>{ setCash(v);<span class="Apple-converted-space">  </span>save(STORAGE_KEY+'-cash', v); <span class="Apple-converted-space">  </span>stamp(); }</p>
+<p class="p1"><span class="Apple-converted-space">  </span>function updCal(v) <span class="Apple-converted-space">  </span>{ setCal(v); <span class="Apple-converted-space">  </span>save(STORAGE_KEY+'-cal', v);<span class="Apple-converted-space">    </span>stamp(); }</p>
+<p class="p1"><span class="Apple-converted-space">  </span>function stamp(){ setLastSaved(new Date().toLocaleTimeString('ca-ES')); }</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>// Calendar CRUD</p>
+<p class="p1"><span class="Apple-converted-space">  </span>function openNewEv(){ setEvForm(EMPTY_EV); setEditEv('new'); }</p>
+<p class="p1"><span class="Apple-converted-space">  </span>function openEditEv(e, ev){ ev.stopPropagation(); setEvForm({...e}); setEditEv(e); }</p>
+<p class="p1"><span class="Apple-converted-space">  </span>function saveEv(){</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if(!evForm.data||!evForm.nom.trim()){alert('La data i el nom són obligatoris');return;}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const v = editEv==='new'</p>
+<p class="p1"><span class="Apple-converted-space">      </span>? [...calendari, {...evForm, nom:evForm.nom.trim(), lloc:evForm.lloc.trim(), id:`e${Date.now()}`}]</p>
+<p class="p1"><span class="Apple-converted-space">      </span>: calendari.map(e=&gt;e.id===editEv.id?{...evForm,nom:evForm.nom.trim(),lloc:evForm.lloc.trim(),id:e.id}:e);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>updCal(v); setEditEv(null);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>function deleteEv(id, ev){</p>
+<p class="p1"><span class="Apple-converted-space">    </span>ev.stopPropagation();</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if(window.confirm('Segur que vols eliminar aquest esdeveniment?')) updCal(calendari.filter(e=&gt;e.id!==id));</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>// Totals</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const income <span class="Apple-converted-space">  </span>= transactions.filter(t=&gt;t.type==='income').reduce((s,t)=&gt;s+t.amount,0);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const expenses = transactions.filter(t=&gt;t.type==='expense').reduce((s,t)=&gt;s+t.amount,0);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const balance<span class="Apple-converted-space">  </span>= CAPITAL_INICIAL + income - expenses;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>const catTotals = {};</p>
+<p class="p1"><span class="Apple-converted-space">  </span>categories.forEach(c=&gt;{ catTotals[c]={income:0,expenses:0}; });</p>
+<p class="p1"><span class="Apple-converted-space">  </span>transactions.forEach(t=&gt;{</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if(catTotals[t.category]){</p>
+<p class="p1"><span class="Apple-converted-space">      </span>if(t.type==='income') catTotals[t.category].income+=t.amount;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>else catTotals[t.category].expenses+=t.amount;</p>
+<p class="p1"><span class="Apple-converted-space">    </span>}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const totalBI = Object.values(budget).reduce((s,b)=&gt;s+(b.income||0),0);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const totalBE = Object.values(budget).reduce((s,b)=&gt;s+(b.expense||0),0);</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>// Txns per event</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const txnsByEv = {};</p>
+<p class="p1"><span class="Apple-converted-space">  </span>calendari.forEach(e=&gt;{ txnsByEv[e.id]=[]; });</p>
+<p class="p1"><span class="Apple-converted-space">  </span>transactions.forEach(t=&gt;{ if(t.linkedEvent&amp;&amp;txnsByEv[t.linkedEvent]) txnsByEv[t.linkedEvent].push(t); });</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>// Add transaction</p>
+<p class="p1"><span class="Apple-converted-space">  </span>function handleAdd(){</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if(!amount||!category||!payMethod||!date){alert('Omple tots els camps obligatoris');return;}</p>
+<p class="p1"><span class="Apple-converted-space">    </span>updTxns([{id:Date.now(),type:txType,amount:parseFloat(amount),category,paymentMethod:payMethod,date,description:desc,attachments:attachments,linkedEvent:linkedEv||null},...transactions]);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>setAmount('');setCategory('');setPayMethod('');setDate(today());</p>
+<p class="p1"><span class="Apple-converted-space">    </span>setDesc('');setAtts([]);setTxType('expense');setLinkedEv('');</p>
+<p class="p1"><span class="Apple-converted-space">    </span>setView('dashboard');</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}</p>
+<p class="p1"><span class="Apple-converted-space">  </span>function handleFiles(e){</p>
+<p class="p1"><span class="Apple-converted-space">    </span>Array.from(e.target.files).forEach(file=&gt;{</p>
+<p class="p1"><span class="Apple-converted-space">      </span>const r=new FileReader();</p>
+<p class="p1"><span class="Apple-converted-space">      </span>r.onload=ev=&gt;setAtts(prev=&gt;[...prev,{name:file.name,type:file.type,size:file.size,data:ev.target.result}]);</p>
+<p class="p1"><span class="Apple-converted-space">      </span>r.readAsDataURL(file);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>});</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>// Cashflow</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const cashTxns <span class="Apple-converted-space">  </span>= transactions.filter(t=&gt;t.date.substring(0,7)===cashMonth&amp;&amp;t.paymentMethod==='Efectiu');</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const cashInc<span class="Apple-converted-space">    </span>= cashTxns.filter(t=&gt;t.type==='income').reduce((s,t)=&gt;s+t.amount,0);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const cashExp<span class="Apple-converted-space">    </span>= cashTxns.filter(t=&gt;t.type==='expense').reduce((s,t)=&gt;s+t.amount,0);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const openingBal = cashBalances[cashMonth]||0;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const closingBal = openingBal+cashInc-cashExp;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>function changeMonth(dir){</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const [y,m]=cashMonth.split('-').map(Number);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const d=new Date(y,m-1+dir,1);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>setCashMonth(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>// Export CSV</p>
+<p class="p1"><span class="Apple-converted-space">  </span>function exportCSV(){</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const rows=[['Data','Tipus','Categoria','Mètode','Import','Descripció','Esdeveniment'],</p>
+<p class="p1"><span class="Apple-converted-space">      </span>...transactions.map(t=&gt;[t.date,t.type==='income'?'Ingrés':'Despesa',t.category,t.paymentMethod,</p>
+<p class="p1"><span class="Apple-converted-space">        </span>t.amount.toFixed(2),t.description||'',</p>
+<p class="p1"><span class="Apple-converted-space">        </span>t.linkedEvent?(calendari.find(e=&gt;e.id===t.linkedEvent)?.nom||''):''])];</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const csv=rows.map(r=&gt;r.map(c=&gt;`"${c}"`).join(',')).join('\n');</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const a=document.createElement('a');</p>
+<p class="p1"><span class="Apple-converted-space">    </span>a.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'}));</p>
+<p class="p1"><span class="Apple-converted-space">    </span>a.download=`tresoreria-${today()}.csv`;a.click();</p>
+<p class="p1"><span class="Apple-converted-space">  </span>}</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>// Styles</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const inp={width:'100%',padding:12,border:'2px solid #d1d5db',borderRadius:8,fontSize:15,boxSizing:'border-box',fontFamily:'inherit'};</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const lbl={display:'block',fontWeight:600,color:'#333',marginBottom:6,fontSize:14};</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const card={background:'white',borderRadius:12,padding:24,marginBottom:16,boxShadow:'0 2px 8px rgba(0,0,0,.1)',borderTop:'4px solid #6B1C23'};</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const btnP={padding:'13px 20px',background:'linear-gradient(135deg,#6B1C23,#8B2630)',color:'white',border:'none',borderRadius:8,fontSize:15,fontWeight:'bold',cursor:'pointer'};</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const btnS=(bg='#6B1C23',sm=false)=&gt;({padding:sm?'5px 10px':'7px 13px',fontSize:sm?11:12,border:'none',borderRadius:6,cursor:'pointer',fontWeight:600,background:bg,color:'white'});</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>const navItems=[['dashboard','📊 Resum'],['add','➕ Afegir'],['transactions','📝 Moviments'],['calendar','📅 Calendari'],['cashflow','💰 Caixa'],['budget','💼 Pressupost'],['settings','⚙️ Config']];</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const activeCats=categories.filter(c=&gt;catTotals[c]?.income&gt;0||catTotals[c]?.expenses&gt;0||(budget[c]?.income||0)&gt;0||(budget[c]?.expense||0)&gt;0);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>const eventsByMonth={};</p>
+<p class="p1"><span class="Apple-converted-space">  </span>[...calendari].sort((a,b)=&gt;a.data.localeCompare(b.data)).forEach(e=&gt;{</p>
+<p class="p1"><span class="Apple-converted-space">    </span>const m=e.data.substring(0,7);</p>
+<p class="p1"><span class="Apple-converted-space">    </span>if(!eventsByMonth[m]) eventsByMonth[m]=[];</p>
+<p class="p1"><span class="Apple-converted-space">    </span>eventsByMonth[m].push(e);</p>
+<p class="p1"><span class="Apple-converted-space">  </span>});</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">  </span>return (</p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;div style={{background:'#f5f5f5',minHeight:'100vh',paddingBottom:60}}&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">      </span>{/* Header */}</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;div style={{background:'linear-gradient(135deg,#6B1C23,#8B2630)',color:'white',padding:'16px 20px'}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div style={{display:'flex',alignItems:'center',gap:12,maxWidth:1200,margin:'0 auto'}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div style={{fontSize:36}}&gt;🏰&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div style={{flex:1}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div style={{fontWeight:'bold',fontSize:20}}&gt;Tresoreria Colla · 2026&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div style={{fontSize:12,opacity:.9}}&gt;Castellers de Castellar&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div style={{fontSize:11,opacity:.7,marginTop:2}}&gt;{lastSaved?`✓ Guardat a les ${lastSaved}`:''}&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;button onClick={exportCSV} style={{background:'white',color:'#6B1C23',border:'none',padding:'8px 14px',borderRadius:6,fontWeight:600,fontSize:13,cursor:'pointer'}}&gt;⬇️ Exportar&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">      </span>{/* Nav */}</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;nav style={{background:'white',display:'flex',position:'sticky',top:0,zIndex:100,boxShadow:'0 2px 4px rgba(0,0,0,.1)',overflowX:'auto',borderBottom:'3px solid #6B1C23'}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>{navItems.map(([v,label])=&gt;(</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;button key={v} onClick={()=&gt;setView(v)} style={{flex:1,minWidth:85,padding:'13px 6px',border:'none',background:view===v?'#6B1C23':'white',color:view===v?'white':'#333',fontWeight:600,fontSize:12,cursor:'pointer',whiteSpace:'nowrap'}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>{label}</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>))}</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;/nav&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;div style={{maxWidth:1200,margin:'0 auto',padding:16}}&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>{/* ── DASHBOARD ── */}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>{view==='dashboard'&amp;&amp;&lt;&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(200px,1fr))',gap:16,marginBottom:16}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>{[</p>
+<p class="p1"><span class="Apple-converted-space">              </span>['linear-gradient(135deg,#2d7a3e,#1f5a2d)','📈',fmt(income),`Ingressos · previsió ${fmt(totalBI)}`],</p>
+<p class="p1"><span class="Apple-converted-space">              </span>['linear-gradient(135deg,#6B1C23,#4d1419)','📉',fmt(expenses),`Despeses · previsió ${fmt(totalBE)}`],</p>
+<p class="p1"><span class="Apple-converted-space">              </span>[balance&gt;=0?'linear-gradient(135deg,#1f1f1f,#0a0a0a)':'linear-gradient(135deg,#c94b4b,#a83838)','💼',fmt(balance),`Saldo actual (capital inicial ${fmt(CAPITAL_INICIAL)})`],</p>
+<p class="p1"><span class="Apple-converted-space">            </span>].map(([bg,icon,val,l2])=&gt;(</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div key={l2} style={{padding:20,borderRadius:12,color:'white',background:bg,boxShadow:'0 4px 12px rgba(0,0,0,.15)'}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div style={{fontSize:28}}&gt;{icon}&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div style={{fontSize:24,fontWeight:'bold',margin:'8px 0'}}&gt;{val}&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div style={{opacity:.85,fontSize:12}}&gt;{l2}&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>))}</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div style={card}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div style={{background:'#f0f4ff',border:'1px solid #c7d2fe',borderRadius:8,padding:14,marginBottom:16,fontSize:14}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;span style={{fontWeight:600,color:'#3730a3'}}&gt;🏦 Capital inicial 2026:&lt;/span&gt; &lt;span style={{fontWeight:'bold',fontSize:16}}&gt;{fmt(CAPITAL_INICIAL)}&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;span style={{color:'#6b7280',marginLeft:12}}&gt;· Capital final previst: &lt;strong style={{color:(CAPITAL_INICIAL+totalBI-totalBE)&gt;=CAPITAL_INICIAL?'#2d7a3e':'#6B1C23'}}&gt;{fmt(CAPITAL_INICIAL+totalBI-totalBE)}&lt;/strong&gt;&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;h2 style={{fontWeight:'bold',fontSize:20,color:'#333',marginBottom:16}}&gt;Progrés pressupost 2026&lt;/h2&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>{[['Ingressos','#2d7a3e',income,totalBI],['Despeses','#6B1C23',expenses,totalBE]].map(([l2,col,real,prev])=&gt;{</p>
+<p class="p1"><span class="Apple-converted-space">              </span>const pct=prev&gt;0?Math.min((real/prev)*100,100):0;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>return(&lt;div key={l2} style={{marginBottom:16}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div style={{display:'flex',justifyContent:'space-between',fontSize:14,fontWeight:600,marginBottom:6}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;span style={{color:col}}&gt;{l2}&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;span style={{color:'#333'}}&gt;{fmt(real)} / {fmt(prev)} ({prev&gt;0?((real/prev)*100).toFixed(1):0}%)&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div style={{width:'100%',height:10,background:'#e5e7eb',borderRadius:5,overflow:'hidden'}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;div style={{height:'100%',width:`${pct}%`,background:col}}/&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;);</p>
+<p class="p1"><span class="Apple-converted-space">            </span>})}</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div style={card}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;h2 style={{fontWeight:'bold',fontSize:20,color:'#333',marginBottom:16}}&gt;Per categories&lt;/h2&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>{activeCats.length===0?&lt;p style={{color:'#6b7280'}}&gt;No hi ha dades de categories&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>:activeCats.map(c=&gt;{</p>
+<p class="p1"><span class="Apple-converted-space">                </span>const d=catTotals[c];const net=d.income-d.expenses;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>const bi=budget[c]?.income||0,be=budget[c]?.expense||0;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>return(&lt;div key={c} style={{borderBottom:'1px solid #e5e7eb',padding:'12px 0'}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;div style={{fontWeight:600,color:'#333',marginBottom:6}}&gt;{c}&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:8,fontSize:13}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;div&gt;&lt;div style={{color:'#2d7a3e',fontWeight:600}}&gt;+{fmt(d.income)}&lt;/div&gt;{bi&gt;0&amp;&amp;&lt;div style={{color:'#9ca3af',fontSize:11}}&gt;previsió {fmt(bi)} ({((d.income/bi)*100).toFixed(0)}%)&lt;/div&gt;}&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;div&gt;&lt;div style={{color:'#6B1C23',fontWeight:600}}&gt;-{fmt(d.expenses)}&lt;/div&gt;{be&gt;0&amp;&amp;&lt;div style={{color:'#9ca3af',fontSize:11}}&gt;previsió {fmt(be)} ({((d.expenses/be)*100).toFixed(0)}%)&lt;/div&gt;}&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;div style={{color:net&gt;=0?'#333':'#c94b4b',fontWeight:600}}&gt;{fmt(net)}&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;);</p>
+<p class="p1"><span class="Apple-converted-space">              </span>})</p>
+<p class="p1"><span class="Apple-converted-space">            </span>}</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div style={card}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;h2 style={{fontWeight:'bold',fontSize:20,color:'#333',marginBottom:16}}&gt;Moviments recents&lt;/h2&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>{transactions.length===0?&lt;p style={{color:'#6b7280'}}&gt;No hi ha moviments recents&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>:transactions.slice(0,5).map(t=&gt;(</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div key={t.id} style={{borderLeft:`4px solid ${t.type==='income'?'#2d7a3e':'#6B1C23'}`,background:'#f9fafb',padding:14,borderRadius:8,marginBottom:10}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;div style={{display:'flex',justifyContent:'space-between',alignItems:'center',flexWrap:'wrap',gap:6}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;span style={{fontWeight:'bold',fontSize:17,color:t.type==='income'?'#2d7a3e':'#6B1C23'}}&gt;{t.type==='income'?'+':'-'}{fmt(t.amount)}&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;span style={{background:'#e5e7eb',padding:'2px 10px',borderRadius:999,fontSize:12,fontWeight:600,marginLeft:10}}&gt;{t.category}&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>{t.linkedEvent&amp;&amp;&lt;span style={{background:'#fef3c7',color:'#92400e',padding:'2px 8px',borderRadius:999,fontSize:11,fontWeight:600,marginLeft:6}}&gt;📅 {calendari.find(e=&gt;e.id===t.linkedEvent)?.nom?.substring(0,25)}…&lt;/span&gt;}</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;div style={{fontSize:13,color:'#6b7280'}}&gt;{new Date(t.date+'T00:00:00').toLocaleDateString('ca-ES',{day:'numeric',month:'short'})}&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>))</p>
+<p class="p1"><span class="Apple-converted-space">            </span>}</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/&gt;}</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>{/* ── ADD ── */}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>{view==='add'&amp;&amp;&lt;div style={card}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;h2 style={{fontWeight:'bold',fontSize:20,color:'#333',marginBottom:20}}&gt;Afegir moviment&lt;/h2&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div style={{marginBottom:14}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;label style={lbl}&gt;Tipus de moviment&lt;/label&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div style={{display:'flex',gap:12}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>{[['income','📈 Ingrés'],['expense','📉 Despesa']].map(([t,l2])=&gt;(</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;button key={t} onClick={()=&gt;setTxType(t)} style={{flex:1,padding:18,border:`2px solid ${txType===t?(t==='income'?'#2d7a3e':'#6B1C23'):'#d1d5db'}`,borderRadius:8,background:txType===t?(t==='income'?'#e8f5e9':'#fee2e2'):'white',color:txType===t?(t==='income'?'#1f5a2d':'#6B1C23'):'#333',fontWeight:600,cursor:'pointer',fontSize:15}}&gt;{l2}&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>))}</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div style={{marginBottom:14}}&gt;&lt;label style={lbl}&gt;Import (€) *&lt;/label&gt;&lt;input type="number" step="0.01" min="0" style={inp} value={amount} onChange={e=&gt;setAmount(e.target.value)} placeholder="0.00"/&gt;&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div style={{marginBottom:14}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;label style={lbl}&gt;Categoria *&lt;/label&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;select style={inp} value={category} onChange={e=&gt;setCategory(e.target.value)}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;option value=""&gt;Selecciona una categoria&lt;/option&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>{categories.map(c=&gt;&lt;option key={c} value={c}&gt;{c}&lt;/option&gt;)}</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/select&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div style={{marginBottom:14}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;label style={lbl}&gt;Mètode de pagament *&lt;/label&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;select style={inp} value={payMethod} onChange={e=&gt;setPayMethod(e.target.value)}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;option value=""&gt;Selecciona un mètode&lt;/option&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>{PAYMENT_METHODS.map(m=&gt;&lt;option key={m} value={m}&gt;{m}&lt;/option&gt;)}</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/select&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div style={{marginBottom:14}}&gt;&lt;label style={lbl}&gt;Data *&lt;/label&gt;&lt;input type="date" style={inp} value={date} onChange={e=&gt;setDate(e.target.value)}/&gt;&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div style={{marginBottom:14}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;label style={lbl}&gt;Vincular a un esdeveniment&lt;/label&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;select style={inp} value={linkedEv} onChange={e=&gt;setLinkedEv(e.target.value)}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;option value=""&gt;— Cap esdeveniment —&lt;/option&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>{[...calendari].sort((a,b)=&gt;a.data.localeCompare(b.data)).map(e=&gt;(</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;option key={e.id} value={e.id}&gt;{new Date(e.data+'T00:00:00').toLocaleDateString('ca-ES',{day:'numeric',month:'short'})} · {e.nom}&lt;/option&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>))}</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/select&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div style={{marginBottom:14}}&gt;&lt;label style={lbl}&gt;Descripció&lt;/label&gt;&lt;textarea style={{...inp,height:80,resize:'vertical'}} value={desc} onChange={e=&gt;setDesc(e.target.value)} placeholder="Detalls del moviment..."/&gt;&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div style={{marginBottom:20}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;label style={lbl}&gt;Documents adjunts&lt;/label&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div style={{border:'2px dashed #6B1C23',borderRadius:8,padding:16,textAlign:'center',cursor:'pointer',background:'#f9fafb'}} onClick={()=&gt;document.getElementById('file-inp').click()}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div style={{fontSize:28,marginBottom:6}}&gt;📎&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div style={{color:'#6b7280',fontSize:13}}&gt;Clica per afegir PDFs o imatges&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;input id="file-inp" type="file" multiple accept="image/*,.pdf,.doc,.docx" style={{display:'none'}} onChange={handleFiles}/&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>{attachments.map((f,i)=&gt;(</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div key={i} style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'8px 12px',background:'#f3f4f6',borderRadius:6,marginTop:8}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;span style={{fontSize:13}}&gt;{f.type.includes('image')?'🖼️':f.type.includes('pdf')?'📄':'📎'} {f.name}&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;button style={btnS()} onClick={()=&gt;setAtts(prev=&gt;prev.filter((_,j)=&gt;j!==i))}&gt;Eliminar&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>))}</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;button onClick={handleAdd} style={{...btnP,width:'100%'}}&gt;Afegir moviment&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;}</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>{/* ── TRANSACTIONS ── */}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>{view==='transactions'&amp;&amp;&lt;div style={card}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;h2 style={{fontWeight:'bold',fontSize:20,color:'#333',marginBottom:20}}&gt;Historial de moviments&lt;/h2&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>{transactions.length===0</p>
+<p class="p1"><span class="Apple-converted-space">            </span>?&lt;div style={{textAlign:'center',padding:40,color:'#6b7280'}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div style={{fontSize:48,marginBottom:12}}&gt;📝&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;p&gt;Encara no hi ha moviments registrats&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;button onClick={()=&gt;setView('add')} style={{...btnP,marginTop:16}}&gt;Afegir primer moviment&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>:transactions.map(t=&gt;{</p>
+<p class="p1"><span class="Apple-converted-space">              </span>const evnt=t.linkedEvent?calendari.find(e=&gt;e.id===t.linkedEvent):null;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>return(&lt;div key={t.id} style={{borderLeft:`4px solid ${t.type==='income'?'#2d7a3e':'#6B1C23'}`,background:'#f9fafb',padding:16,borderRadius:8,marginBottom:12}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start'}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;div style={{flex:1}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;div style={{marginBottom:8}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;span style={{fontWeight:'bold',fontSize:18,color:t.type==='income'?'#2d7a3e':'#6B1C23'}}&gt;{t.type==='income'?'+':'-'}{fmt(t.amount)}&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;span style={{background:'#e5e7eb',padding:'2px 10px',borderRadius:999,fontSize:12,fontWeight:600,marginLeft:10}}&gt;{t.category}&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;div style={{fontSize:13,color:'#6b7280',lineHeight:1.7}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;div&gt;&lt;strong&gt;Mètode:&lt;/strong&gt; {t.paymentMethod}&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;div&gt;&lt;strong&gt;Data:&lt;/strong&gt; {new Date(t.date+'T00:00:00').toLocaleDateString('ca-ES',{day:'numeric',month:'long',year:'numeric'})}&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>{evnt&amp;&amp;&lt;div&gt;&lt;strong&gt;Esdeveniment:&lt;/strong&gt; &lt;span style={{color:'#92400e'}}&gt;📅 {evnt.nom} · {evnt.lloc}&lt;/span&gt;&lt;/div&gt;}</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>{t.description&amp;&amp;&lt;div&gt;&lt;strong&gt;Descripció:&lt;/strong&gt; {t.description}&lt;/div&gt;}</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>{t.attachments?.length&gt;0&amp;&amp;&lt;div style={{marginTop:10,paddingTop:10,borderTop:'1px solid #e5e7eb'}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;div style={{fontSize:12,fontWeight:600,color:'#6b7280',marginBottom:6}}&gt;Documents adjunts:&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>{t.attachments.map((att,i)=&gt;(</p>
+<p class="p1"><span class="Apple-converted-space">                        </span>&lt;button key={i} onClick={()=&gt;setModalAtt(att)} style={{display:'inline-flex',alignItems:'center',gap:4,padding:'5px 10px',background:'#f5f5f5',color:'#333',border:'1px solid #d1d5db',borderRadius:6,fontSize:12,fontWeight:600,cursor:'pointer',marginRight:6,marginBottom:4}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                          </span>{att.type.includes('image')?'🖼️':att.type.includes('pdf')?'📄':'📎'} {att.name}</p>
+<p class="p1"><span class="Apple-converted-space">                        </span>&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>))}</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;/div&gt;}</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;button onClick={()=&gt;{if(window.confirm('Segur que vols eliminar aquest moviment?'))updTxns(transactions.filter(tx=&gt;tx.id!==t.id));}} style={{background:'none',border:'none',cursor:'pointer',fontSize:20,padding:6}}&gt;🗑️&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;);</p>
+<p class="p1"><span class="Apple-converted-space">            </span>})</p>
+<p class="p1"><span class="Apple-converted-space">          </span>}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;}</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>{/* ── CALENDAR ── */}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>{view==='calendar'&amp;&amp;&lt;div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div style={{...card,padding:16}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div style={{display:'flex',flexWrap:'wrap',gap:12}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>{Object.entries(TIPUS_COLOR).map(([k,v])=&gt;(</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div key={k} style={{display:'flex',alignItems:'center',gap:6,fontSize:13}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;div style={{width:12,height:12,borderRadius:'50%',background:v.bg,flexShrink:0}}/&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;span&gt;{v.label}&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>))}</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>{Object.entries(eventsByMonth).map(([month,evts])=&gt;{</p>
+<p class="p1"><span class="Apple-converted-space">            </span>const [y,m]=month.split('-');</p>
+<p class="p1"><span class="Apple-converted-space">            </span>return(&lt;div key={month} style={card}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;h2 style={{fontWeight:'bold',fontSize:18,color:'#6B1C23',marginBottom:16}}&gt;{MONTH_NAMES[parseInt(m)-1]} {y}&lt;/h2&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>{evts.map(e=&gt;{</p>
+<p class="p1"><span class="Apple-converted-space">                </span>const txns=txnsByEv[e.id]||[];</p>
+<p class="p1"><span class="Apple-converted-space">                </span>const tInc=txns.filter(t=&gt;t.type==='income').reduce((s,t)=&gt;s+t.amount,0);</p>
+<p class="p1"><span class="Apple-converted-space">                </span>const tExp=txns.filter(t=&gt;t.type==='expense').reduce((s,t)=&gt;s+t.amount,0);</p>
+<p class="p1"><span class="Apple-converted-space">                </span>const col=TIPUS_COLOR[e.tipus]?.bg||'#666';</p>
+<p class="p1"><span class="Apple-converted-space">                </span>return(&lt;div key={e.id} style={{borderLeft:`4px solid ${col}`,background:'#f9fafb',padding:14,borderRadius:8,marginBottom:10,cursor:'pointer'}} onClick={()=&gt;setModalEv(e)}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:8}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;div style={{flex:1}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;div style={{marginBottom:4}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                        </span>&lt;span style={{background:col,color:'white',padding:'2px 8px',borderRadius:6,fontSize:12,fontWeight:700}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                          </span>{new Date(e.data+'T00:00:00').toLocaleDateString('ca-ES',{day:'numeric',month:'short'})}{e.hora?` · ${e.hora}`:''}</p>
+<p class="p1"><span class="Apple-converted-space">                        </span>&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;div style={{fontWeight:600,color:'#333',fontSize:14}}&gt;{e.nom}&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;div style={{fontSize:12,color:'#6b7280',marginTop:2}}&gt;📍 {e.lloc}&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;div style={{textAlign:'right',flexShrink:0,fontSize:12}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>{txns.length&gt;0?&lt;&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                        </span>{tInc&gt;0&amp;&amp;&lt;div style={{color:'#2d7a3e',fontWeight:600}}&gt;+{fmt(tInc)}&lt;/div&gt;}</p>
+<p class="p1"><span class="Apple-converted-space">                        </span>{tExp&gt;0&amp;&amp;&lt;div style={{color:'#6B1C23',fontWeight:600}}&gt;-{fmt(tExp)}&lt;/div&gt;}</p>
+<p class="p1"><span class="Apple-converted-space">                        </span>&lt;div style={{color:'#9ca3af'}}&gt;{txns.length} mov.&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>&lt;/&gt;:&lt;span style={{color:'#9ca3af'}}&gt;Sense moviments&lt;/span&gt;}</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;);</p>
+<p class="p1"><span class="Apple-converted-space">              </span>})}</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;);</p>
+<p class="p1"><span class="Apple-converted-space">          </span>})}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;}</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>{/* ── CASHFLOW ── */}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>{view==='cashflow'&amp;&amp;&lt;div style={card}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;h2 style={{fontWeight:'bold',fontSize:20,color:'#333',marginBottom:4}}&gt;Control de Caixa Mensual&lt;/h2&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;p style={{color:'#6b7280',marginBottom:20,fontSize:14}}&gt;Seguiment dels moviments en efectiu mes a mes&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div style={{display:'flex',gap:12,marginBottom:20,alignItems:'center'}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;button onClick={()=&gt;changeMonth(-1)} style={{padding:'10px 16px',background:'#333',color:'white',border:'none',borderRadius:8,fontWeight:600,cursor:'pointer'}}&gt;◀ Anterior&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div style={{flex:1,textAlign:'center',fontWeight:600,fontSize:18,color:'#333'}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>{(()=&gt;{const[y,m]=cashMonth.split('-');return`${MONTH_NAMES[parseInt(m)-1]} ${y}`;})()}</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;button onClick={()=&gt;changeMonth(1)} style={{padding:'10px 16px',background:'#333',color:'white',border:'none',borderRadius:8,fontWeight:600,cursor:'pointer'}}&gt;Següent ▶&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(160px,1fr))',gap:12,marginBottom:20}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>{[['linear-gradient(135deg,#2d7a3e,#1f5a2d)','Saldo inicial',openingBal],['linear-gradient(135deg,#2d7a3e,#1f5a2d)','Ingressos efectiu',cashInc],['linear-gradient(135deg,#6B1C23,#4d1419)','Despeses efectiu',cashExp],['linear-gradient(135deg,#1f1f1f,#0a0a0a)','Saldo final',closingBal]].map(([bg,l,v])=&gt;(</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div key={l} style={{padding:16,borderRadius:8,color:'white',background:bg}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div style={{fontSize:13,opacity:.9,marginBottom:6}}&gt;{l}&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div style={{fontSize:20,fontWeight:'bold'}}&gt;{fmt(v)}&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>))}</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div style={{background:'#f9fafb',padding:16,borderRadius:8,marginBottom:20}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;label style={lbl}&gt;Ajustar saldo inicial del mes (€)&lt;/label&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div style={{display:'flex',gap:8}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;input type="number" step="0.01" style={{...inp,flex:1}} value={openingInput} onChange={e=&gt;setOpeningInput(e.target.value)} placeholder={String(openingBal||'0.00')}/&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;button onClick={()=&gt;{updCash({...cashBalances,[cashMonth]:parseFloat(openingInput)||0});setOpeningInput('');}} style={{...btnP,width:'auto'}}&gt;Actualitzar&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;h3 style={{fontWeight:600,color:'#333',marginBottom:12}}&gt;Moviments en efectiu del mes&lt;/h3&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>{cashTxns.length===0?&lt;p style={{color:'#6b7280',textAlign:'center',padding:24}}&gt;No hi ha moviments en efectiu aquest mes&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>:cashTxns.map(t=&gt;(</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div key={t.id} style={{borderLeft:`4px solid ${t.type==='income'?'#2d7a3e':'#6B1C23'}`,background:'#f9fafb',padding:14,borderRadius:8,marginBottom:10}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;span style={{fontWeight:'bold',fontSize:16,color:t.type==='income'?'#2d7a3e':'#6B1C23'}}&gt;{t.type==='income'?'+':'-'}{fmt(t.amount)}&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;span style={{background:'#e5e7eb',padding:'2px 8px',borderRadius:999,fontSize:12,fontWeight:600,marginLeft:8}}&gt;{t.category}&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;div style={{fontSize:13,color:'#6b7280'}}&gt;{new Date(t.date+'T00:00:00').toLocaleDateString('ca-ES',{day:'numeric',month:'short'})}&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>{t.description&amp;&amp;&lt;div style={{fontSize:12,color:'#6b7280',marginTop:4}}&gt;{t.description}&lt;/div&gt;}</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>))</p>
+<p class="p1"><span class="Apple-converted-space">          </span>}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;}</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>{/* ── BUDGET ── */}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>{view==='budget'&amp;&amp;&lt;div style={card}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;h2 style={{fontWeight:'bold',fontSize:20,color:'#333',marginBottom:4}}&gt;Pressupost 2026&lt;/h2&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;p style={{color:'#6b7280',marginBottom:8,fontSize:14}}&gt;Previsió anual · Ingressos: {fmt(totalBI)} · Despeses: {fmt(totalBE)}&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;h3 style={{fontWeight:700,color:'#2d7a3e',fontSize:16,margin:'16px 0 10px'}}&gt;📈 Ingressos&lt;/h3&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>{categories.filter(c=&gt;(budget[c]?.income||0)&gt;0).map(c=&gt;{</p>
+<p class="p1"><span class="Apple-converted-space">            </span>const d=catTotals[c]||{income:0,expenses:0};const bi=budget[c]?.income||0;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>const pct=bi&gt;0?Math.min((d.income/bi)*100,100):0;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>return(&lt;div key={c} style={{padding:14,background:'#f9fafb',borderRadius:8,border:'1px solid #e5e7eb',marginBottom:10}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:6}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;span style={{fontWeight:600,color:'#333'}}&gt;{c}&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;span style={{fontSize:13,color:'#6b7280'}}&gt;Real: &lt;strong style={{color:'#2d7a3e'}}&gt;{fmt(d.income)}&lt;/strong&gt; / previsió {fmt(bi)}&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div style={{display:'flex',alignItems:'center',gap:10}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div style={{flex:1,height:8,background:'#e5e7eb',borderRadius:4,overflow:'hidden'}}&gt;&lt;div style={{height:'100%',width:`${pct}%`,background:'#2d7a3e'}}/&gt;&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;span style={{fontSize:12,fontWeight:600,color:'#2d7a3e',minWidth:36}}&gt;{pct.toFixed(0)}%&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div style={{marginTop:8}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;label style={{fontSize:12,color:'#9ca3af'}}&gt;Modificar previsió (€)&lt;/label&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;input type="number" step="0.01" style={{...inp,padding:8,marginTop:4}} value={bi||''} placeholder="0.00" onChange={e=&gt;updBudget({...budget,[c]:{...(budget[c]||{}),income:parseFloat(e.target.value)||0}})}/&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;);</p>
+<p class="p1"><span class="Apple-converted-space">          </span>})}</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;h3 style={{fontWeight:700,color:'#6B1C23',fontSize:16,margin:'20px 0 10px'}}&gt;📉 Despeses&lt;/h3&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>{categories.filter(c=&gt;(budget[c]?.expense||0)&gt;0).map(c=&gt;{</p>
+<p class="p1"><span class="Apple-converted-space">            </span>const d=catTotals[c]||{income:0,expenses:0};const be=budget[c]?.expense||0;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>const pct=be&gt;0?Math.min((d.expenses/be)*100,100):0;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>return(&lt;div key={c} style={{padding:14,background:'#f9fafb',borderRadius:8,border:'1px solid #e5e7eb',marginBottom:10}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:6}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;span style={{fontWeight:600,color:'#333'}}&gt;{c}&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;span style={{fontSize:13,color:'#6b7280'}}&gt;Real: &lt;strong style={{color:'#6B1C23'}}&gt;{fmt(d.expenses)}&lt;/strong&gt; / previsió {fmt(be)}&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div style={{display:'flex',alignItems:'center',gap:10}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div style={{flex:1,height:8,background:'#e5e7eb',borderRadius:4,overflow:'hidden'}}&gt;&lt;div style={{height:'100%',width:`${pct}%`,background:'#6B1C23'}}/&gt;&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;span style={{fontSize:12,fontWeight:600,color:'#6B1C23',minWidth:36}}&gt;{pct.toFixed(0)}%&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div style={{marginTop:8}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;label style={{fontSize:12,color:'#9ca3af'}}&gt;Modificar previsió (€)&lt;/label&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;input type="number" step="0.01" style={{...inp,padding:8,marginTop:4}} value={be||''} placeholder="0.00" onChange={e=&gt;updBudget({...budget,[c]:{...(budget[c]||{}),expense:parseFloat(e.target.value)||0}})}/&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;);</p>
+<p class="p1"><span class="Apple-converted-space">          </span>})}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;}</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">        </span>{/* ── SETTINGS ── */}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>{view==='settings'&amp;&amp;&lt;div style={card}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;h2 style={{fontWeight:'bold',fontSize:20,color:'#333',marginBottom:16}}&gt;Configuració&lt;/h2&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div style={{display:'flex',marginBottom:24,borderRadius:8,overflow:'hidden',border:'2px solid #e5e7eb'}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>{[['categories','🗂️ Categories'],['calendari','📅 Calendari']].map(([t,l2])=&gt;(</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;button key={t} onClick={()=&gt;setSettingsTab(t)} style={{flex:1,padding:'12px 8px',border:'none',background:settingsTab===t?'#6B1C23':'white',color:settingsTab===t?'white':'#333',fontWeight:600,fontSize:14,cursor:'pointer'}}&gt;{l2}&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>))}</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>{settingsTab==='categories'&amp;&amp;&lt;&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div style={{marginBottom:20}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;label style={lbl}&gt;Afegir nova categoria&lt;/label&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div style={{display:'flex',gap:8}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;input type="text" style={{...inp,flex:1}} value={newCat} onChange={e=&gt;setNewCat(e.target.value)}</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>onKeyDown={e=&gt;{if(e.key==='Enter'){if(!newCat.trim()||categories.includes(newCat.trim()))return;updCats([...categories,newCat.trim()]);setNewCat('');}}}</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>placeholder="Nom de la categoria"/&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;button onClick={()=&gt;{if(!newCat.trim())return;if(categories.includes(newCat.trim())){alert('Ja existeix');return;}updCats([...categories,newCat.trim()]);setNewCat('');}} style={{...btnP,width:'auto'}}&gt;Afegir&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;h3 style={{fontWeight:600,color:'#333',marginBottom:12}}&gt;Categories actuals ({categories.length})&lt;/h3&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>{categories.map(c=&gt;(</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div key={c} style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:12,background:'#f9fafb',borderRadius:8,marginBottom:8}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;span style={{fontWeight:600}}&gt;{c}&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;button style={btnS()} onClick={()=&gt;{if(window.confirm(`Segur que vols eliminar "${c}"?`))updCats(categories.filter(x=&gt;x!==c));}}&gt;Eliminar&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>))}</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/&gt;}</p>
+<p class="p1"><span class="Apple-converted-space">          </span>{settingsTab==='calendari'&amp;&amp;&lt;&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:16}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;h3 style={{fontWeight:600,color:'#333',margin:0}}&gt;Esdeveniments ({calendari.length})&lt;/h3&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;button onClick={openNewEv} style={{...btnP,width:'auto',padding:'10px 18px',fontSize:14}}&gt;+ Nou esdeveniment&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>{[...calendari].sort((a,b)=&gt;a.data.localeCompare(b.data)).map(e=&gt;{</p>
+<p class="p1"><span class="Apple-converted-space">              </span>const col=TIPUS_COLOR[e.tipus]?.bg||'#666';</p>
+<p class="p1"><span class="Apple-converted-space">              </span>return(&lt;div key={e.id} style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'10px 14px',background:'#f9fafb',borderRadius:8,marginBottom:8,borderLeft:`4px solid ${col}`}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div style={{flex:1,minWidth:0}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;span style={{background:col,color:'white',padding:'1px 7px',borderRadius:5,fontSize:11,fontWeight:700,flexShrink:0}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                      </span>{new Date(e.data+'T00:00:00').toLocaleDateString('ca-ES',{day:'numeric',month:'short'})}</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;span style={{fontWeight:600,fontSize:13,color:'#333'}}&gt;{e.nom}&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>{e.lloc&amp;&amp;&lt;div style={{fontSize:12,color:'#6b7280',marginTop:2}}&gt;📍 {e.lloc}{e.hora?` · ${e.hora}`:''}&lt;/div&gt;}</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div style={{display:'flex',gap:6,marginLeft:8,flexShrink:0}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;button onClick={ev=&gt;openEditEv(e,ev)} style={btnS('#333',true)}&gt;✏️ Editar&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;button onClick={ev=&gt;deleteEv(e.id,ev)} style={btnS('#6B1C23',true)}&gt;🗑️&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;);</p>
+<p class="p1"><span class="Apple-converted-space">            </span>})}</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/&gt;}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;}</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">      </span>{/* Footer */}</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;div style={{position:'fixed',bottom:0,left:0,right:0,background:'white',borderTop:'3px solid #6B1C23',padding:10,textAlign:'center',fontSize:12,color:'#6b7280'}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>🏰 Castellers de Castellar · Força i equilibri · 2026</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;/div&gt;</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">      </span>{/* Modal adjunts */}</p>
+<p class="p1"><span class="Apple-converted-space">      </span>{modalAtt&amp;&amp;&lt;div style={{position:'fixed',inset:0,background:'rgba(0,0,0,.5)',zIndex:1000,display:'flex',alignItems:'center',justifyContent:'center',padding:16}} onClick={()=&gt;setModalAtt(null)}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div style={{background:'white',borderRadius:12,padding:24,maxWidth:500,width:'100%',maxHeight:'90vh',overflowY:'auto'}} onClick={e=&gt;e.stopPropagation()}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:16}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;h3 style={{fontWeight:'bold',fontSize:18}}&gt;Document adjunt&lt;/h3&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;button onClick={()=&gt;setModalAtt(null)} style={{background:'none',border:'none',fontSize:24,cursor:'pointer',color:'#6b7280'}}&gt;×&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>{modalAtt.type.includes('image')?&lt;img src={modalAtt.data} alt={modalAtt.name} style={{maxWidth:'100%',borderRadius:8}}/&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>:&lt;div&gt;&lt;p style={{marginBottom:12}}&gt;📄 {modalAtt.name}&lt;/p&gt;&lt;a href={modalAtt.data} download={modalAtt.name} style={{display:'inline-block',padding:'12px 24px',background:'#6B1C23',color:'white',borderRadius:8,textDecoration:'none',fontWeight:600}}&gt;Descarregar&lt;/a&gt;&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>}</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;/div&gt;}</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">      </span>{/* Modal detall esdeveniment */}</p>
+<p class="p1"><span class="Apple-converted-space">      </span>{modalEv&amp;&amp;(()=&gt;{</p>
+<p class="p1"><span class="Apple-converted-space">        </span>const txns=txnsByEv[modalEv.id]||[];</p>
+<p class="p1"><span class="Apple-converted-space">        </span>const tInc=txns.filter(t=&gt;t.type==='income').reduce((s,t)=&gt;s+t.amount,0);</p>
+<p class="p1"><span class="Apple-converted-space">        </span>const tExp=txns.filter(t=&gt;t.type==='expense').reduce((s,t)=&gt;s+t.amount,0);</p>
+<p class="p1"><span class="Apple-converted-space">        </span>const col=TIPUS_COLOR[modalEv.tipus]?.bg||'#666';</p>
+<p class="p1"><span class="Apple-converted-space">        </span>return(&lt;div style={{position:'fixed',inset:0,background:'rgba(0,0,0,.5)',zIndex:1000,display:'flex',alignItems:'center',justifyContent:'center',padding:16}} onClick={()=&gt;setModalEv(null)}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div style={{background:'white',borderRadius:12,padding:24,maxWidth:540,width:'100%',maxHeight:'90vh',overflowY:'auto'}} onClick={e=&gt;e.stopPropagation()}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:16}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;span style={{background:col,color:'white',padding:'3px 10px',borderRadius:6,fontSize:12,fontWeight:700}}&gt;{TIPUS_COLOR[modalEv.tipus]?.label}&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;h3 style={{fontWeight:'bold',fontSize:17,marginTop:8,color:'#333'}}&gt;{modalEv.nom}&lt;/h3&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div style={{fontSize:13,color:'#6b7280',marginTop:4}}&gt;📅 {new Date(modalEv.data+'T00:00:00').toLocaleDateString('ca-ES',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}{modalEv.hora?` · ${modalEv.hora}`:''}&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div style={{fontSize:13,color:'#6b7280',marginTop:2}}&gt;📍 {modalEv.lloc}&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;button onClick={()=&gt;setModalEv(null)} style={{background:'none',border:'none',fontSize:24,cursor:'pointer',color:'#6b7280',flexShrink:0}}&gt;×&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>{txns.length&gt;0?&lt;&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:10,marginBottom:16}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>{[['#2d7a3e','Ingressos',fmt(tInc)],['#6B1C23','Despeses',fmt(tExp)],[(tInc-tExp)&gt;=0?'#333':'#c94b4b','Net',fmt(tInc-tExp)]].map(([c2,l2,v])=&gt;(</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;div key={l2} style={{background:'#f9fafb',padding:12,borderRadius:8,textAlign:'center'}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;div style={{fontSize:12,color:'#6b7280'}}&gt;{l2}&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;div style={{fontWeight:'bold',color:c2,fontSize:15,marginTop:4}}&gt;{v}&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>))}</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;h4 style={{fontWeight:600,color:'#333',marginBottom:10}}&gt;Moviments associats&lt;/h4&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>{txns.map(t=&gt;(</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;div key={t.id} style={{borderLeft:`3px solid ${t.type==='income'?'#2d7a3e':'#6B1C23'}`,padding:'10px 12px',background:'#f9fafb',borderRadius:6,marginBottom:8}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;div style={{display:'flex',justifyContent:'space-between'}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;span style={{fontWeight:'bold',color:t.type==='income'?'#2d7a3e':'#6B1C23'}}&gt;{t.type==='income'?'+':'-'}{fmt(t.amount)}&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                    </span>&lt;span style={{fontSize:12,color:'#6b7280'}}&gt;{new Date(t.date+'T00:00:00').toLocaleDateString('ca-ES',{day:'numeric',month:'short'})}&lt;/span&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;div style={{fontSize:12,color:'#6b7280',marginTop:2}}&gt;{t.category} · {t.paymentMethod}&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>{t.description&amp;&amp;&lt;div style={{fontSize:12,color:'#6b7280'}}&gt;{t.description}&lt;/div&gt;}</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>))}</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/&gt;:&lt;div style={{textAlign:'center',padding:24,color:'#6b7280'}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;div style={{fontSize:36,marginBottom:8}}&gt;💰&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;p style={{marginBottom:12}}&gt;Sense moviments assignats&lt;/p&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;}</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div style={{marginTop:16,textAlign:'right'}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;button onClick={()=&gt;{setLinkedEv(modalEv.id);setView('add');setModalEv(null);}} style={{...btnP,width:'auto',fontSize:13,padding:'10px 16px'}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                </span>+ Afegir moviment a aquest esdeveniment</p>
+<p class="p1"><span class="Apple-converted-space">              </span>&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;);</p>
+<p class="p1"><span class="Apple-converted-space">      </span>})()}</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">      </span>{/* Modal editar/crear esdeveniment */}</p>
+<p class="p1"><span class="Apple-converted-space">      </span>{editEv!==null&amp;&amp;&lt;div style={{position:'fixed',inset:0,background:'rgba(0,0,0,.6)',zIndex:1100,display:'flex',alignItems:'center',justifyContent:'center',padding:16}} onClick={()=&gt;setEditEv(null)}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;div style={{background:'white',borderRadius:12,padding:24,maxWidth:480,width:'100%',maxHeight:'92vh',overflowY:'auto'}} onClick={e=&gt;e.stopPropagation()}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:20}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;h3 style={{fontWeight:'bold',fontSize:18,color:'#333'}}&gt;{editEv==='new'?'Nou esdeveniment':'Editar esdeveniment'}&lt;/h3&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;button onClick={()=&gt;setEditEv(null)} style={{background:'none',border:'none',fontSize:24,cursor:'pointer',color:'#6b7280'}}&gt;×&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div style={{marginBottom:14}}&gt;&lt;label style={lbl}&gt;Nom *&lt;/label&gt;&lt;input type="text" style={inp} value={evForm.nom} onChange={e=&gt;setEvForm(f=&gt;({...f,nom:e.target.value}))} placeholder="Nom de l'esdeveniment"/&gt;&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div style={{marginBottom:14}}&gt;&lt;label style={lbl}&gt;Data *&lt;/label&gt;&lt;input type="date" style={inp} value={evForm.data} onChange={e=&gt;setEvForm(f=&gt;({...f,data:e.target.value}))}/&gt;&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div style={{marginBottom:14}}&gt;&lt;label style={lbl}&gt;Hora&lt;/label&gt;&lt;input type="text" style={inp} value={evForm.hora} onChange={e=&gt;setEvForm(f=&gt;({...f,hora:e.target.value}))} placeholder="p.ex. 17:00h, mati..."/&gt;&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div style={{marginBottom:14}}&gt;&lt;label style={lbl}&gt;Lloc&lt;/label&gt;&lt;input type="text" style={inp} value={evForm.lloc} onChange={e=&gt;setEvForm(f=&gt;({...f,lloc:e.target.value}))} placeholder="Lloc de l'esdeveniment"/&gt;&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div style={{marginBottom:20}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;label style={lbl}&gt;Tipus&lt;/label&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>{Object.entries(TIPUS_COLOR).map(([k,v])=&gt;(</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;button key={k} onClick={()=&gt;setEvForm(f=&gt;({...f,tipus:k}))} style={{padding:'10px 8px',border:`2px solid ${evForm.tipus===k?v.bg:'#d1d5db'}`,borderRadius:8,background:evForm.tipus===k?v.bg:'white',color:evForm.tipus===k?'white':'#333',fontWeight:600,cursor:'pointer',fontSize:13,display:'flex',alignItems:'center',gap:6}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>&lt;div style={{width:10,height:10,borderRadius:'50%',background:evForm.tipus===k?'white':v.bg,flexShrink:0}}/&gt;</p>
+<p class="p1"><span class="Apple-converted-space">                  </span>{v.label}</p>
+<p class="p1"><span class="Apple-converted-space">                </span>&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">              </span>))}</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;div style={{display:'flex',gap:10}}&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;button onClick={()=&gt;setEditEv(null)} style={{flex:1,padding:'13px',background:'#f3f4f6',color:'#333',border:'none',borderRadius:8,fontSize:15,fontWeight:600,cursor:'pointer'}}&gt;Cancel·lar&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">            </span>&lt;button onClick={saveEv} style={{flex:2,...btnP}}&gt;Guardar&lt;/button&gt;</p>
+<p class="p1"><span class="Apple-converted-space">          </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">        </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">      </span>&lt;/div&gt;}</p>
+<p class="p2"><br></p>
+<p class="p1"><span class="Apple-converted-space">    </span>&lt;/div&gt;</p>
+<p class="p1"><span class="Apple-converted-space">  </span>);</p>
+<p class="p1">}</p>
+<p class="p2"><br></p>
+<p class="p1">ReactDOM.createRoot(document.getElementById('root')).render(&lt;App/&gt;);</p>
+<p class="p1">&lt;/script&gt;</p>
+<p class="p1">&lt;/body&gt;</p>
+<p class="p1">&lt;/html&gt;</p>
+</body>
+</html>
