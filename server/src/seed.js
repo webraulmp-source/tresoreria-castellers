@@ -17,8 +17,8 @@ if (n > 0) {
 }
 
 const ADMIN_PW = process.env.SEED_ADMIN_PASSWORD || 'capgirats2026';
-const insM = db.prepare(`INSERT INTO members(nom, cognoms, malnom, email, telefon, password_hash, rol, posicio_tronc, posicions_pinya, es_canalla, alcada_cm, cal_token, data_alta)
-  VALUES (@nom, @cognoms, @malnom, @email, @telefon, @pw, @rol, @posicio_tronc, @pinya, @canalla, @alcada, @tok, date('now'))`);
+const insM = db.prepare(`INSERT INTO members(nom, cognoms, malnom, email, telefon, password_hash, rol, posicio_tronc, posicions_pinya, es_canalla, alcada_cm, alcada_espatlla_cm, alcada_mans_cm, cal_token, data_alta)
+  VALUES (@nom, @cognoms, @malnom, @email, @telefon, @pw, @rol, @posicio_tronc, @pinya, @canalla, @alcada, @espatlla, @mans, @tok, date('now'))`);
 
 const MEMBRES = [
   { nom: 'Raül', cognoms: 'Montero', malnom: '', email: 'admin@colla.cat', rol: 'admin', posicio_tronc: 'baix', pinya: ['baix'], alcada: 180 },
@@ -37,7 +37,8 @@ const MEMBRES = [
 const ids = [];
 const tx = db.transaction(() => {
   for (const m of MEMBRES) {
-    const id = insM.run({ ...m, telefon: '', pw: hashPassword(ADMIN_PW), pinya: JSON.stringify(m.pinya), canalla: m.canalla || 0, tok: token() }).lastInsertRowid;
+    // Aproximació: espatlla ≈ 82 % de l'alçada, mans alçades ≈ 125 %
+    const id = insM.run({ ...m, telefon: '', pw: hashPassword(ADMIN_PW), pinya: JSON.stringify(m.pinya), canalla: m.canalla || 0, espatlla: Math.round(m.alcada * 0.82), mans: Math.round(m.alcada * 1.25), tok: token() }).lastInsertRowid;
     ids.push(id);
   }
   // Calendari 2026 (del full de tresoreria)

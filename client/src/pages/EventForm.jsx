@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, TIPUS, todayStr } from '../api.js';
 import { Alert, Input, Select, Textarea, Spinner, useToast, Switch, Tabs } from '../components/ui.jsx';
 
-const EMPTY = { titol: '', tipus: 'actuacio', data: '', hora_inici: '', hora_fi: '', lloc: '', adreca: '', poblacio: '', descripcio: '', convocatoria_hora: '', convocatoria_lloc: '', transport: '', castells_previstos: '', assistencia_oberta: 1, limit_confirmacio: '', visible: 1 };
+const EMPTY = { titol: '', tipus: 'actuacio', data: '', hora_inici: '', hora_fi: '', lloc: '', adreca: '', poblacio: '', descripcio: '', convocatoria_hora: '', convocatoria_lloc: '', transport: '', castells_previstos: '', assistencia_oberta: 1, limit_confirmacio: '', visible: 1, maps_url: '' };
 const DIES = [['1', 'Dilluns'], ['2', 'Dimarts'], ['3', 'Dimecres'], ['4', 'Dijous'], ['5', 'Divendres'], ['6', 'Dissabte'], ['0', 'Diumenge']];
 
 export default function EventForm() {
@@ -61,6 +61,14 @@ export default function EventForm() {
           <div className="grid2">
             <Input label="Adreça" value={f.adreca} onChange={set('adreca')} />
             <Input label="Població" value={f.poblacio} onChange={set('poblacio')} />
+          </div>
+          <div className="field">
+            <label>Google Maps</label>
+            <div className="row" style={{ flexWrap: 'nowrap' }}>
+              <input value={f.maps_url} onChange={set('maps_url')} placeholder="Enganxa aquí l'enllaç «Comparteix» de Google Maps" style={{ flex: 1, padding: '.55rem .7rem', border: '1px solid var(--line)', borderRadius: 10 }} />
+              <a className="btn sm secondary" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([f.lloc, f.adreca, f.poblacio].filter(Boolean).join(', ') || 'Catalunya')}`} onClick={(e) => { if (!f.lloc && !f.adreca) { e.preventDefault(); toast('Escriu primer el lloc o l\'adreça'); } }}>Cerca al mapa</a>
+            </div>
+            <div className="hint">Busca el lloc a Google Maps, prem «Comparteix» i enganxa l'enllaç. Els castellers tindran el botó «Com arribar-hi» i el mapa a la fitxa de l'activitat. Si no poses enllaç, s'usa el lloc i l'adreça.</div>
           </div>
           <Textarea label="Descripció" value={f.descripcio} onChange={set('descripcio')} placeholder="Informació per als castellers: què portar, horaris, dinar…" />
           <h3 className="mt">Convocatòria</h3>

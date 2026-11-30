@@ -11,12 +11,12 @@ membersRouter.use(requireAuth);
 
 /** Camps que un membre pot editar del seu propi perfil */
 const SELF_FIELDS = ['nom', 'cognoms', 'malnom', 'email', 'telefon', 'data_naixement', 'dni', 'adreca', 'poblacio', 'codi_postal',
-  'talla_camisa', 'alcada_cm', 'pes_kg', 'alcada_espatlla_cm', 'posicio_tronc', 'posicions_pinya',
+  'talla_camisa', 'alcada_cm', 'pes_kg', 'alcada_espatlla_cm', 'alcada_mans_cm', 'posicio_tronc', 'posicions_pinya',
   'contacte_emergencia_nom', 'contacte_emergencia_tel', 'observacions_mediques'];
 /** Camps addicionals que pot editar la junta/admin */
 const STAFF_FIELDS = [...SELF_FIELDS, 'rol', 'actiu', 'es_canalla', 'tutor_id', 'observacions', 'data_alta', 'data_baixa'];
 
-const INT_FIELDS = new Set(['alcada_cm', 'pes_kg', 'alcada_espatlla_cm', 'tutor_id']);
+const INT_FIELDS = new Set(['alcada_cm', 'pes_kg', 'alcada_espatlla_cm', 'alcada_mans_cm', 'tutor_id']);
 const BOOL_FIELDS = new Set(['actiu', 'es_canalla']);
 
 function sanitize(body, allowed, isAdmin) {
@@ -42,7 +42,7 @@ function compactMember(m) {
   return {
     id: m.id, nom: m.nom, cognoms: m.cognoms, malnom: m.malnom, nom_mostrar: nomMostrar(m), rol: m.rol, actiu: m.actiu,
     posicio_tronc: m.posicio_tronc, posicions_pinya: JSON.parse(m.posicions_pinya || '[]'), es_canalla: m.es_canalla,
-    telefon: m.telefon, email: m.email, te_compte: !!m.password_hash, alcada_cm: m.alcada_cm, alcada_espatlla_cm: m.alcada_espatlla_cm,
+    telefon: m.telefon, email: m.email, te_compte: !!m.password_hash, alcada_cm: m.alcada_cm, alcada_espatlla_cm: m.alcada_espatlla_cm, alcada_mans_cm: m.alcada_mans_cm,
   };
 }
 
@@ -165,7 +165,7 @@ membersRouter.put('/:id/notificacions', (req, res) => {
 /** Exportació CSV (junta/admin) */
 membersRouter.get('/export/csv', requireRole('admin', 'junta'), (req, res) => {
   const rows = db.prepare('SELECT * FROM members ORDER BY cognoms, nom').all();
-  const cols = ['id', 'nom', 'cognoms', 'malnom', 'email', 'telefon', 'rol', 'actiu', 'data_naixement', 'dni', 'adreca', 'poblacio', 'codi_postal', 'talla_camisa', 'alcada_cm', 'alcada_espatlla_cm', 'posicio_tronc', 'posicions_pinya', 'es_canalla', 'contacte_emergencia_nom', 'contacte_emergencia_tel', 'data_alta', 'data_baixa'];
+  const cols = ['id', 'nom', 'cognoms', 'malnom', 'email', 'telefon', 'rol', 'actiu', 'data_naixement', 'dni', 'adreca', 'poblacio', 'codi_postal', 'talla_camisa', 'alcada_cm', 'alcada_espatlla_cm', 'alcada_mans_cm', 'posicio_tronc', 'posicions_pinya', 'es_canalla', 'contacte_emergencia_nom', 'contacte_emergencia_tel', 'data_alta', 'data_baixa'];
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const csv = [cols.join(';'), ...rows.map((r) => cols.map((c) => esc(r[c])).join(';'))].join('\r\n');
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');

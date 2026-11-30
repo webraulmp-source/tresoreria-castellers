@@ -52,3 +52,33 @@ export function fmtShort(s) { if (!s) return ''; const [y, m, d] = s.split('-');
 export function fmtDateTime(s) { if (!s) return ''; const d = new Date(s.includes('T') ? s : s.replace(' ', 'T') + 'Z'); return d.toLocaleString('ca-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); }
 export function todayStr() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 export function initials(n) { return String(n || '?').split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase(); }
+
+/** Tipus de posició a partir del nom, i color associat (per al diagrama de la pinya) */
+export const TIPUS_POSICIO = [
+  ['baix', 'Baixos', '#6B1C23'],
+  ['agulla', 'Agulla', '#b8860b'],
+  ['crossa', 'Crosses', '#1565c0'],
+  ['contrafort', 'Contraforts', '#2e7d32'],
+  ['lateral', 'Laterals', '#00838f'],
+  ['vent', 'Vents', '#6a1b9a'],
+  ['primeres mans', 'Primeres mans', '#ef6c00'],
+  ['segones mans', 'Segones mans', '#f9a825'],
+  ['mans', 'Mans', '#ef6c00'],
+  ['tap', 'Taps', '#5d4037'],
+  ['folre', 'Folre', '#455a64'],
+  ['manilles', 'Manilles', '#37474f'],
+];
+export function tipusPosicio(p) {
+  if (p.grup === 'baixos') return TIPUS_POSICIO[0];
+  const n = String(p.nom || '').toLowerCase();
+  if (p.grup === 'folre') return TIPUS_POSICIO.find((t) => t[0] === 'folre');
+  if (p.grup === 'manilles') return TIPUS_POSICIO.find((t) => t[0] === 'manilles');
+  return TIPUS_POSICIO.find((t) => n.startsWith(t[0])) || ['altres', 'Altres', '#757575'];
+}
+/** Alçada «útil» per a la pinya: espatlla si en té, si no la completa */
+export function fmtAlcada(m) {
+  if (!m) return '';
+  if (m.alcada_espatlla_cm) return `${m.alcada_espatlla_cm}`;
+  if (m.alcada_cm) return `${m.alcada_cm}*`;
+  return '';
+}

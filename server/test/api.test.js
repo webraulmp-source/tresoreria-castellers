@@ -108,3 +108,41 @@ test('preferències de notificació', async () => {
   assert.equal(r.body.prefs.canals.whatsapp, true); assert.equal(r.body.prefs.canals.invent, undefined); assert.equal(r.body.prefs.tipus.recordatori, false);
   const prova = await call('POST', '/api/notificacions/prova'); assert.equal(prova.body.total, 1);
 });
+
+test('vinc més tard / marxo abans i confirmació d\'arribada', async () => {
+  const today = new Date(); const pad = (n) => String(n).padStart(2, '0');
+  const avui = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+  const ev = await call('POST', '/api/esdeveniments', { titol: 'Assaig avui', tipus: 'assaig', data: avui, hora_inici: '20:30', maps_url: 'https://maps.app.goo.gl/abc' });
+  assert.equal(ev.body.maps_url, 'https://maps.app.goo.gl/abc');
+  const badUrl = await call('POST', '/api/esdeveniments', { titol: 'X', data: avui, maps_url: 'carrer major' }); assert.equal(badUrl.status, 400);
+  const a = await call('POST', `/api/esdeveniments/${ev.body.id}/assistencia`, { resposta: 'si', hora_arribada_prevista: '21:00', hora_sortida_prevista: '22:00' });
+  assert.equal(a.body.la_meva.hora_arribada_prevista, '21:00'); assert.equal(a.body.assistencia.tard, 1); assert.equal(a.body.assistencia.abans, 1);
+  const badHora = await call('POST', `/api/esdeveniments/${ev.body.id}/assistencia`, { resposta: 'si', hora_arribada_prevista: '9pm' }); assert.equal(badHora.status, 400);
+  const no = await call('POST', `/api/esdeveniments/${ev.body.id}/assistencia`, { resposta: 'no', hora_arribada_prevista: '21:00' });
+  assert.equal(no.body.la_meva.hora_arribada_prevista, ''); assert.equal(no.body.assistencia.tard, 0);
+  const arr = await call('POST', `/api/esdeveniments/${ev.body.id}/arribada`, {});
+  assert.equal(arr.status, 200); assert.match(arr.body.la_meva.hora_arribada, /^\d{2}:\d{2}$/); assert.equal(arr.body.la_meva.assistencia_real, 1); assert.equal(arr.body.assistencia.reals, 1);
+  const undo = await call('POST', `/api/esdeveniments/${ev.body.id}/arribada`, { desfer: true });
+  assert.equal(undo.body.la_meva.hora_arribada, null); assert.equal(undo.body.assistencia.reals, 0);
+  const futur = await call('POST', '/api/esdeveniments', { titol: 'Futur', data: '2031-01-01' });
+  // un casteller no pot confirmar l'arribada d'una activitat que no és avui
+  const adminCookie = cookie; cookie = '';
+  await call('POST', '/api/auth/login', { email: 'pau@test.cat', password: 'contrasenya1' });
+  const noAvui = await call('POST', `/api/esdeveniments/${futur.body.id}/arribada`, {}); assert.equal(noAvui.status, 400);
+  cookie = adminCookie;
+  const pl = await call('POST', `/api/esdeveniments/${ev.body.id}/passar-llista`, { member_id: 2, present: true, hora: '20:40' });
+  assert.equal(pl.status, 200);
+  const det = await call('GET', `/api/esdeveniments/${ev.body.id}`);
+  assert.equal(det.body.respostes.find((r) => r.member_id === 2).hora_arribada, '20:40');
+});
+
+test('mides dels membres i alçades a la pinya', async () => {
+  const upd = await call('PUT', '/api/membres/2', { alcada_cm: 175, alcada_espatlla_cm: 144, alcada_mans_cm: 220 });
+  assert.equal(upd.body.alcada_mans_cm, 220);
+  const ev = await call('POST', '/api/esdeveniments', { titol: 'Pinya', data: '2031-02-02' });
+  const c = await call('POST', `/api/esdeveniments/${ev.body.id}/castells`, { nom: 'p4' });
+  const baix = c.body.posicions.find((p) => p.nom === 'Baix');
+  const asg = await call('PUT', `/api/esdeveniments/${ev.body.id}/castells/${c.body.id}/posicions`, { assignacions: [{ position_id: baix.id, member_id: 2 }] });
+  const p = asg.body.posicions.find((q) => q.id === baix.id);
+  assert.equal(p.alcada_espatlla_cm, 144); assert.equal(p.alcada_mans_cm, 220);
+});

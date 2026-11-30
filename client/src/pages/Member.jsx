@@ -4,7 +4,7 @@ import { api, ROLS, POSICIONS_TRONC, POSICIONS_PINYA, TALLES, TIPUS, fmtShort } 
 import { useAuth, canManageMembers } from '../App.jsx';
 import { Spinner, Alert, Input, Select, Textarea, Switch, Avatar, Pill, useToast, Modal, useLoad } from '../components/ui.jsx';
 
-const EMPTY = { nom: '', cognoms: '', malnom: '', email: '', telefon: '', data_naixement: '', dni: '', adreca: '', poblacio: '', codi_postal: '', talla_camisa: '', alcada_cm: '', pes_kg: '', alcada_espatlla_cm: '', posicio_tronc: '', posicions_pinya: [], contacte_emergencia_nom: '', contacte_emergencia_tel: '', observacions_mediques: '', observacions: '', rol: 'casteller', actiu: 1, es_canalla: 0, tutor_id: '', data_alta: '' };
+const EMPTY = { nom: '', cognoms: '', malnom: '', email: '', telefon: '', data_naixement: '', dni: '', adreca: '', poblacio: '', codi_postal: '', talla_camisa: '', alcada_cm: '', pes_kg: '', alcada_espatlla_cm: '', alcada_mans_cm: '', posicio_tronc: '', posicions_pinya: [], contacte_emergencia_nom: '', contacte_emergencia_tel: '', observacions_mediques: '', observacions: '', rol: 'casteller', actiu: 1, es_canalla: 0, tutor_id: '', data_alta: '' };
 
 export default function MemberPage({ self }) {
   const params = useParams();
@@ -77,7 +77,7 @@ export default function MemberPage({ self }) {
             <h3>Castells</h3>
             <div><b>Posició al tronc:</b> {m.posicio_tronc || '—'}</div>
             <div><b>Posicions a la pinya:</b> {(m.posicions_pinya || []).join(', ') || '—'}</div>
-            {(m.alcada_cm || m.alcada_espatlla_cm) && <div><b>Alçada:</b> {m.alcada_cm ? `${m.alcada_cm} cm` : ''}{m.alcada_espatlla_cm ? ` · espatlla ${m.alcada_espatlla_cm} cm` : ''}</div>}
+            {(m.alcada_cm || m.alcada_espatlla_cm || m.alcada_mans_cm) && <div><b>Mides:</b> {[m.alcada_cm && `alçada ${m.alcada_cm} cm`, m.alcada_espatlla_cm && `fins a l'espatlla ${m.alcada_espatlla_cm} cm`, m.alcada_mans_cm && `mans alçades ${m.alcada_mans_cm} cm`].filter(Boolean).join(' · ')}</div>}
           </div>
           {(staff || m.id === user.id) && (
             <div className="card stack">
@@ -140,8 +140,12 @@ export default function MemberPage({ self }) {
           <div className="grid2">
             <Select label="Posició al tronc" value={f.posicio_tronc} onChange={set('posicio_tronc')} options={POSICIONS_TRONC} />
             <Select label="Talla de camisa" value={f.talla_camisa} onChange={set('talla_camisa')} options={TALLES} />
-            <Input label="Alçada (cm)" type="number" value={f.alcada_cm ?? ''} onChange={set('alcada_cm')} />
-            <Input label="Alçada d'espatlla (cm)" type="number" value={f.alcada_espatlla_cm ?? ''} onChange={set('alcada_espatlla_cm')} />
+          </div>
+          <h3 className="mt">Mides</h3>
+          <div className="grid3">
+            <Input label="Alçada completa (cm)" type="number" value={f.alcada_cm ?? ''} onChange={set('alcada_cm')} />
+            <Input label="Fins a l'espatlla (cm)" type="number" value={f.alcada_espatlla_cm ?? ''} onChange={set('alcada_espatlla_cm')} hint="Del terra a l'espatlla: és la que s'apila al tronc" />
+            <Input label="Mans alçades (cm)" type="number" value={f.alcada_mans_cm ?? ''} onChange={set('alcada_mans_cm')} hint="Del terra a la punta dels dits" />
           </div>
           <div className="field"><label>Posicions habituals a la pinya</label><div className="row">{POSICIONS_PINYA.map((p) => <button type="button" key={p} className={`chip ${f.posicions_pinya.includes(p) ? 'active' : ''}`} onClick={() => setF({ ...f, posicions_pinya: f.posicions_pinya.includes(p) ? f.posicions_pinya.filter((x) => x !== p) : [...f.posicions_pinya, p] })}>{p}</button>)}</div></div>
           <h3 className="mt">Dades personals</h3>

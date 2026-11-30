@@ -154,6 +154,18 @@ CREATE TABLE IF NOT EXISTS reminders_sent (
 
 db.exec(schema);
 
+// ── Migracions senzilles (afegir columnes a bases de dades ja existents) ──
+function addColumn(table, col, def) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+  if (!cols.includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+}
+addColumn('members', 'alcada_mans_cm', 'INTEGER');                       // alçada amb les mans alçades
+addColumn('attendance', 'hora_arribada_prevista', "TEXT NOT NULL DEFAULT ''"); // «vinc més tard»
+addColumn('attendance', 'hora_sortida_prevista', "TEXT NOT NULL DEFAULT ''");  // «marxo abans»
+addColumn('attendance', 'hora_arribada', 'TEXT');                        // confirmació d'arribada (check-in)
+addColumn('events', 'maps_url', "TEXT NOT NULL DEFAULT ''");             // enllaç de Google Maps
+addColumn('pinya_positions', 'nivell', 'INTEGER NOT NULL DEFAULT 0');    // pis del tronc (1 = baixos)
+
 // ── Helpers ───────────────────────────────────────────────
 export function getSetting(key, def = null) {
   const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);

@@ -11,7 +11,7 @@ eventsRouter.use(requireAuth);
 
 export const TIPUS = Object.keys(TIPUS_LABEL);
 const FIELDS = ['titol', 'tipus', 'data', 'hora_inici', 'hora_fi', 'lloc', 'adreca', 'poblacio', 'descripcio', 'convocatoria_hora', 'convocatoria_lloc',
-  'transport', 'castells_previstos', 'temporada', 'assistencia_oberta', 'limit_confirmacio', 'visible', 'cancelat'];
+  'transport', 'castells_previstos', 'temporada', 'assistencia_oberta', 'limit_confirmacio', 'visible', 'cancelat', 'maps_url'];
 
 function sanitize(body) {
   const out = {};
@@ -22,6 +22,7 @@ function sanitize(body) {
     else if (k === 'tipus') { v = str(v); if (!TIPUS.includes(v)) throw new Error('Tipus d\'activitat no vàlid'); }
     else if (k === 'data') { v = str(v); if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error('Data no vàlida'); }
     else if (k === 'limit_confirmacio') v = str(v) || null;
+    else if (k === 'maps_url') { v = str(v); if (v && !/^https?:\/\//i.test(v)) throw new Error('L\'enllaç de Google Maps ha de començar per http'); }
     else v = str(v);
     out[k] = v;
   }
@@ -34,16 +35,18 @@ const attendanceSummary = db.prepare(`SELECT
     SUM(CASE WHEN resposta = 'no' THEN 1 ELSE 0 END) AS no,
     SUM(CASE WHEN resposta = 'potser' THEN 1 ELSE 0 END) AS potser,
     SUM(CASE WHEN assistencia_real = 1 THEN 1 ELSE 0 END) AS reals,
+    SUM(CASE WHEN resposta != 'no' AND hora_arribada_prevista != '' THEN 1 ELSE 0 END) AS tard,
+    SUM(CASE WHEN resposta != 'no' AND hora_sortida_prevista != '' THEN 1 ELSE 0 END) AS abans,
     COUNT(*) AS total
   FROM attendance WHERE event_id = ?`);
 
 function withSummary(ev, userId) {
   const s = attendanceSummary.get(ev.id);
-  const mine = db.prepare('SELECT resposta, comentari, assistencia_real FROM attendance WHERE event_id = ? AND member_id = ?').get(ev.id, userId);
+  const mine = db.prepare('SELECT resposta, comentari, assistencia_real, hora_arribada_prevista, hora_sortida_prevista, hora_arribada FROM attendance WHERE event_id = ? AND member_id = ?').get(ev.id, userId);
   const castells = db.prepare('SELECT id, nom, ordre, estat FROM castells WHERE event_id = ? ORDER BY ordre, id').all(ev.id);
   const myPos = db.prepare(`SELECT p.nom AS posicio, c.nom AS castell, c.id AS castell_id FROM pinya_positions p JOIN castells c ON c.id = p.castell_id
     WHERE c.event_id = ? AND p.member_id = ? ORDER BY c.ordre`).all(ev.id, userId);
-  return { ...ev, tipus_label: TIPUS_LABEL[ev.tipus], assistencia: { si: s.si || 0, no: s.no || 0, potser: s.potser || 0, reals: s.reals || 0 }, la_meva: mine || null, castells, les_meves_posicions: myPos };
+  return { ...ev, tipus_label: TIPUS_LABEL[ev.tipus], assistencia: { si: s.si || 0, no: s.no || 0, potser: s.potser || 0, reals: s.reals || 0, tard: s.tard || 0, abans: s.abans || 0 }, la_meva: mine || null, castells, les_meves_posicions: myPos };
 }
 
 /** Llista d'esdeveniments. ?from=YYYY-MM-DD&to=YYYY-MM-DD&tipus=assaig&temporada=2026 */
@@ -71,7 +74,7 @@ eventsRouter.get('/:id', (req, res) => {
   const out = withSummary(ev, req.user.id);
   const llistaVisible = isStaff(req.user) || getSetting('llista_assistents_visible', true);
   if (llistaVisible) {
-    out.respostes = db.prepare(`SELECT a.member_id, a.resposta, a.comentari, a.assistencia_real, a.updated_at, m.nom, m.cognoms, m.malnom, m.posicio_tronc, m.es_canalla
+    out.respostes = db.prepare(`SELECT a.member_id, a.resposta, a.comentari, a.assistencia_real, a.hora_arribada_prevista, a.hora_sortida_prevista, a.hora_arribada, a.updated_at, m.nom, m.cognoms, m.malnom, m.posicio_tronc, m.es_canalla
       FROM attendance a JOIN members m ON m.id = a.member_id WHERE a.event_id = ? AND m.actiu = 1 ORDER BY a.resposta, m.nom`).all(ev.id)
       .map((r) => ({ ...r, nom_mostrar: nomMostrar(r), comentari: isStaff(req.user) || r.member_id === req.user.id ? r.comentari : '' }));
   }
@@ -192,9 +195,30 @@ eventsRouter.post('/:id/assistencia', (req, res) => {
     if (ev.limit_confirmacio && local > ev.limit_confirmacio) return res.status(400).json({ error: 'El termini de confirmació ha acabat. Parla amb la tècnica.' });
     if (ev.data < todayStr()) return res.status(400).json({ error: 'Aquesta activitat ja ha passat' });
   }
-  db.prepare(`INSERT INTO attendance(event_id, member_id, resposta, comentari, updated_at) VALUES (?, ?, ?, ?, datetime('now'))
-    ON CONFLICT(event_id, member_id) DO UPDATE SET resposta = excluded.resposta, comentari = excluded.comentari, updated_at = datetime('now')`)
-    .run(ev.id, memberId, resposta, str(req.body.comentari));
+  const hora = (v) => { const h = str(v); if (h && !/^\d{2}:\d{2}$/.test(h)) throw new Error('Hora no vàlida'); return h; };
+  let tard, abans;
+  try { tard = resposta === 'no' ? '' : hora(req.body.hora_arribada_prevista); abans = resposta === 'no' ? '' : hora(req.body.hora_sortida_prevista); }
+  catch (e) { return res.status(400).json({ error: e.message }); }
+  db.prepare(`INSERT INTO attendance(event_id, member_id, resposta, comentari, hora_arribada_prevista, hora_sortida_prevista, updated_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+    ON CONFLICT(event_id, member_id) DO UPDATE SET resposta = excluded.resposta, comentari = excluded.comentari,
+      hora_arribada_prevista = excluded.hora_arribada_prevista, hora_sortida_prevista = excluded.hora_sortida_prevista, updated_at = datetime('now')`)
+    .run(ev.id, memberId, resposta, str(req.body.comentari), tard, abans);
+  res.json(withSummary(ev, req.user.id));
+});
+
+/** Confirmació d'arribada («he arribat») pel propi membre, el mateix dia de l'activitat */
+eventsRouter.post('/:id/arribada', (req, res) => {
+  const ev = db.prepare('SELECT * FROM events WHERE id = ?').get(req.params.id);
+  if (!ev || !ev.visible) return res.status(404).json({ error: 'Activitat no trobada' });
+  const staff = canManageEvents(req.user);
+  const memberId = staff && req.body.member_id ? Number(req.body.member_id) : req.user.id;
+  if (!staff && ev.data !== todayStr()) return res.status(400).json({ error: 'Només pots confirmar l\'arribada el dia de l\'activitat' });
+  if (ev.cancelat) return res.status(400).json({ error: 'L\'activitat està cancel·lada' });
+  const now = new Date();
+  const hora = req.body.desfer ? null : `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  db.prepare(`INSERT INTO attendance(event_id, member_id, resposta, assistencia_real, hora_arribada, updated_at) VALUES (?, ?, 'si', ?, ?, datetime('now'))
+    ON CONFLICT(event_id, member_id) DO UPDATE SET assistencia_real = excluded.assistencia_real, hora_arribada = excluded.hora_arribada, updated_at = datetime('now')`)
+    .run(ev.id, memberId, hora ? 1 : null, hora);
   res.json(withSummary(ev, req.user.id));
 });
 
@@ -203,13 +227,16 @@ eventsRouter.post('/:id/passar-llista', requireRole('admin', 'junta', 'tecnica')
   const ev = db.prepare('SELECT * FROM events WHERE id = ?').get(req.params.id);
   if (!ev) return res.status(404).json({ error: 'Activitat no trobada' });
   const items = Array.isArray(req.body.llista) ? req.body.llista : [req.body];
-  const up = db.prepare(`INSERT INTO attendance(event_id, member_id, resposta, assistencia_real, updated_at) VALUES (?, ?, ?, ?, datetime('now'))
-    ON CONFLICT(event_id, member_id) DO UPDATE SET assistencia_real = excluded.assistencia_real, updated_at = datetime('now')`);
+  const up = db.prepare(`INSERT INTO attendance(event_id, member_id, resposta, assistencia_real, hora_arribada, updated_at) VALUES (?, ?, ?, ?, ?, datetime('now'))
+    ON CONFLICT(event_id, member_id) DO UPDATE SET assistencia_real = excluded.assistencia_real,
+      hora_arribada = CASE WHEN excluded.assistencia_real = 1 THEN COALESCE(attendance.hora_arribada, excluded.hora_arribada) ELSE NULL END, updated_at = datetime('now')`);
+  const now = new Date();
+  const ara = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const tx = db.transaction(() => {
     for (const it of items) {
       const present = it.present === null || it.present === undefined ? null : bool(it.present);
       // Si no havia respost, mantenim la resposta coherent amb la presència
-      up.run(ev.id, Number(it.member_id), present === 1 ? 'si' : 'no', present);
+      up.run(ev.id, Number(it.member_id), present === 1 ? 'si' : 'no', present, present === 1 ? (str(it.hora) || ara) : null);
     }
   });
   tx();
@@ -220,7 +247,8 @@ eventsRouter.post('/:id/passar-llista', requireRole('admin', 'junta', 'tecnica')
 function loadCastell(id) {
   const c = db.prepare('SELECT * FROM castells WHERE id = ?').get(id);
   if (!c) return null;
-  c.posicions = db.prepare(`SELECT p.*, m.nom AS m_nom, m.cognoms AS m_cognoms, m.malnom AS m_malnom FROM pinya_positions p LEFT JOIN members m ON m.id = p.member_id
+  c.posicions = db.prepare(`SELECT p.*, m.nom AS m_nom, m.cognoms AS m_cognoms, m.malnom AS m_malnom, m.alcada_cm, m.alcada_espatlla_cm, m.alcada_mans_cm
+    FROM pinya_positions p LEFT JOIN members m ON m.id = p.member_id
     WHERE p.castell_id = ? ORDER BY p.ordre, p.id`).all(id).map((p) => ({ ...p, member_nom: p.member_id ? nomMostrar({ nom: p.m_nom, cognoms: p.m_cognoms, malnom: p.m_malnom }) : null, m_nom: undefined, m_cognoms: undefined, m_malnom: undefined }));
   c.descripcio = descripcioCastell(c.nom);
   return c;
@@ -249,8 +277,8 @@ eventsRouter.post('/:id/castells', requireRole('admin', 'tecnica'), (req, res) =
   const ordre = (db.prepare('SELECT COALESCE(MAX(ordre), 0) + 1 AS o FROM castells WHERE event_id = ?').get(ev.id)).o;
   const tx = db.transaction(() => {
     const cid = db.prepare('INSERT INTO castells(event_id, nom, ordre, notes, template_id) VALUES (?, ?, ?, ?, ?)').run(ev.id, nom, ordre, str(req.body.notes), tplId).lastInsertRowid;
-    const ins = db.prepare('INSERT INTO pinya_positions(castell_id, nom, grup, rengla, ordre, x, y, rot) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-    positions.forEach((p, i) => ins.run(cid, p.nom, p.grup || 'pinya', p.rengla || '', p.ordre ?? i, p.x || 0, p.y || 0, p.rot || 0));
+    const ins = db.prepare('INSERT INTO pinya_positions(castell_id, nom, grup, rengla, ordre, x, y, rot, nivell) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    positions.forEach((p, i) => ins.run(cid, p.nom, p.grup || 'pinya', p.rengla || '', p.ordre ?? i, p.x || 0, p.y || 0, p.rot || 0, p.nivell || 0));
     // Copiar assignacions d'un castell anterior igual (opcional): { copia_de: castellId }
     if (req.body.copia_de) {
       const src = db.prepare('SELECT nom, member_id FROM pinya_positions WHERE castell_id = ? AND member_id IS NOT NULL').all(Number(req.body.copia_de));
@@ -283,8 +311,8 @@ eventsRouter.post('/:id/castells/:cid/posicions', requireRole('admin', 'tecnica'
   const nom = str(req.body.nom);
   if (!nom) return res.status(400).json({ error: 'Cal el nom de la posició' });
   const ordre = (db.prepare('SELECT COALESCE(MAX(ordre), 0) + 1 AS o FROM pinya_positions WHERE castell_id = ?').get(c.id)).o;
-  db.prepare('INSERT INTO pinya_positions(castell_id, nom, grup, rengla, ordre, x, y, rot, member_id) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)')
-    .run(c.id, nom, str(req.body.grup) || 'pinya', str(req.body.rengla), ordre, Number(req.body.x) || 50, Number(req.body.y) || 85, intOrNull(req.body.member_id));
+  db.prepare('INSERT INTO pinya_positions(castell_id, nom, grup, rengla, ordre, x, y, rot, nivell, member_id) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)')
+    .run(c.id, nom, str(req.body.grup) || 'pinya', str(req.body.rengla), ordre, Number(req.body.x) || 50, Number(req.body.y) || 85, intOrNull(req.body.nivell) || 0, intOrNull(req.body.member_id));
   res.status(201).json(loadCastell(c.id));
 });
 

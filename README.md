@@ -11,9 +11,13 @@ correu electrònic, notificacions push o WhatsApp.
 
 **Per a tots els membres**
 - **Calendari** d'assaigs, actuacions, diades, col·laboracions, reunions i actes socials, en llista o vista mensual.
-- **Assistència**: «Vinc / Potser / No vinc» amb un toc, amb comentari opcional (arribo tard, porto cotxe…).
-- **Pinyes**: veure la pròpia posició al tronc o a la pinya de cada castell, amb diagrama.
-- **Perfil**: dades de contacte, dades personals, talla de camisa, alçada, posicions habituals, contacte d'emergència.
+- **Assistència**: «Vinc / Potser / No vinc» amb un toc, amb l'opció «vinc més tard» o «marxo abans» amb l'hora
+  prevista, i comentari opcional. El dia de l'activitat, cadascú confirma l'arribada amb «He arribat».
+- **Pinyes**: veure la pròpia posició al tronc o a la pinya de cada castell, amb diagrama de rectangles de colors
+  per tipus de posició i l'alçada de cada casteller.
+- **Perfil**: dades de contacte, dades personals, talla de camisa, mides (alçada completa, fins a l'espatlla i amb
+  les mans alçades), posicions habituals, contacte d'emergència.
+- **Mapa**: cada activitat pot tenir un enllaç de Google Maps, amb mapa incrustat i botó «Com arribar-hi».
 - **Sincronització de calendari** amb iPhone/iPad/Mac, Google Calendar, Outlook o qualsevol app (feed iCal personal
   que inclou la resposta d'assistència i la posició a la pinya de cada activitat).
 - **Notificacions** a la safata de l'app i, segons les preferències de cadascú, per correu, push o WhatsApp.
@@ -23,7 +27,8 @@ correu electrònic, notificacions push o WhatsApp.
 - Crear castells per a cada activitat (3d7, 4d7a, p5, 2d8f…) amb la plantilla de posicions generada automàticament.
 - Assignar castellers a les posicions (preferentment entre els que han confirmat), moure posicions al diagrama,
   afegir-ne de noves i avisar cada casteller de la seva posició.
-- Passar llista i consultar estadístiques d'assistència per membre i temporada.
+- Taula del tronc amb l'alçada fins a l'espatlla de cada casteller, l'acumulada per pis i la diferència entre rengles.
+- Passar llista (amb hora d'arribada) i consultar estadístiques d'assistència per membre i temporada.
 - Registrar el resultat de cada castell (descarregat, carregat, intent…).
 
 **Per a la junta / administració**

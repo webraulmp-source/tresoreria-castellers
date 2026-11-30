@@ -17,14 +17,27 @@ export default function EventPage() {
   const [comment, setComment] = useState(null);
   const [newCastell, setNewCastell] = useState('');
   const [msg, setMsg] = useState(null);
+  const [hores, setHores] = useState(null); // { tard, abans }
 
   if (ev.loading) return <Spinner />;
   if (ev.error) return <Alert type="error">{ev.error}</Alert>;
   const e = ev.data;
   const t = TIPUS[e.tipus] || TIPUS.altres;
   const staff = isStaff(user);
-  const mapsUrl = (e.adreca || e.lloc) ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([e.lloc, e.adreca, e.poblacio].filter(Boolean).join(', '))}` : null;
+  const mapsQuery = [e.lloc, e.adreca, e.poblacio].filter(Boolean).join(', ');
+  const mapsUrl = e.maps_url || (mapsQuery ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery)}` : null);
+  const directionsUrl = mapsQuery ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(mapsQuery)}` : e.maps_url || null;
+  const isToday = e.data === todayStr();
 
+  const saveHores = async () => {
+    try {
+      const r = await api.post(`/esdeveniments/${e.id}/assistencia`, { resposta: e.la_meva?.resposta || 'si', comentari: e.la_meva?.comentari || '', hora_arribada_prevista: hores.tardOn ? hores.tard : '', hora_sortida_prevista: hores.abansOn ? hores.abans : '' });
+      ev.setData({ ...e, ...r }); setHores(null); toast('Desat');
+    } catch (er) { toast(er.message); }
+  };
+  const checkin = async (desfer = false) => {
+    try { const r = await api.post(`/esdeveniments/${e.id}/arribada`, { desfer }); ev.setData({ ...e, ...r }); toast(desfer ? 'Arribada desfeta' : 'Arribada confirmada. Bona feina! 💪'); } catch (er) { toast(er.message); }
+  };
   const saveComment = async () => {
     try { const r = await api.post(`/esdeveniments/${e.id}/assistencia`, { resposta: e.la_meva?.resposta || 'si', comentari: comment }); ev.setData({ ...e, ...r }); setComment(null); toast('Comentari desat'); } catch (er) { toast(er.message); }
   };
@@ -73,9 +86,28 @@ export default function EventPage() {
           <b>Vindràs?</b>
           <Rsvp ev={e} onChange={(r) => ev.setData({ ...e, ...r })} />
           {e.limit_confirmacio && <div className="tiny muted mt">Termini per confirmar: {e.limit_confirmacio.replace('T', ' ')}</div>}
+          {e.la_meva && e.la_meva.resposta !== 'no' && (hores === null
+            ? <div className="small mt">
+              {e.la_meva.hora_arribada_prevista && <span>⏰ Arribo més tard, a les <b>{e.la_meva.hora_arribada_prevista}</b> · </span>}
+              {e.la_meva.hora_sortida_prevista && <span>⏰ Marxo abans, a les <b>{e.la_meva.hora_sortida_prevista}</b> · </span>}
+              <a href="#" onClick={(ev2) => { ev2.preventDefault(); setHores({ tardOn: !!e.la_meva.hora_arribada_prevista, tard: e.la_meva.hora_arribada_prevista || e.hora_inici || '', abansOn: !!e.la_meva.hora_sortida_prevista, abans: e.la_meva.hora_sortida_prevista || e.hora_fi || '' }); }}>{e.la_meva.hora_arribada_prevista || e.la_meva.hora_sortida_prevista ? 'Canvia els horaris' : 'Vinc més tard o marxo abans'}</a>
+            </div>
+            : <div className="mt stack" style={{ gap: '.4rem' }}>
+              <label className="check"><input type="checkbox" checked={hores.tardOn} onChange={(ev2) => setHores({ ...hores, tardOn: ev2.target.checked })} /> Vinc més tard, arribaré a les <input type="time" value={hores.tard} disabled={!hores.tardOn} onChange={(ev2) => setHores({ ...hores, tard: ev2.target.value })} style={{ padding: '.3rem', border: '1px solid var(--line)', borderRadius: 8 }} /></label>
+              <label className="check"><input type="checkbox" checked={hores.abansOn} onChange={(ev2) => setHores({ ...hores, abansOn: ev2.target.checked })} /> Marxo abans, sortiré a les <input type="time" value={hores.abans} disabled={!hores.abansOn} onChange={(ev2) => setHores({ ...hores, abans: ev2.target.value })} style={{ padding: '.3rem', border: '1px solid var(--line)', borderRadius: 8 }} /></label>
+              <div className="row"><button className="btn sm" onClick={saveHores} disabled={(hores.tardOn && !hores.tard) || (hores.abansOn && !hores.abans)}>Desa</button><button className="btn sm ghost" onClick={() => setHores(null)}>Cancel·la</button></div>
+            </div>)}
           {e.la_meva && (comment === null
-            ? <div className="small mt">{e.la_meva.comentari ? <>💬 {e.la_meva.comentari} · </> : null}<a href="#" onClick={(ev2) => { ev2.preventDefault(); setComment(e.la_meva.comentari || ''); }}>{e.la_meva.comentari ? 'Edita el comentari' : 'Afegeix un comentari (arribo tard, porto el cotxe…)'}</a></div>
-            : <div className="mt"><Textarea value={comment} onChange={(ev2) => setComment(ev2.target.value)} placeholder="Arribo a les 21h, porto cotxe amb 3 places…" /><div className="row"><button className="btn sm" onClick={saveComment}>Desa</button><button className="btn sm ghost" onClick={() => setComment(null)}>Cancel·la</button></div></div>)}
+            ? <div className="small mt">{e.la_meva.comentari ? <>💬 {e.la_meva.comentari} · </> : null}<a href="#" onClick={(ev2) => { ev2.preventDefault(); setComment(e.la_meva.comentari || ''); }}>{e.la_meva.comentari ? 'Edita el comentari' : 'Afegeix un comentari (porto el cotxe, duc la canalla…)'}</a></div>
+            : <div className="mt"><Textarea value={comment} onChange={(ev2) => setComment(ev2.target.value)} placeholder="Porto cotxe amb 3 places…" /><div className="row"><button className="btn sm" onClick={saveComment}>Desa</button><button className="btn sm ghost" onClick={() => setComment(null)}>Cancel·la</button></div></div>)}
+        </div>
+      )}
+
+      {!e.cancelat && isToday && (
+        <div className="card" style={{ background: e.la_meva?.hora_arribada ? 'var(--ok-soft)' : 'var(--card)' }}>
+          {e.la_meva?.hora_arribada
+            ? <div className="row between"><span>✅ Has confirmat l'arribada a les <b>{e.la_meva.hora_arribada}</b></span><button className="btn sm ghost" onClick={() => checkin(true)}>Desfer</button></div>
+            : <div className="row between"><div><b>Ja hi ets?</b><div className="small muted">Confirma l'arribada quan siguis a l'activitat.</div></div><button className="btn ok" onClick={() => checkin(false)}>✓ He arribat</button></div>}
         </div>
       )}
 
@@ -98,7 +130,10 @@ export default function EventPage() {
           {e.castells_previstos && <div><b>Castells previstos:</b> {e.castells_previstos}</div>}
           {e.adreca && <div><b>Adreça:</b> {e.adreca}{e.poblacio && `, ${e.poblacio}`}</div>}
           {!e.descripcio && !e.convocatoria_hora && !e.transport && !e.castells_previstos && <p className="muted small">Sense més detalls.</p>}
+          {mapsQuery && <iframe title="Mapa" src={`https://maps.google.com/maps?q=${encodeURIComponent(mapsQuery)}&z=15&output=embed`} style={{ width: '100%', height: 220, border: 0, borderRadius: 10 }} loading="lazy" />}
           <div className="row">
+            {directionsUrl && <a className="btn sm secondary" href={directionsUrl} target="_blank" rel="noreferrer">🧭 Com arribar-hi</a>}
+            {mapsUrl && <a className="btn sm ghost" href={mapsUrl} target="_blank" rel="noreferrer">Obre a Google Maps</a>}
             <a className="btn sm ghost" href={`/api/esdeveniments/${e.id}/ics`}>📅 Afegir al calendari</a>
             <Link className="btn sm ghost" to="/notificacions">Sincronitza tot el calendari</Link>
           </div>
@@ -173,8 +208,8 @@ function AttendanceTab({ e, staff, reload }) {
             <div className="list">{items.map((r) => (
               <div key={r.member_id} className="list-item">
                 <Avatar name={r.nom_mostrar} />
-                <div className="grow"><div className="title">{r.nom_mostrar}{r.es_canalla ? ' 👧' : ''}</div><div className="tiny muted">{[r.posicio_tronc, r.comentari && `💬 ${r.comentari}`].filter(Boolean).join(' · ')}</div></div>
-                {r.assistencia_real === 1 && <Pill type="ok">present</Pill>}{r.assistencia_real === 0 && <Pill type="bad">absent</Pill>}
+                <div className="grow"><div className="title">{r.nom_mostrar}{r.es_canalla ? ' 👧' : ''}</div><div className="tiny muted">{[r.posicio_tronc, r.hora_arribada_prevista && `⏰ arriba ${r.hora_arribada_prevista}`, r.hora_sortida_prevista && `⏰ marxa ${r.hora_sortida_prevista}`, r.comentari && `💬 ${r.comentari}`].filter(Boolean).join(' · ')}</div></div>
+                {r.assistencia_real === 1 && <Pill type="ok">present{r.hora_arribada ? ` ${r.hora_arribada}` : ''}</Pill>}{r.assistencia_real === 0 && <Pill type="bad">absent</Pill>}
               </div>))}</div>
           </div>
         );
@@ -190,7 +225,7 @@ function AttendanceTab({ e, staff, reload }) {
           <input placeholder="Cerca…" value={filter} onChange={(ev2) => setFilter(ev2.target.value)} style={{ width: '100%', padding: '.5rem', border: '1px solid var(--line)', borderRadius: 10, marginBottom: '.5rem' }} />
           <div className="list">{shown.map((m) => (
             <div key={m.member_id} className="list-item">
-              <div className="grow"><div className="title">{m.nom_mostrar}</div><div className="tiny muted">{m.resposta ? { si: 'havia dit que ve', no: 'havia dit que no', potser: 'potser' }[m.resposta] : 'sense resposta'}</div></div>
+              <div className="grow"><div className="title">{m.nom_mostrar}</div><div className="tiny muted">{[m.resposta ? { si: 'havia dit que ve', no: 'havia dit que no', potser: 'potser' }[m.resposta] : 'sense resposta', m.hora_arribada_prevista && `arriba ${m.hora_arribada_prevista}`, m.hora_arribada && `✓ arribat ${m.hora_arribada}`].filter(Boolean).join(' · ')}</div></div>
               <button className={`btn sm ${m.assistencia_real === 1 ? 'ok' : 'ghost'}`} onClick={() => mark(m.member_id, m.assistencia_real === 1 ? null : true)}>Present</button>
               <button className={`btn sm ${m.assistencia_real === 0 ? 'danger' : 'ghost'}`} onClick={() => mark(m.member_id, m.assistencia_real === 0 ? null : false)}>Absent</button>
             </div>))}</div>

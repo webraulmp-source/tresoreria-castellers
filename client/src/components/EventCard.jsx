@@ -12,7 +12,7 @@ export function Rsvp({ ev, onChange, compact }) {
   const send = async (resposta) => {
     if (busy || closed) return;
     setBusy(true);
-    try { const r = await api.post(`/esdeveniments/${ev.id}/assistencia`, { resposta, comentari: ev.la_meva?.comentari || '' }); onChange?.(r); toast(resposta === 'si' ? 'Apuntat/da! Ens veiem allà 💪' : resposta === 'no' ? 'Apuntat que no vindràs' : 'Apuntat com a «potser»'); }
+    try { const r = await api.post(`/esdeveniments/${ev.id}/assistencia`, { resposta, comentari: ev.la_meva?.comentari || '', hora_arribada_prevista: ev.la_meva?.hora_arribada_prevista || '', hora_sortida_prevista: ev.la_meva?.hora_sortida_prevista || '' }); onChange?.(r); toast(resposta === 'si' ? 'Apuntat/da! Ens veiem allà 💪' : resposta === 'no' ? 'Apuntat que no vindràs' : 'Apuntat com a «potser»'); }
     catch (e) { toast(e.message); } finally { setBusy(false); }
   };
   if (closed && !cur) return past ? null : <div className="small muted" style={{ marginTop: '.4rem' }}>Confirmacions tancades</div>;
@@ -31,7 +31,7 @@ export function DateBox({ date }) {
 }
 
 export function Counts({ a }) {
-  return <div className="counts"><span>✓ <b>{a.si}</b></span><span>? <b>{a.potser}</b></span><span>✕ <b>{a.no}</b></span>{a.reals > 0 && <span>· presents <b>{a.reals}</b></span>}</div>;
+  return <div className="counts"><span>✓ <b>{a.si}</b></span><span>? <b>{a.potser}</b></span><span>✕ <b>{a.no}</b></span>{a.tard > 0 && <span>· tard <b>{a.tard}</b></span>}{a.abans > 0 && <span>· marxen abans <b>{a.abans}</b></span>}{a.reals > 0 && <span>· presents <b>{a.reals}</b></span>}</div>;
 }
 
 export default function EventCard({ ev, onChange, showRsvp = true }) {
@@ -44,6 +44,9 @@ export default function EventCard({ ev, onChange, showRsvp = true }) {
           <span className="typedot" style={{ background: t.color }} /><span className="tiny muted">{t.label}</span>
           {ev.cancelat ? <span className="pill bad">Cancel·lat</span> : null}
           {ev.visible === 0 && <span className="pill">Esborrany</span>}
+          {ev.la_meva?.hora_arribada && <span className="pill ok">✓ arribat {ev.la_meva.hora_arribada}</span>}
+          {ev.la_meva?.hora_arribada_prevista && ev.la_meva.resposta !== 'no' && <span className="pill warn">⏰ arribo {ev.la_meva.hora_arribada_prevista}</span>}
+          {ev.la_meva?.hora_sortida_prevista && ev.la_meva.resposta !== 'no' && <span className="pill warn">⏰ marxo {ev.la_meva.hora_sortida_prevista}</span>}
           {ev.les_meves_posicions?.length > 0 && <span className="pill primary">📍 {ev.les_meves_posicions.map((p) => `${p.castell}: ${p.posicio}`).join(' · ')}</span>}
         </div>
         <span className="title">{ev.titol}</span>

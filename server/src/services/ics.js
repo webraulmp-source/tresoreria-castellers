@@ -56,6 +56,7 @@ export function eventToVevent(ev, extra = {}) {
   if (ev.convocatoria_hora || ev.convocatoria_lloc) descLines.push(`Convocatòria: ${[ev.convocatoria_hora, ev.convocatoria_lloc].filter(Boolean).join(' · ')}`);
   if (ev.transport) descLines.push(`Transport: ${ev.transport}`);
   if (ev.castells_previstos) descLines.push(`Castells previstos: ${ev.castells_previstos}`);
+  if (ev.maps_url) descLines.push(`Mapa: ${ev.maps_url}`);
   if (extra.estat) descLines.push(`La teva resposta: ${{ si: 'Vinc', no: 'No vinc', potser: 'Potser' }[extra.estat] || extra.estat}`);
   if (extra.posicions?.length) descLines.push(`La teva posició: ${extra.posicions.join(', ')}`);
   descLines.push(`${config.appUrl}/esdeveniments/${ev.id}`);
