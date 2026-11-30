@@ -1,4 +1,4 @@
-import { db } from '../db.js';
+import { upsertTemplate } from '../data.js';
 
 const NIVELLS = ['Baix', 'Segon', 'Terç', 'Quart', 'Quint', 'Sisè', 'Setè', 'Vuitè'];
 const RENGLA_NOMS = {
@@ -132,13 +132,10 @@ export function generatePositions({ estructura, pisos, agulla = false, folre = f
 
 const BUILTIN = ['p4', 'p5', 'p6', '2d6', '2d7', '2d8f', '3d6', '3d7', '3d7a', '3d8', '4d6', '4d7', '4d7a', '4d8', '5d6', '5d7'];
 
-export function ensureBuiltinTemplates() {
+export async function ensureBuiltinTemplates() {
   // Les plantilles integrades es regeneren sempre (per si millora el generador); les personalitzades no es toquen.
-  const ins = db.prepare(`INSERT INTO pinya_templates(nom, descripcio, estructura, builtin) VALUES (?, ?, ?, 1)
-    ON CONFLICT(nom) DO UPDATE SET estructura = excluded.estructura, descripcio = excluded.descripcio WHERE builtin = 1`);
   for (const nom of BUILTIN) {
-    const spec = parseCastell(nom);
-    ins.run(nom, descripcioCastell(nom), JSON.stringify(generatePositions(spec)));
+    await upsertTemplate({ nom, descripcio: descripcioCastell(nom), estructura: generatePositions(parseCastell(nom)), builtin: 1 });
   }
 }
 

@@ -16,7 +16,7 @@ export const config = {
   appUrl: (process.env.APP_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/$/, ''),
   jwtSecret: process.env.JWT_SECRET || 'dev-secret-canvia-me',
   dataDir,
-  dbPath: process.env.DB_PATH || path.join(dataDir, 'colla.sqlite'),
+  dbPath: process.env.DB_PATH || path.join(dataDir, 'colla.json'),
   clientDist: path.resolve(root, '..', 'client', 'dist'),
   smtp: {
     host: process.env.SMTP_HOST || '',

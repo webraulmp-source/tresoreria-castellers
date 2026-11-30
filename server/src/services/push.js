@@ -1,6 +1,6 @@
 import webpush from 'web-push';
 import { config } from '../config.js';
-import { db } from '../db.js';
+import { pushSubsOf, deletePushSubById } from '../data.js';
 
 export function pushEnabled() { return !!(config.vapid.publicKey && config.vapid.privateKey); }
 
@@ -10,7 +10,7 @@ if (pushEnabled()) {
 
 export async function sendPushToMember(memberId, payload) {
   if (!pushEnabled()) return { simulated: true };
-  const subs = db.prepare('SELECT * FROM push_subscriptions WHERE member_id = ?').all(memberId);
+  const subs = await pushSubsOf(memberId);
   if (!subs.length) return { skipped: 'sense subscripcions' };
   let sent = 0;
   for (const s of subs) {
@@ -23,7 +23,7 @@ export async function sendPushToMember(memberId, payload) {
       sent++;
     } catch (e) {
       if (e.statusCode === 404 || e.statusCode === 410) {
-        db.prepare('DELETE FROM push_subscriptions WHERE id = ?').run(s.id);
+        await deletePushSubById(s.id);
       } else {
         throw e;
       }

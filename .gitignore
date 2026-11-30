@@ -1,6 +1,10 @@
 node_modules/
 client/dist/
 server/data/
+.firebaserc
+.firebase/
+server/.env
+firebase-debug.log
 .env
 *.log
 .DS_Store

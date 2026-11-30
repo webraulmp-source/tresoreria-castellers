@@ -12,13 +12,16 @@ import { calendarRouter } from './routes/calendar.js';
 import { adminRouter } from './routes/admin.js';
 import { ensureBuiltinTemplates } from './services/pinyaTemplates.js';
 
-ensureBuiltinTemplates();
+/** Preparació inicial (plantilles integrades); es fa un sol cop per procés */
+let ready = null;
+export const init = () => (ready ||= ensureBuiltinTemplates());
 
 export const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use(express.json({ limit: '2mb' }));
 app.use(cookieParser());
+app.use((req, res, next) => { init().then(() => next(), next); });
 app.use(attachUser);
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }));

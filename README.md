@@ -41,12 +41,14 @@ correu electrònic, notificacions push o WhatsApp.
 
 ## Tecnologia
 
-- **Servidor**: Node.js 20+, Express, SQLite (`better-sqlite3`), sessions amb cookie segura.
+- **Servidor**: Node.js 20+, Express, sessions amb cookie segura.
+- **Dades**: Cloud Firestore quan es publica a Firebase, o un fitxer JSON local (desenvolupament, proves o servidor propi).
 - **Client**: React + Vite, PWA amb service worker (push i funcionament bàsic sense connexió).
 - **Canals**: SMTP (Nodemailer), Web Push (VAPID), WhatsApp Cloud API de Meta.
 
-Tot és un sol procés Node amb una base de dades en un fitxer: es pot desplegar en qualsevol VPS petit,
-Raspberry Pi, Railway, Fly.io, Render… Només cal servir-ho per HTTPS perquè les notificacions push funcionin.
+La manera recomanada de publicar-la és **Firebase** (Hosting + Cloud Functions + Firestore), igual que l'app de
+tresoreria: una sola comanda, HTTPS inclòs i sense cap servidor a mantenir. També es pot executar en un servidor
+propi amb Docker.
 
 ## Posada en marxa
 
@@ -73,10 +75,58 @@ npm run dev                 # servidor al 3000 amb recàrrega + client Vite al 5
 npm test                    # proves de l'API
 ```
 
-### Docker
+### Publicar a Firebase (recomanat)
+
+Cal un projecte de Firebase al **pla Blaze** (pagament per ús): les Cloud Functions de 2a generació i l'enviament
+de correus/WhatsApp ho requereixen. Per a una colla el consum queda dins la quota gratuïta.
 
 ```bash
-docker compose up -d --build   # http://localhost:3000, dades a ./data
+npm install -g firebase-tools
+firebase login
+firebase projects:create colla-capgirats          # o fes servir un projecte existent
+cp .firebaserc.example .firebaserc                # i posa-hi l'id del projecte
+```
+
+A la consola de Firebase, activa **Firestore** (mode producció, regió `eur3` o `europe-west1`).
+
+Configuració del servidor (es llegeix en desplegar):
+
+```bash
+# server/.env  → variables NO secretes
+APP_URL=https://colla-capgirats.web.app
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_SECURE=true
+SMTP_USER=colla@el-vostre-domini.cat
+MAIL_FROM="Castellers de Castellar <colla@el-vostre-domini.cat>"
+VAPID_PUBLIC_KEY=...
+VAPID_SUBJECT=mailto:colla@el-vostre-domini.cat
+REMINDER_HOUR=19
+
+# Secrets (es demanen per pantalla i es guarden a Secret Manager; posa «-» als que no facis servir)
+firebase functions:secrets:set JWT_SECRET
+firebase functions:secrets:set SMTP_PASS
+firebase functions:secrets:set VAPID_PRIVATE_KEY
+firebase functions:secrets:set WHATSAPP_TOKEN
+```
+
+I ja es pot publicar (compila el client, puja el servidor com a funció `api`, el planificador de
+recordatoris, les regles de Firestore i el web):
+
+```bash
+firebase deploy
+```
+
+L'app queda a `https://<projecte>.web.app`. Per usar un domini propi (p. ex. `app.el-vostre-domini.cat`),
+afegeix-lo a **Hosting → Afegeix un domini personalitzat** i canvia `APP_URL`.
+
+Els avisos per correu amb Google Workspace: crea la bústia `colla@…`, activa-hi la verificació en dos passos
+i genera una **contrasenya d'aplicació**; és el valor de `SMTP_PASS`.
+
+### Docker (servidor propi)
+
+```bash
+docker compose up -d --build   # http://localhost:3000, dades a ./data (fitxer JSON)
 ```
 
 ## Configuració dels canals d'avís (`.env`)
@@ -106,8 +156,10 @@ d'assistència i la posició a la pinya del membre.
 
 ```
 server/src/
-  app.js, index.js        Express i arrencada
-  db.js                   esquema SQLite i configuració
+  app.js, index.js        Express i arrencada (servidor propi)
+  firebase.js             punt d'entrada per a Cloud Functions (funció «api» i recordatoris)
+  data.js                 capa de dades (membres, activitats, assistència, castells, notificacions…)
+  store/                  magatzem: Firestore o fitxer JSON, amb la mateixa interfície
   auth.js                 sessions, rols i permisos
   routes/                 auth, membres, esdeveniments (assistència, castells, pinyes), notificacions, calendari, admin
   services/               correu, push, WhatsApp, despatx de notificacions, iCal, recordatoris, plantilles de pinya
@@ -117,6 +169,7 @@ client/src/
   pages/                  Inici, Calendari, Activitat, Formulari, Pinya, Membres, Membre/Perfil, Notificacions, Assistència, Missatge, Configuració
   components/             targeta d'activitat amb «Vinc/Potser/No», elements d'interfície
 client/public/            manifest PWA, service worker, icones
+firebase.json             Hosting (client/dist + rewrite /api → funció), Functions (server/), Firestore
 ```
 
 ## Rols

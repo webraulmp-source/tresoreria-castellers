@@ -1,0 +1,220 @@
+/**
+ * Capa de dades: totes les operacions sobre el magatzem (JSON local o Firestore).
+ * Els identificadors són cadenes. Les dates són 'YYYY-MM-DD' i els instants ISO 8601.
+ */
+import crypto from 'node:crypto';
+import { store } from './store/index.js';
+import { nowIso, todayStr, nomMostrar } from './util.js';
+
+const now = nowIso;
+const byNom = (a, b) => `${a.nom} ${a.cognoms}`.localeCompare(`${b.nom} ${b.cognoms}`, 'ca');
+
+// ── Configuració ──────────────────────────────────────────
+export const DEFAULT_SETTINGS = {
+  nom_colla: 'Castellers de Castellar',
+  nom_curt: 'Capgirats',
+  color_primari: '#6B1C23',
+  poblacio: 'Castellar del Vallès',
+  local_assaig: 'Local de la colla',
+  assaig_dies: [2, 5],            // 0 = diumenge ... 6 = dissabte (dimarts i divendres)
+  assaig_hora_inici: '20:30',
+  assaig_hora_fi: '22:30',
+  llista_assistents_visible: true, // els castellers poden veure qui ha confirmat
+  temporada_actual: String(new Date().getFullYear()),
+};
+let settingsCache = null;
+export async function allSettings() {
+  if (!settingsCache) settingsCache = { ...DEFAULT_SETTINGS, ...((await store.get('settings', 'colla')) || {}) };
+  const { id, ...rest } = settingsCache;
+  return rest;
+}
+export async function getSetting(key, def = null) { const s = await allSettings(); return key in s ? s[key] : def; }
+export async function setSettings(patch) {
+  const cur = await allSettings();
+  settingsCache = { ...cur, ...patch };
+  await store.set('settings', 'colla', settingsCache);
+  return allSettings();
+}
+export const setSetting = (k, v) => setSettings({ [k]: v });
+export const temporadaActual = () => getSetting('temporada_actual', String(new Date().getFullYear()));
+
+// ── Membres ───────────────────────────────────────────────
+export const memberById = (id) => (id ? store.get('members', String(id)) : Promise.resolve(null));
+export async function memberBy(field, value) { if (!value) return null; const r = await store.query('members', { where: [[field, '==', value]], limit: 1 }); return r[0] || null; }
+export const memberByEmail = (email) => memberBy('email', String(email || '').trim().toLowerCase());
+export async function listMembers({ inactius = false } = {}) {
+  const rows = await store.query('members', inactius ? {} : { where: [['actiu', '==', 1]] });
+  return rows.sort(byNom);
+}
+export async function membersMap(ids) {
+  const uniq = [...new Set((ids || []).filter(Boolean).map(String))];
+  const out = new Map();
+  await Promise.all(uniq.map(async (id) => { const m = await memberById(id); if (m) out.set(id, m); }));
+  return out;
+}
+export async function createMember(obj) {
+  const id = await store.add('members', { cognoms: '', malnom: '', telefon: '', rol: 'casteller', actiu: 1, posicions_pinya: '[]', es_canalla: 0, notif_prefs: '{}', ...obj, created_at: now(), updated_at: now() });
+  return memberById(id);
+}
+export async function updateMember(id, patch) { await store.update('members', String(id), { ...patch, updated_at: now() }); return memberById(id); }
+export async function deleteMember(id) {
+  id = String(id);
+  for (const c of ['attendance', 'push_subscriptions', 'notifications']) {
+    for (const r of await store.query(c, { where: [['member_id', '==', id]] })) await store.delete(c, r.id);
+  }
+  for (const c of await store.query('castells', { where: [['member_ids', 'array-contains', id]] })) {
+    await store.update('castells', c.id, { posicions: c.posicions.map((p) => (p.member_id === id ? { ...p, member_id: null } : p)), member_ids: c.member_ids.filter((m) => m !== id) });
+  }
+  await store.delete('members', id);
+}
+export async function countAdmins() { return (await store.query('members', { where: [['rol', '==', 'admin']] })).filter((m) => m.actiu && m.password_hash).length; }
+export async function activeMemberIds({ withAccount = false } = {}) {
+  return (await listMembers()).filter((m) => !withAccount || m.password_hash).map((m) => m.id);
+}
+
+// ── Esdeveniments ─────────────────────────────────────────
+export const eventById = (id) => (id ? store.get('events', String(id)) : Promise.resolve(null));
+export async function listEvents({ from, to, tipus, temporada, upcoming, visibleOnly, limit } = {}) {
+  const where = [];
+  const lo = upcoming ? (from && from > todayStr() ? from : todayStr()) : from;
+  if (lo) where.push(['data', '>=', lo]);
+  if (to) where.push(['data', '<=', to]);
+  let rows = await store.query('events', { where, orderBy: ['data', 'asc'] });
+  if (tipus) rows = rows.filter((e) => e.tipus === tipus);
+  if (temporada) rows = rows.filter((e) => e.temporada === temporada);
+  if (visibleOnly) rows = rows.filter((e) => e.visible);
+  rows.sort((a, b) => (a.data + a.hora_inici).localeCompare(b.data + b.hora_inici));
+  return limit ? rows.slice(0, limit) : rows;
+}
+export async function temporades() { const rows = await store.query('events'); return [...new Set(rows.map((e) => e.temporada))].sort().reverse(); }
+export async function createEvent(obj) {
+  const id = await store.add('events', { hora_inici: '', hora_fi: '', lloc: '', adreca: '', poblacio: '', descripcio: '', convocatoria_hora: '', convocatoria_lloc: '', transport: '', castells_previstos: '', assistencia_oberta: 1, limit_confirmacio: null, visible: 1, cancelat: 0, serie_id: null, maps_url: '', ...obj, created_at: now(), updated_at: now() });
+  return eventById(id);
+}
+export async function updateEvent(id, patch) { await store.update('events', String(id), { ...patch, updated_at: now() }); return eventById(id); }
+export async function deleteEvent(id) {
+  id = String(id);
+  for (const c of ['attendance', 'castells', 'reminders_sent']) {
+    for (const r of await store.query(c, { where: [['event_id', '==', id]] })) await store.delete(c, r.id);
+  }
+  await store.delete('events', id);
+}
+export async function deleteSerieFrom(serieId, data) {
+  const rows = await store.query('events', { where: [['serie_id', '==', serieId]] });
+  for (const e of rows) if (e.data >= data) await deleteEvent(e.id);
+}
+export async function eventExistsOn(tipus, data) { return (await store.query('events', { where: [['data', '==', data]] })).some((e) => e.tipus === tipus); }
+
+// ── Assistència ───────────────────────────────────────────
+const attId = (e, m) => `${e}_${m}`;
+export const attendanceOf = (eventId, memberId) => store.get('attendance', attId(eventId, memberId));
+export const attendanceByEvent = (eventId) => store.query('attendance', { where: [['event_id', '==', String(eventId)]] });
+export const attendanceByMember = (memberId) => store.query('attendance', { where: [['member_id', '==', String(memberId)]] });
+export const attendanceByTemporada = (temporada) => store.query('attendance', { where: [['temporada', '==', String(temporada)]] });
+/** Crea o actualitza la resposta d'un membre. `patch` només conté els camps a canviar. */
+export async function upsertAttendance(ev, memberId, patch) {
+  const id = attId(ev.id, memberId);
+  const cur = await store.get('attendance', id);
+  const base = cur || { event_id: String(ev.id), member_id: String(memberId), resposta: 'si', comentari: '', assistencia_real: null, hora_arribada_prevista: '', hora_sortida_prevista: '', hora_arribada: null };
+  const row = { ...base, ...patch, temporada: ev.temporada, event_data: ev.data, updated_at: now() };
+  await store.set('attendance', id, row);
+  return { ...row, id };
+}
+export function attendanceSummary(rows) {
+  const s = { si: 0, no: 0, potser: 0, reals: 0, tard: 0, abans: 0, total: rows.length };
+  for (const r of rows) {
+    if (r.resposta in s) s[r.resposta]++;
+    if (r.assistencia_real === 1) s.reals++;
+    if (r.resposta !== 'no' && r.hora_arribada_prevista) s.tard++;
+    if (r.resposta !== 'no' && r.hora_sortida_prevista) s.abans++;
+  }
+  return s;
+}
+
+// ── Castells i pinyes ─────────────────────────────────────
+const newPosId = () => crypto.randomBytes(6).toString('base64url');
+export async function castellsByEvent(eventId) {
+  const rows = await store.query('castells', { where: [['event_id', '==', String(eventId)]] });
+  return rows.sort((a, b) => a.ordre - b.ordre || a.created_at.localeCompare(b.created_at));
+}
+export const castellById = (id) => store.get('castells', String(id));
+export async function castellsOfMember(memberId) { return store.query('castells', { where: [['member_ids', 'array-contains', String(memberId)]] }); }
+export async function castellsByTemporada(temporada) { return store.query('castells', { where: [['temporada', '==', String(temporada)]] }); }
+export async function createCastell(ev, { nom, notes = '', template_id = null, posicions = [], copia_de = null }) {
+  const existing = await castellsByEvent(ev.id);
+  const ordre = existing.reduce((m, c) => Math.max(m, c.ordre), 0) + 1;
+  let pos = posicions.map((p, i) => ({ id: newPosId(), nom: p.nom, grup: p.grup || 'pinya', rengla: p.rengla || '', ordre: p.ordre ?? i, x: p.x || 0, y: p.y || 0, rot: p.rot || 0, nivell: p.nivell || 0, member_id: null }));
+  if (copia_de) {
+    const src = await castellById(copia_de);
+    if (src) { const byNom = new Map(src.posicions.filter((p) => p.member_id).map((p) => [p.nom, p.member_id])); pos = pos.map((p) => ({ ...p, member_id: byNom.get(p.nom) || null })); }
+  }
+  const id = await store.add('castells', { event_id: String(ev.id), temporada: ev.temporada, event_data: ev.data, nom, ordre, estat: 'previst', notes, template_id, posicions: pos, member_ids: [...new Set(pos.map((p) => p.member_id).filter(Boolean))], created_at: now() });
+  return castellById(id);
+}
+export async function updateCastell(id, patch) { await store.update('castells', String(id), patch); return castellById(id); }
+export async function savePositions(castell, posicions) {
+  const member_ids = [...new Set(posicions.map((p) => p.member_id).filter(Boolean))];
+  await store.update('castells', castell.id, { posicions, member_ids });
+  return castellById(castell.id);
+}
+export const deleteCastell = (id) => store.delete('castells', String(id));
+export function newPosition(p) { return { id: newPosId(), nom: p.nom, grup: p.grup || 'pinya', rengla: p.rengla || '', ordre: p.ordre ?? 0, x: p.x ?? 50, y: p.y ?? 85, rot: p.rot || 0, nivell: p.nivell || 0, member_id: p.member_id || null }; }
+/** Afegeix a cada posició el nom i les mides del membre assignat */
+export async function castellWithMembers(c) {
+  if (!c) return null;
+  const members = await membersMap(c.member_ids || []);
+  return {
+    ...c,
+    posicions: [...c.posicions].sort((a, b) => a.ordre - b.ordre).map((p) => {
+      const m = p.member_id ? members.get(p.member_id) : null;
+      return { ...p, castell_id: c.id, member_nom: m ? nomMostrar(m) : null, alcada_cm: m?.alcada_cm ?? null, alcada_espatlla_cm: m?.alcada_espatlla_cm ?? null, alcada_mans_cm: m?.alcada_mans_cm ?? null };
+    }),
+  };
+}
+
+// ── Plantilles de pinya ───────────────────────────────────
+export async function listTemplates() { const rows = await store.query('pinya_templates'); return rows.sort((a, b) => (b.builtin - a.builtin) || a.nom.localeCompare(b.nom)); }
+export const templateById = (id) => store.get('pinya_templates', String(id));
+export async function templateByNom(nom) { const r = await store.query('pinya_templates', { where: [['nom_lc', '==', String(nom).toLowerCase()]], limit: 1 }); return r[0] || null; }
+export async function upsertTemplate({ nom, descripcio, estructura, builtin = 0 }) {
+  const cur = await templateByNom(nom);
+  if (cur) { await store.update('pinya_templates', cur.id, { descripcio, estructura, ...(cur.builtin ? {} : {}) }); return templateById(cur.id); }
+  const id = await store.add('pinya_templates', { nom, nom_lc: nom.toLowerCase(), descripcio, estructura, builtin });
+  return templateById(id);
+}
+export async function deleteTemplate(id) { const t = await templateById(id); if (t && !t.builtin) await store.delete('pinya_templates', t.id); }
+
+// ── Subscripcions push ────────────────────────────────────
+const subId = (endpoint) => crypto.createHash('sha256').update(endpoint).digest('base64url').slice(0, 32);
+export const pushSubsOf = (memberId) => store.query('push_subscriptions', { where: [['member_id', '==', String(memberId)]] });
+export async function upsertPushSub(memberId, sub, userAgent) {
+  await store.set('push_subscriptions', subId(sub.endpoint), { member_id: String(memberId), endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth, user_agent: userAgent, created_at: now() });
+}
+export async function deletePushSub(memberId, endpoint) {
+  if (endpoint) { const s = await store.get('push_subscriptions', subId(endpoint)); if (s && s.member_id === String(memberId)) await store.delete('push_subscriptions', s.id); return; }
+  for (const s of await pushSubsOf(memberId)) await store.delete('push_subscriptions', s.id);
+}
+export const deletePushSubById = (id) => store.delete('push_subscriptions', id);
+
+// ── Notificacions ─────────────────────────────────────────
+export function addNotification(n) { return store.add('notifications', { llegit: 0, error: '', url: '', ...n, member_id: String(n.member_id), created_at: now() }); }
+export async function inboxOf(memberId, limit = 100) {
+  const rows = (await store.query('notifications', { where: [['member_id', '==', String(memberId)]] })).filter((n) => n.canal === 'app');
+  rows.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  return { notificacions: rows.slice(0, limit), pendents: rows.filter((n) => !n.llegit).length };
+}
+export async function markInboxRead(memberId) {
+  const rows = (await store.query('notifications', { where: [['member_id', '==', String(memberId)]] })).filter((n) => n.canal === 'app' && !n.llegit);
+  for (const n of rows) await store.update('notifications', n.id, { llegit: 1 });
+}
+export async function notificationLog(limit = 300) {
+  const rows = (await store.query('notifications', { orderBy: ['created_at', 'desc'], limit: limit * 3 })).filter((n) => n.canal !== 'app').slice(0, limit);
+  const members = await membersMap(rows.map((r) => r.member_id));
+  return rows.map((r) => { const m = members.get(r.member_id); return { ...r, nom: m?.nom || '', cognoms: m?.cognoms || '' }; });
+}
+
+// ── Recordatoris enviats ──────────────────────────────────
+export const reminderSent = (eventId, kind) => store.get('reminders_sent', `${eventId}_${kind}`);
+export const markReminder = (eventId, kind) => store.set('reminders_sent', `${eventId}_${kind}`, { event_id: String(eventId), kind, at: now() });
+
+export { store };

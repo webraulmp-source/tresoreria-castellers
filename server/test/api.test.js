@@ -35,9 +35,10 @@ test('setup crea admin i inicia sessió', async () => {
   assert.equal(again.status, 400);
 });
 
+let martaId, pauId;
 test('membres: crear, invitar i editar', async () => {
   const r = await call('POST', '/api/membres', { nom: 'Marta', cognoms: 'Puig', email: 'marta@test.cat', telefon: '600111222', rol: 'tecnica' });
-  assert.equal(r.status, 201); assert.equal(r.body.telefon, '+34600111222');
+  assert.equal(r.status, 201); assert.equal(r.body.telefon, '+34600111222'); martaId = r.body.id;
   const inv = await call('POST', `/api/membres/${r.body.id}/invite`);
   assert.equal(inv.status, 200); assert.ok(inv.body.url.includes('/invitacio/'));
   const token = inv.body.url.split('/invitacio/')[1];
@@ -49,12 +50,12 @@ test('membres: crear, invitar i editar', async () => {
 
 test('un casteller només pot editar el seu perfil', async () => {
   const adminCookie = cookie;
-  const m = await call('POST', '/api/membres', { nom: 'Pau', email: 'pau@test.cat' });
+  const m = await call('POST', '/api/membres', { nom: 'Pau', email: 'pau@test.cat' }); pauId = m.body.id;
   await call('POST', `/api/membres/${m.body.id}/set-password`, { password: 'contrasenya1' });
   cookie = '';
   const login = await call('POST', '/api/auth/login', { email: 'pau@test.cat', password: 'contrasenya1' });
   assert.equal(login.status, 200);
-  const other = await call('PUT', '/api/membres/1', { nom: 'Hack' }); assert.equal(other.status, 403);
+  const other = await call('PUT', `/api/membres/${martaId}`, { nom: 'Hack' }); assert.equal(other.status, 403);
   const self = await call('PUT', `/api/membres/${m.body.id}`, { malnom: 'Pauet', rol: 'admin' });
   assert.equal(self.status, 200); assert.equal(self.body.malnom, 'Pauet'); assert.equal(self.body.rol, 'casteller');
   const create = await call('POST', '/api/esdeveniments', { titol: 'X', data: '2030-01-01' }); assert.equal(create.status, 403);
@@ -69,7 +70,7 @@ test('esdeveniments, assistència i recordatoris', async () => {
   const bad = await call('POST', `/api/esdeveniments/${ev.body.id}/assistencia`, { resposta: 'xx' }); assert.equal(bad.status, 400);
   const det = await call('GET', `/api/esdeveniments/${ev.body.id}`);
   assert.equal(det.body.respostes.length, 1); assert.ok(Array.isArray(det.body.sense_resposta));
-  const llista = await call('POST', `/api/esdeveniments/${ev.body.id}/passar-llista`, { llista: [{ member_id: 1, present: true }, { member_id: 2, present: false }] });
+  const llista = await call('POST', `/api/esdeveniments/${ev.body.id}/passar-llista`, { llista: [{ member_id: martaId, present: true }, { member_id: pauId, present: false }] });
   assert.equal(llista.body.assistencia.reals, 1);
   const rec = await call('POST', '/api/esdeveniments/recurrent', { titol: 'Assaig', dies: [2, 5], from: '2030-01-01', to: '2030-01-31', hora_inici: '20:30' });
   assert.equal(rec.body.creats, 9);
@@ -82,12 +83,12 @@ test('castells i pinyes', async () => {
   const c = await call('POST', `/api/esdeveniments/${ev.body.id}/castells`, { nom: '3d7' });
   assert.equal(c.status, 201); assert.equal(c.body.posicions.length, 53); assert.equal(c.body.descripcio, '3 de 7');
   const baix = c.body.posicions.find((p) => p.nom === 'Baix 1');
-  const asg = await call('PUT', `/api/esdeveniments/${ev.body.id}/castells/${c.body.id}/posicions`, { assignacions: [{ position_id: baix.id, member_id: 2 }], notificar: true });
-  assert.equal(asg.body.posicions.find((p) => p.id === baix.id).member_id, 2);
+  const asg = await call('PUT', `/api/esdeveniments/${ev.body.id}/castells/${c.body.id}/posicions`, { assignacions: [{ position_id: baix.id, member_id: martaId }], notificar: true });
+  assert.equal(asg.body.posicions.find((p) => p.id === baix.id).member_id, martaId);
   // el mateix membre a una altra posició allibera l'anterior
   const seg = c.body.posicions.find((p) => p.nom === 'Segon 1');
-  const asg2 = await call('PUT', `/api/esdeveniments/${ev.body.id}/castells/${c.body.id}/posicions`, { assignacions: [{ position_id: seg.id, member_id: 2 }] });
-  assert.equal(asg2.body.posicions.filter((p) => p.member_id === 2).length, 1);
+  const asg2 = await call('PUT', `/api/esdeveniments/${ev.body.id}/castells/${c.body.id}/posicions`, { assignacions: [{ position_id: seg.id, member_id: martaId }] });
+  assert.equal(asg2.body.posicions.filter((p) => p.member_id === martaId).length, 1);
   const unknown = await call('POST', `/api/esdeveniments/${ev.body.id}/castells`, { nom: 'castell raro' });
   assert.equal(unknown.status, 201); assert.equal(unknown.body.posicions.length, 0);
   const p5 = await call('POST', '/api/admin/plantilles/preview', { nom: 'p5' }); assert.equal(p5.body.estructura.length, 21);
@@ -104,7 +105,8 @@ test('calendari iCal personal', async () => {
 });
 
 test('preferències de notificació', async () => {
-  const r = await call('PUT', '/api/membres/1/notificacions', { canals: { whatsapp: true, invent: true }, tipus: { recordatori: false } });
+  const me = (await call('GET', '/api/auth/me')).body.user;
+  const r = await call('PUT', `/api/membres/${me.id}/notificacions`, { canals: { whatsapp: true, invent: true }, tipus: { recordatori: false } });
   assert.equal(r.body.prefs.canals.whatsapp, true); assert.equal(r.body.prefs.canals.invent, undefined); assert.equal(r.body.prefs.tipus.recordatori, false);
   const prova = await call('POST', '/api/notificacions/prova'); assert.equal(prova.body.total, 1);
 });
@@ -130,19 +132,19 @@ test('vinc més tard / marxo abans i confirmació d\'arribada', async () => {
   await call('POST', '/api/auth/login', { email: 'pau@test.cat', password: 'contrasenya1' });
   const noAvui = await call('POST', `/api/esdeveniments/${futur.body.id}/arribada`, {}); assert.equal(noAvui.status, 400);
   cookie = adminCookie;
-  const pl = await call('POST', `/api/esdeveniments/${ev.body.id}/passar-llista`, { member_id: 2, present: true, hora: '20:40' });
+  const pl = await call('POST', `/api/esdeveniments/${ev.body.id}/passar-llista`, { member_id: martaId, present: true, hora: '20:40' });
   assert.equal(pl.status, 200);
   const det = await call('GET', `/api/esdeveniments/${ev.body.id}`);
-  assert.equal(det.body.respostes.find((r) => r.member_id === 2).hora_arribada, '20:40');
+  assert.equal(det.body.respostes.find((r) => r.member_id === martaId).hora_arribada, '20:40');
 });
 
 test('mides dels membres i alçades a la pinya', async () => {
-  const upd = await call('PUT', '/api/membres/2', { alcada_cm: 175, alcada_espatlla_cm: 144, alcada_mans_cm: 220 });
+  const upd = await call('PUT', `/api/membres/${martaId}`, { alcada_cm: 175, alcada_espatlla_cm: 144, alcada_mans_cm: 220 });
   assert.equal(upd.body.alcada_mans_cm, 220);
   const ev = await call('POST', '/api/esdeveniments', { titol: 'Pinya', data: '2031-02-02' });
   const c = await call('POST', `/api/esdeveniments/${ev.body.id}/castells`, { nom: 'p4' });
   const baix = c.body.posicions.find((p) => p.nom === 'Baix');
-  const asg = await call('PUT', `/api/esdeveniments/${ev.body.id}/castells/${c.body.id}/posicions`, { assignacions: [{ position_id: baix.id, member_id: 2 }] });
+  const asg = await call('PUT', `/api/esdeveniments/${ev.body.id}/castells/${c.body.id}/posicions`, { assignacions: [{ position_id: baix.id, member_id: martaId }] });
   const p = asg.body.posicions.find((q) => q.id === baix.id);
   assert.equal(p.alcada_espatlla_cm, 144); assert.equal(p.alcada_mans_cm, 220);
 });

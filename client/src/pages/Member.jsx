@@ -170,7 +170,7 @@ export default function MemberPage({ self }) {
               </div>
               <Switch label="Membre actiu" desc="Desactiva-ho per donar-lo de baixa (conserva l'historial)" checked={!!f.actiu} onChange={(v) => setF({ ...f, actiu: v ? 1 : 0 })} />
               <Switch label="Canalla" checked={!!f.es_canalla} onChange={(v) => setF({ ...f, es_canalla: v ? 1 : 0 })} />
-              {!!f.es_canalla && <Select label="Tutor/a" value={f.tutor_id || ''} onChange={set('tutor_id')} options={[['', '—'], ...(members.data || []).filter((x) => x.id !== Number(id)).map((x) => [x.id, x.nom_mostrar])]} />}
+              {!!f.es_canalla && <Select label="Tutor/a" value={f.tutor_id || ''} onChange={set('tutor_id')} options={[['', '—'], ...(members.data || []).filter((x) => String(x.id) !== String(id)).map((x) => [x.id, x.nom_mostrar])]} />}
               <Textarea label="Observacions internes" value={f.observacions} onChange={set('observacions')} />
             </>
           )}

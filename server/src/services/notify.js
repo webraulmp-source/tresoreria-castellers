@@ -1,4 +1,4 @@
-import { db, getSetting } from '../db.js';
+import { getSetting, membersMap, addNotification, activeMemberIds as _activeMemberIds } from '../data.js';
 import { config } from '../config.js';
 import { safeJson } from '../auth.js';
 import { sendMail, textToHtml, mailEnabled } from './mail.js';
@@ -30,8 +30,7 @@ export function channelStatus() {
   return { email: mailEnabled(), push: pushEnabled(), whatsapp: whatsappEnabled() };
 }
 
-const insertLog = db.prepare(`INSERT INTO notifications(member_id, canal, tipus, titol, cos, url, estat, error)
-  VALUES (@member_id, @canal, @tipus, @titol, @cos, @url, @estat, @error)`);
+const insertLog = (row) => addNotification(row);
 
 /**
  * Envia una notificació a un conjunt de membres pels canals que tinguin activats.
@@ -44,17 +43,17 @@ const insertLog = db.prepare(`INSERT INTO notifications(member_id, canal, tipus,
  * @param {boolean} [o.force]  ignora les preferències de tipus (p. ex. invitacions)
  */
 export async function notify({ memberIds, tipus, titol, cos, url = '', force = false }) {
-  const ids = [...new Set(memberIds)].filter(Boolean);
+  const ids = [...new Set(memberIds)].filter(Boolean).map(String);
   if (!ids.length) return { total: 0 };
-  const members = db.prepare(`SELECT * FROM members WHERE id IN (${ids.map(() => '?').join(',')}) AND actiu = 1`).all(...ids);
-  const colla = getSetting('nom_colla', 'La colla');
+  const members = [...(await membersMap(ids)).values()].filter((m) => m.actiu);
+  const colla = await getSetting('nom_colla', 'La colla');
   const fullUrl = url ? `${config.appUrl}${url.startsWith('/') ? '' : '/'}${url}` : config.appUrl;
   const results = { total: members.length, email: 0, push: 0, whatsapp: 0, errors: 0 };
 
   for (const m of members) {
     const prefs = prefsOf(m);
     // Safata d'entrada dins l'app: sempre
-    insertLog.run({ member_id: m.id, canal: 'app', tipus, titol, cos, url, estat: 'enviat', error: '' });
+    await insertLog({ member_id: m.id, canal: 'app', tipus, titol, cos, url, estat: 'enviat', error: '' });
     if (!force && tipus in NOTIF_TYPES && !prefs.tipus[tipus]) continue;
 
     const tasks = [];
@@ -74,11 +73,11 @@ export async function notify({ memberIds, tipus, titol, cos, url = '', force = f
       try {
         const r = await fn();
         const estat = r?.skipped ? 'omès' : 'enviat';
-        insertLog.run({ member_id: m.id, canal, tipus, titol, cos, url, estat, error: r?.skipped || '' });
+        await insertLog({ member_id: m.id, canal, tipus, titol, cos, url, estat, error: r?.skipped || '' });
         if (estat === 'enviat') results[canal]++;
       } catch (e) {
         results.errors++;
-        insertLog.run({ member_id: m.id, canal, tipus, titol, cos, url, estat: 'error', error: String(e.message || e).slice(0, 500) });
+        await insertLog({ member_id: m.id, canal, tipus, titol, cos, url, estat: 'error', error: String(e.message || e).slice(0, 500) });
         console.error(`[notify:${canal}] membre ${m.id}:`, e.message);
       }
     }
@@ -87,9 +86,4 @@ export async function notify({ memberIds, tipus, titol, cos, url = '', force = f
 }
 
 /** Tots els membres actius (opcionalment només amb compte creat) */
-export function activeMemberIds({ withAccount = false } = {}) {
-  const sql = withAccount
-    ? 'SELECT id FROM members WHERE actiu = 1 AND password_hash IS NOT NULL'
-    : 'SELECT id FROM members WHERE actiu = 1';
-  return db.prepare(sql).all().map((r) => r.id);
-}
+export const activeMemberIds = _activeMemberIds;

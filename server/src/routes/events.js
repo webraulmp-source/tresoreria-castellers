@@ -1,13 +1,17 @@
 import { Router } from 'express';
-import { db, getSetting } from '../db.js';
+import { getSetting, eventById, listEvents, temporades, createEvent, updateEvent, deleteEvent, deleteSerieFrom, eventExistsOn,
+  attendanceOf, attendanceByEvent, upsertAttendance, attendanceSummary, listMembers, membersMap,
+  castellsByEvent, castellById, createCastell, updateCastell, deleteCastell, savePositions, newPosition, castellWithMembers,
+  templateById, templateByNom, activeMemberIds } from '../data.js';
 import { requireAuth, requireRole, canManageEvents, isStaff } from '../auth.js';
 import { str, bool, intOrNull, todayStr, addDays, fmtDataLlarga, nomMostrar, token } from '../util.js';
-import { notify, activeMemberIds } from '../services/notify.js';
+import { notify } from '../services/notify.js';
 import { TIPUS_LABEL, buildCalendar } from '../services/ics.js';
 import { parseCastell, generatePositions, descripcioCastell } from '../services/pinyaTemplates.js';
 
 export const eventsRouter = Router();
 eventsRouter.use(requireAuth);
+const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 
 export const TIPUS = Object.keys(TIPUS_LABEL);
 const FIELDS = ['titol', 'tipus', 'data', 'hora_inici', 'hora_fi', 'lloc', 'adreca', 'poblacio', 'descripcio', 'convocatoria_hora', 'convocatoria_lloc',
@@ -29,335 +33,267 @@ function sanitize(body) {
   if (out.data && !out.temporada) out.temporada = out.data.slice(0, 4);
   return out;
 }
+const horaOrThrow = (v) => { const h = str(v); if (h && !/^\d{2}:\d{2}$/.test(h)) throw new Error('Hora no vàlida'); return h; };
+const ara = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
-const attendanceSummary = db.prepare(`SELECT
-    SUM(CASE WHEN resposta = 'si' THEN 1 ELSE 0 END) AS si,
-    SUM(CASE WHEN resposta = 'no' THEN 1 ELSE 0 END) AS no,
-    SUM(CASE WHEN resposta = 'potser' THEN 1 ELSE 0 END) AS potser,
-    SUM(CASE WHEN assistencia_real = 1 THEN 1 ELSE 0 END) AS reals,
-    SUM(CASE WHEN resposta != 'no' AND hora_arribada_prevista != '' THEN 1 ELSE 0 END) AS tard,
-    SUM(CASE WHEN resposta != 'no' AND hora_sortida_prevista != '' THEN 1 ELSE 0 END) AS abans,
-    COUNT(*) AS total
-  FROM attendance WHERE event_id = ?`);
-
-function withSummary(ev, userId) {
-  const s = attendanceSummary.get(ev.id);
-  const mine = db.prepare('SELECT resposta, comentari, assistencia_real, hora_arribada_prevista, hora_sortida_prevista, hora_arribada FROM attendance WHERE event_id = ? AND member_id = ?').get(ev.id, userId);
-  const castells = db.prepare('SELECT id, nom, ordre, estat FROM castells WHERE event_id = ? ORDER BY ordre, id').all(ev.id);
-  const myPos = db.prepare(`SELECT p.nom AS posicio, c.nom AS castell, c.id AS castell_id FROM pinya_positions p JOIN castells c ON c.id = p.castell_id
-    WHERE c.event_id = ? AND p.member_id = ? ORDER BY c.ordre`).all(ev.id, userId);
-  return { ...ev, tipus_label: TIPUS_LABEL[ev.tipus], assistencia: { si: s.si || 0, no: s.no || 0, potser: s.potser || 0, reals: s.reals || 0, tard: s.tard || 0, abans: s.abans || 0 }, la_meva: mine || null, castells, les_meves_posicions: myPos };
+/** Esdeveniment + resum d'assistència + castells + la resposta i posicions de l'usuari */
+async function withSummary(ev, userId) {
+  const att = await attendanceByEvent(ev.id);
+  const mine = att.find((a) => a.member_id === userId) || null;
+  const castells = await castellsByEvent(ev.id);
+  const myPos = castells.flatMap((c) => c.posicions.filter((p) => p.member_id === userId).map((p) => ({ posicio: p.nom, castell: c.nom, castell_id: c.id })));
+  return {
+    ...ev, tipus_label: TIPUS_LABEL[ev.tipus], assistencia: attendanceSummary(att),
+    la_meva: mine && { resposta: mine.resposta, comentari: mine.comentari, assistencia_real: mine.assistencia_real ?? null, hora_arribada_prevista: mine.hora_arribada_prevista || '', hora_sortida_prevista: mine.hora_sortida_prevista || '', hora_arribada: mine.hora_arribada ?? null },
+    castells: castells.map((c) => ({ id: c.id, nom: c.nom, ordre: c.ordre, estat: c.estat })),
+    les_meves_posicions: myPos,
+  };
+}
+async function loadEvent(req, res) {
+  const ev = await eventById(req.params.id);
+  if (!ev || (!ev.visible && !isStaff(req.user))) { res.status(404).json({ error: 'Activitat no trobada' }); return null; }
+  return ev;
 }
 
-/** Llista d'esdeveniments. ?from=YYYY-MM-DD&to=YYYY-MM-DD&tipus=assaig&temporada=2026 */
-eventsRouter.get('/', (req, res) => {
-  const where = ['1=1'];
-  const params = {};
-  if (!isStaff(req.user)) where.push('visible = 1');
-  if (req.query.from) { where.push('data >= @from'); params.from = req.query.from; }
-  if (req.query.to) { where.push('data <= @to'); params.to = req.query.to; }
-  if (req.query.tipus && TIPUS.includes(req.query.tipus)) { where.push('tipus = @tipus'); params.tipus = req.query.tipus; }
-  if (req.query.temporada) { where.push('temporada = @temporada'); params.temporada = req.query.temporada; }
-  if (req.query.upcoming === '1') { where.push('data >= @today'); params.today = todayStr(); }
-  const limit = Math.min(500, Number(req.query.limit) || 500);
-  const rows = db.prepare(`SELECT * FROM events WHERE ${where.join(' AND ')} ORDER BY data, hora_inici LIMIT ${limit}`).all(params);
-  res.json(rows.map((ev) => withSummary(ev, req.user.id)));
-});
+/** Llista d'esdeveniments. ?from=YYYY-MM-DD&to=YYYY-MM-DD&tipus=assaig&temporada=2026&upcoming=1 */
+eventsRouter.get('/', wrap(async (req, res) => {
+  const rows = await listEvents({ from: req.query.from, to: req.query.to, tipus: TIPUS.includes(req.query.tipus) ? req.query.tipus : null, temporada: req.query.temporada, upcoming: req.query.upcoming === '1', visibleOnly: !isStaff(req.user), limit: Math.min(500, Number(req.query.limit) || 500) });
+  res.json(await Promise.all(rows.map((ev) => withSummary(ev, req.user.id))));
+}));
 
-eventsRouter.get('/temporades', (req, res) => {
-  res.json(db.prepare('SELECT DISTINCT temporada FROM events ORDER BY temporada DESC').all().map((r) => r.temporada));
-});
+eventsRouter.get('/temporades', wrap(async (req, res) => res.json(await temporades())));
 
-eventsRouter.get('/:id', (req, res) => {
-  const ev = db.prepare('SELECT * FROM events WHERE id = ?').get(req.params.id);
-  if (!ev || (!ev.visible && !isStaff(req.user))) return res.status(404).json({ error: 'Activitat no trobada' });
-  const out = withSummary(ev, req.user.id);
-  const llistaVisible = isStaff(req.user) || getSetting('llista_assistents_visible', true);
-  if (llistaVisible) {
-    out.respostes = db.prepare(`SELECT a.member_id, a.resposta, a.comentari, a.assistencia_real, a.hora_arribada_prevista, a.hora_sortida_prevista, a.hora_arribada, a.updated_at, m.nom, m.cognoms, m.malnom, m.posicio_tronc, m.es_canalla
-      FROM attendance a JOIN members m ON m.id = a.member_id WHERE a.event_id = ? AND m.actiu = 1 ORDER BY a.resposta, m.nom`).all(ev.id)
-      .map((r) => ({ ...r, nom_mostrar: nomMostrar(r), comentari: isStaff(req.user) || r.member_id === req.user.id ? r.comentari : '' }));
-  }
-  if (isStaff(req.user)) {
-    out.sense_resposta = db.prepare(`SELECT m.id AS member_id, m.nom, m.cognoms, m.malnom, m.telefon, m.posicio_tronc, m.es_canalla FROM members m
-      WHERE m.actiu = 1 AND m.id NOT IN (SELECT member_id FROM attendance WHERE event_id = ?) ORDER BY m.nom`).all(ev.id)
-      .map((r) => ({ ...r, nom_mostrar: nomMostrar(r) }));
+eventsRouter.get('/:id', wrap(async (req, res) => {
+  const ev = await loadEvent(req, res); if (!ev) return;
+  const out = await withSummary(ev, req.user.id);
+  const staff = isStaff(req.user);
+  if (staff || await getSetting('llista_assistents_visible', true)) {
+    const att = await attendanceByEvent(ev.id);
+    const members = await membersMap(att.map((a) => a.member_id));
+    out.respostes = att.filter((a) => members.get(a.member_id)?.actiu).map((a) => {
+      const m = members.get(a.member_id);
+      return { member_id: a.member_id, resposta: a.resposta, comentari: staff || a.member_id === req.user.id ? a.comentari : '', assistencia_real: a.assistencia_real ?? null,
+        hora_arribada_prevista: a.hora_arribada_prevista || '', hora_sortida_prevista: a.hora_sortida_prevista || '', hora_arribada: a.hora_arribada ?? null, updated_at: a.updated_at,
+        nom: m.nom, cognoms: m.cognoms, malnom: m.malnom, posicio_tronc: m.posicio_tronc || '', es_canalla: m.es_canalla, nom_mostrar: nomMostrar(m) };
+    }).sort((a, b) => a.resposta.localeCompare(b.resposta) || a.nom.localeCompare(b.nom, 'ca'));
+    if (staff) {
+      const answered = new Set(att.map((a) => a.member_id));
+      out.sense_resposta = (await listMembers()).filter((m) => !answered.has(m.id)).map((m) => ({ member_id: m.id, nom: m.nom, cognoms: m.cognoms, malnom: m.malnom, telefon: m.telefon, posicio_tronc: m.posicio_tronc || '', es_canalla: m.es_canalla, nom_mostrar: nomMostrar(m) }));
+    }
   }
   res.json(out);
-});
+}));
 
-eventsRouter.post('/', requireRole('admin', 'junta', 'tecnica'), async (req, res) => {
+eventsRouter.post('/', requireRole('admin', 'junta', 'tecnica'), wrap(async (req, res) => {
   let data;
   try { data = sanitize(req.body || {}); } catch (e) { return res.status(400).json({ error: e.message }); }
   if (!data.titol || !data.data) return res.status(400).json({ error: 'El títol i la data són obligatoris' });
-  data.tipus = data.tipus || 'assaig';
-  data.created_by = req.user.id;
-  const cols = Object.keys(data);
-  const id = db.prepare(`INSERT INTO events(${cols.join(',')}) VALUES (${cols.map((c) => '@' + c).join(',')})`).run(data).lastInsertRowid;
-  const ev = db.prepare('SELECT * FROM events WHERE id = ?').get(id);
+  const ev = await createEvent({ tipus: 'assaig', ...data, created_by: req.user.id });
   if (req.body.notificar && ev.visible) {
-    await notify({ memberIds: activeMemberIds({ withAccount: true }), tipus: 'nou_esdeveniment', titol: `Nova activitat: ${ev.titol}`,
+    await notify({ memberIds: await activeMemberIds({ withAccount: true }), tipus: 'nou_esdeveniment', titol: `Nova activitat: ${ev.titol}`,
       cos: `${TIPUS_LABEL[ev.tipus]} el ${fmtDataLlarga(ev.data)}${ev.hora_inici ? ` a les ${ev.hora_inici}` : ''}${ev.lloc ? ` · ${ev.lloc}` : ''}. Confirma si vindràs!`, url: `/esdeveniments/${ev.id}` });
   }
-  res.status(201).json(withSummary(ev, req.user.id));
-});
+  res.status(201).json(await withSummary(ev, req.user.id));
+}));
 
 /** Crea assaigs recurrents: { titol, dies:[2,5], hora_inici, hora_fi, lloc, from, to } */
-eventsRouter.post('/recurrent', requireRole('admin', 'junta', 'tecnica'), (req, res) => {
+eventsRouter.post('/recurrent', requireRole('admin', 'junta', 'tecnica'), wrap(async (req, res) => {
   const b = req.body || {};
   const dies = (Array.isArray(b.dies) ? b.dies : []).map(Number).filter((d) => d >= 0 && d <= 6);
   if (!dies.length || !b.from || !b.to) return res.status(400).json({ error: 'Cal indicar els dies de la setmana i el període' });
   if (b.to < b.from) return res.status(400).json({ error: 'La data final és anterior a la inicial' });
   const serie = token(8);
-  const ins = db.prepare(`INSERT INTO events(titol, tipus, data, hora_inici, hora_fi, lloc, adreca, poblacio, descripcio, temporada, serie_id, created_by)
-    VALUES (@titol, 'assaig', @data, @hora_inici, @hora_fi, @lloc, @adreca, @poblacio, @descripcio, @temporada, @serie, @by)`);
-  const exists = db.prepare("SELECT id FROM events WHERE tipus = 'assaig' AND data = ?");
   let n = 0;
-  const tx = db.transaction(() => {
-    for (let d = b.from; d <= b.to; d = addDays(d, 1)) {
-      const dow = new Date(d + 'T12:00:00').getDay();
-      if (!dies.includes(dow)) continue;
-      if (!b.duplicar && exists.get(d)) continue;
-      ins.run({ titol: str(b.titol) || 'Assaig', data: d, hora_inici: str(b.hora_inici), hora_fi: str(b.hora_fi), lloc: str(b.lloc), adreca: str(b.adreca), poblacio: str(b.poblacio), descripcio: str(b.descripcio), temporada: str(b.temporada) || d.slice(0, 4), serie, by: req.user.id });
-      n++;
-    }
-  });
-  tx();
+  for (let d = b.from; d <= b.to; d = addDays(d, 1)) {
+    if (!dies.includes(new Date(d + 'T12:00:00').getDay())) continue;
+    if (!b.duplicar && await eventExistsOn('assaig', d)) continue;
+    await createEvent({ titol: str(b.titol) || 'Assaig', tipus: 'assaig', data: d, hora_inici: str(b.hora_inici), hora_fi: str(b.hora_fi), lloc: str(b.lloc), adreca: str(b.adreca), poblacio: str(b.poblacio), descripcio: str(b.descripcio), temporada: str(b.temporada) || d.slice(0, 4), serie_id: serie, created_by: req.user.id });
+    n++;
+  }
   res.status(201).json({ creats: n, serie_id: serie });
-});
+}));
 
-eventsRouter.put('/:id', requireRole('admin', 'junta', 'tecnica'), async (req, res) => {
-  const ev = db.prepare('SELECT * FROM events WHERE id = ?').get(req.params.id);
+eventsRouter.put('/:id', requireRole('admin', 'junta', 'tecnica'), wrap(async (req, res) => {
+  const ev = await eventById(req.params.id);
   if (!ev) return res.status(404).json({ error: 'Activitat no trobada' });
   let data;
   try { data = sanitize(req.body || {}); } catch (e) { return res.status(400).json({ error: e.message }); }
-  if (Object.keys(data).length) {
-    const sets = Object.keys(data).map((k) => `${k} = @${k}`).join(', ');
-    db.prepare(`UPDATE events SET ${sets}, updated_at = datetime('now') WHERE id = @id`).run({ ...data, id: ev.id });
-  }
-  const fresh = db.prepare('SELECT * FROM events WHERE id = ?').get(ev.id);
+  const fresh = Object.keys(data).length ? await updateEvent(ev.id, data) : ev;
   if (req.body.notificar && fresh.visible) {
     const cancelat = fresh.cancelat && !ev.cancelat;
-    const ids = db.prepare("SELECT member_id FROM attendance WHERE event_id = ? AND resposta != 'no'").all(ev.id).map((r) => r.member_id);
-    const dest = req.body.notificar === 'tots' ? activeMemberIds({ withAccount: true }) : ids;
+    const ids = (await attendanceByEvent(ev.id)).filter((a) => a.resposta !== 'no').map((a) => a.member_id);
+    const dest = req.body.notificar === 'tots' ? await activeMemberIds({ withAccount: true }) : ids;
     await notify({ memberIds: dest, tipus: 'canvi_esdeveniment',
       titol: cancelat ? `Cancel·lat: ${fresh.titol}` : `Canvis a: ${fresh.titol}`,
       cos: cancelat ? `L'activitat «${fresh.titol}» del ${fmtDataLlarga(fresh.data)} s'ha cancel·lat.` : `${str(req.body.missatge) || 'S\'han actualitzat les dades de l\'activitat'} · ${fmtDataLlarga(fresh.data)}${fresh.hora_inici ? ` a les ${fresh.hora_inici}` : ''}${fresh.lloc ? ` · ${fresh.lloc}` : ''}.`,
       url: `/esdeveniments/${fresh.id}` });
   }
-  res.json(withSummary(fresh, req.user.id));
-});
+  res.json(await withSummary(fresh, req.user.id));
+}));
 
-eventsRouter.delete('/:id', requireRole('admin', 'junta', 'tecnica'), (req, res) => {
-  const ev = db.prepare('SELECT * FROM events WHERE id = ?').get(req.params.id);
+eventsRouter.delete('/:id', requireRole('admin', 'junta', 'tecnica'), wrap(async (req, res) => {
+  const ev = await eventById(req.params.id);
   if (!ev) return res.status(404).json({ error: 'Activitat no trobada' });
-  if (req.query.serie === '1' && ev.serie_id) db.prepare('DELETE FROM events WHERE serie_id = ? AND data >= ?').run(ev.serie_id, ev.data);
-  else db.prepare('DELETE FROM events WHERE id = ?').run(ev.id);
+  if (req.query.serie === '1' && ev.serie_id) await deleteSerieFrom(ev.serie_id, ev.data); else await deleteEvent(ev.id);
   res.json({ ok: true });
-});
+}));
 
 /** Fitxer .ics d'una sola activitat */
-eventsRouter.get('/:id/ics', (req, res) => {
-  const ev = db.prepare('SELECT * FROM events WHERE id = ?').get(req.params.id);
+eventsRouter.get('/:id/ics', wrap(async (req, res) => {
+  const ev = await eventById(req.params.id);
   if (!ev) return res.status(404).json({ error: 'Activitat no trobada' });
   res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="activitat-${ev.id}.ics"`);
-  res.send(buildCalendar([ev], { name: ev.titol }));
-});
+  res.send(await buildCalendar([ev], { name: ev.titol }));
+}));
 
 /** Enviar un missatge als membres relacionats amb l'activitat */
-eventsRouter.post('/:id/missatge', requireRole('admin', 'junta', 'tecnica'), async (req, res) => {
-  const ev = db.prepare('SELECT * FROM events WHERE id = ?').get(req.params.id);
+eventsRouter.post('/:id/missatge', requireRole('admin', 'junta', 'tecnica'), wrap(async (req, res) => {
+  const ev = await eventById(req.params.id);
   if (!ev) return res.status(404).json({ error: 'Activitat no trobada' });
   const { destinataris = 'tots', titol, cos } = req.body || {};
   if (!str(cos)) return res.status(400).json({ error: 'El missatge és buit' });
+  const att = await attendanceByEvent(ev.id);
   let ids;
-  if (destinataris === 'confirmats') ids = db.prepare("SELECT member_id FROM attendance WHERE event_id = ? AND resposta = 'si'").all(ev.id).map((r) => r.member_id);
-  else if (destinataris === 'sense_resposta') ids = db.prepare('SELECT id FROM members WHERE actiu = 1 AND password_hash IS NOT NULL AND id NOT IN (SELECT member_id FROM attendance WHERE event_id = ?)').all(ev.id).map((r) => r.id);
-  else if (destinataris === 'potser') ids = db.prepare("SELECT member_id FROM attendance WHERE event_id = ? AND resposta = 'potser'").all(ev.id).map((r) => r.member_id);
-  else ids = activeMemberIds({ withAccount: true });
-  const r = await notify({ memberIds: ids, tipus: 'missatge', titol: str(titol) || `${ev.titol}`, cos: str(cos), url: `/esdeveniments/${ev.id}` });
-  res.json(r);
-});
+  if (destinataris === 'confirmats') ids = att.filter((a) => a.resposta === 'si').map((a) => a.member_id);
+  else if (destinataris === 'potser') ids = att.filter((a) => a.resposta === 'potser').map((a) => a.member_id);
+  else if (destinataris === 'sense_resposta') { const done = new Set(att.map((a) => a.member_id)); ids = (await activeMemberIds({ withAccount: true })).filter((id) => !done.has(id)); }
+  else ids = await activeMemberIds({ withAccount: true });
+  res.json(await notify({ memberIds: ids, tipus: 'missatge', titol: str(titol) || ev.titol, cos: str(cos), url: `/esdeveniments/${ev.id}` }));
+}));
 
 // ── Assistència ────────────────────────────────────────────
-eventsRouter.post('/:id/assistencia', (req, res) => {
-  const ev = db.prepare('SELECT * FROM events WHERE id = ?').get(req.params.id);
-  if (!ev || !ev.visible) return res.status(404).json({ error: 'Activitat no trobada' });
+eventsRouter.post('/:id/assistencia', wrap(async (req, res) => {
+  const ev = await loadEvent(req, res); if (!ev) return;
   const staff = canManageEvents(req.user);
-  const memberId = staff && req.body.member_id ? Number(req.body.member_id) : req.user.id;
+  const memberId = staff && req.body.member_id ? String(req.body.member_id) : req.user.id;
   const resposta = String(req.body.resposta || '');
   if (!['si', 'no', 'potser'].includes(resposta)) return res.status(400).json({ error: 'Resposta no vàlida' });
   if (!staff) {
     if (!ev.assistencia_oberta || ev.cancelat) return res.status(400).json({ error: 'Les confirmacions d\'aquesta activitat estan tancades' });
-    const now = new Date();
-    const local = `${todayStr()}T${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    if (ev.limit_confirmacio && local > ev.limit_confirmacio) return res.status(400).json({ error: 'El termini de confirmació ha acabat. Parla amb la tècnica.' });
+    if (ev.limit_confirmacio && `${todayStr()}T${ara()}` > ev.limit_confirmacio) return res.status(400).json({ error: 'El termini de confirmació ha acabat. Parla amb la tècnica.' });
     if (ev.data < todayStr()) return res.status(400).json({ error: 'Aquesta activitat ja ha passat' });
   }
-  const hora = (v) => { const h = str(v); if (h && !/^\d{2}:\d{2}$/.test(h)) throw new Error('Hora no vàlida'); return h; };
   let tard, abans;
-  try { tard = resposta === 'no' ? '' : hora(req.body.hora_arribada_prevista); abans = resposta === 'no' ? '' : hora(req.body.hora_sortida_prevista); }
+  try { tard = resposta === 'no' ? '' : horaOrThrow(req.body.hora_arribada_prevista); abans = resposta === 'no' ? '' : horaOrThrow(req.body.hora_sortida_prevista); }
   catch (e) { return res.status(400).json({ error: e.message }); }
-  db.prepare(`INSERT INTO attendance(event_id, member_id, resposta, comentari, hora_arribada_prevista, hora_sortida_prevista, updated_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
-    ON CONFLICT(event_id, member_id) DO UPDATE SET resposta = excluded.resposta, comentari = excluded.comentari,
-      hora_arribada_prevista = excluded.hora_arribada_prevista, hora_sortida_prevista = excluded.hora_sortida_prevista, updated_at = datetime('now')`)
-    .run(ev.id, memberId, resposta, str(req.body.comentari), tard, abans);
-  res.json(withSummary(ev, req.user.id));
-});
+  await upsertAttendance(ev, memberId, { resposta, comentari: str(req.body.comentari), hora_arribada_prevista: tard, hora_sortida_prevista: abans });
+  res.json(await withSummary(ev, req.user.id));
+}));
 
 /** Confirmació d'arribada («he arribat») pel propi membre, el mateix dia de l'activitat */
-eventsRouter.post('/:id/arribada', (req, res) => {
-  const ev = db.prepare('SELECT * FROM events WHERE id = ?').get(req.params.id);
-  if (!ev || !ev.visible) return res.status(404).json({ error: 'Activitat no trobada' });
+eventsRouter.post('/:id/arribada', wrap(async (req, res) => {
+  const ev = await loadEvent(req, res); if (!ev) return;
   const staff = canManageEvents(req.user);
-  const memberId = staff && req.body.member_id ? Number(req.body.member_id) : req.user.id;
+  const memberId = staff && req.body.member_id ? String(req.body.member_id) : req.user.id;
   if (!staff && ev.data !== todayStr()) return res.status(400).json({ error: 'Només pots confirmar l\'arribada el dia de l\'activitat' });
   if (ev.cancelat) return res.status(400).json({ error: 'L\'activitat està cancel·lada' });
-  const now = new Date();
-  const hora = req.body.desfer ? null : `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  db.prepare(`INSERT INTO attendance(event_id, member_id, resposta, assistencia_real, hora_arribada, updated_at) VALUES (?, ?, 'si', ?, ?, datetime('now'))
-    ON CONFLICT(event_id, member_id) DO UPDATE SET assistencia_real = excluded.assistencia_real, hora_arribada = excluded.hora_arribada, updated_at = datetime('now')`)
-    .run(ev.id, memberId, hora ? 1 : null, hora);
-  res.json(withSummary(ev, req.user.id));
-});
+  const hora = req.body.desfer ? null : ara();
+  const cur = await attendanceOf(ev.id, memberId);
+  await upsertAttendance(ev, memberId, { resposta: cur?.resposta || 'si', assistencia_real: hora ? 1 : null, hora_arribada: hora });
+  res.json(await withSummary(ev, req.user.id));
+}));
 
-/** Passar llista: { member_id, present: true|false|null } o { llista: [{member_id, present}] } */
-eventsRouter.post('/:id/passar-llista', requireRole('admin', 'junta', 'tecnica'), (req, res) => {
-  const ev = db.prepare('SELECT * FROM events WHERE id = ?').get(req.params.id);
+/** Passar llista: { member_id, present: true|false|null, hora? } o { llista: [{member_id, present}] } */
+eventsRouter.post('/:id/passar-llista', requireRole('admin', 'junta', 'tecnica'), wrap(async (req, res) => {
+  const ev = await eventById(req.params.id);
   if (!ev) return res.status(404).json({ error: 'Activitat no trobada' });
   const items = Array.isArray(req.body.llista) ? req.body.llista : [req.body];
-  const up = db.prepare(`INSERT INTO attendance(event_id, member_id, resposta, assistencia_real, hora_arribada, updated_at) VALUES (?, ?, ?, ?, ?, datetime('now'))
-    ON CONFLICT(event_id, member_id) DO UPDATE SET assistencia_real = excluded.assistencia_real,
-      hora_arribada = CASE WHEN excluded.assistencia_real = 1 THEN COALESCE(attendance.hora_arribada, excluded.hora_arribada) ELSE NULL END, updated_at = datetime('now')`);
-  const now = new Date();
-  const ara = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  const tx = db.transaction(() => {
-    for (const it of items) {
-      const present = it.present === null || it.present === undefined ? null : bool(it.present);
-      // Si no havia respost, mantenim la resposta coherent amb la presència
-      up.run(ev.id, Number(it.member_id), present === 1 ? 'si' : 'no', present, present === 1 ? (str(it.hora) || ara) : null);
-    }
-  });
-  tx();
-  res.json({ ok: true, ...withSummary(ev, req.user.id) });
-});
+  for (const it of items) {
+    const present = it.present === null || it.present === undefined ? null : bool(it.present);
+    const cur = await attendanceOf(ev.id, it.member_id);
+    // Si no havia respost, la resposta queda coherent amb la presència
+    await upsertAttendance(ev, it.member_id, { resposta: cur?.resposta || (present === 1 ? 'si' : 'no'), assistencia_real: present, hora_arribada: present === 1 ? (cur?.hora_arribada || str(it.hora) || ara()) : null });
+  }
+  res.json({ ok: true, ...(await withSummary(ev, req.user.id)) });
+}));
 
 // ── Castells i pinyes ──────────────────────────────────────
-function loadCastell(id) {
-  const c = db.prepare('SELECT * FROM castells WHERE id = ?').get(id);
-  if (!c) return null;
-  c.posicions = db.prepare(`SELECT p.*, m.nom AS m_nom, m.cognoms AS m_cognoms, m.malnom AS m_malnom, m.alcada_cm, m.alcada_espatlla_cm, m.alcada_mans_cm
-    FROM pinya_positions p LEFT JOIN members m ON m.id = p.member_id
-    WHERE p.castell_id = ? ORDER BY p.ordre, p.id`).all(id).map((p) => ({ ...p, member_nom: p.member_id ? nomMostrar({ nom: p.m_nom, cognoms: p.m_cognoms, malnom: p.m_malnom }) : null, m_nom: undefined, m_cognoms: undefined, m_malnom: undefined }));
-  c.descripcio = descripcioCastell(c.nom);
+const outCastell = async (c) => { const w = await castellWithMembers(c); return w && { ...w, descripcio: descripcioCastell(w.nom), member_ids: undefined }; };
+async function loadCastell(req, res) {
+  const c = await castellById(req.params.cid);
+  if (!c || c.event_id !== req.params.id) { res.status(404).json({ error: 'Castell no trobat' }); return null; }
   return c;
 }
 
-eventsRouter.get('/:id/castells', (req, res) => {
-  const rows = db.prepare('SELECT id FROM castells WHERE event_id = ? ORDER BY ordre, id').all(req.params.id);
-  res.json(rows.map((r) => loadCastell(r.id)));
-});
+eventsRouter.get('/:id/castells', wrap(async (req, res) => res.json(await Promise.all((await castellsByEvent(req.params.id)).map(outCastell)))));
 
-eventsRouter.post('/:id/castells', requireRole('admin', 'tecnica'), (req, res) => {
-  const ev = db.prepare('SELECT * FROM events WHERE id = ?').get(req.params.id);
+eventsRouter.post('/:id/castells', requireRole('admin', 'tecnica'), wrap(async (req, res) => {
+  const ev = await eventById(req.params.id);
   if (!ev) return res.status(404).json({ error: 'Activitat no trobada' });
   const nom = str(req.body.nom);
   if (!nom) return res.status(400).json({ error: 'Cal el nom del castell (p. ex. 3d7)' });
-  let positions = [];
-  const tplId = intOrNull(req.body.template_id);
-  if (tplId) {
-    const t = db.prepare('SELECT * FROM pinya_templates WHERE id = ?').get(tplId);
-    if (t) positions = JSON.parse(t.estructura);
-  } else {
-    const t = db.prepare('SELECT * FROM pinya_templates WHERE lower(nom) = lower(?)').get(nom);
-    if (t) positions = JSON.parse(t.estructura);
-    else { const spec = parseCastell(nom); if (spec) positions = generatePositions(spec); }
-  }
-  const ordre = (db.prepare('SELECT COALESCE(MAX(ordre), 0) + 1 AS o FROM castells WHERE event_id = ?').get(ev.id)).o;
-  const tx = db.transaction(() => {
-    const cid = db.prepare('INSERT INTO castells(event_id, nom, ordre, notes, template_id) VALUES (?, ?, ?, ?, ?)').run(ev.id, nom, ordre, str(req.body.notes), tplId).lastInsertRowid;
-    const ins = db.prepare('INSERT INTO pinya_positions(castell_id, nom, grup, rengla, ordre, x, y, rot, nivell) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
-    positions.forEach((p, i) => ins.run(cid, p.nom, p.grup || 'pinya', p.rengla || '', p.ordre ?? i, p.x || 0, p.y || 0, p.rot || 0, p.nivell || 0));
-    // Copiar assignacions d'un castell anterior igual (opcional): { copia_de: castellId }
-    if (req.body.copia_de) {
-      const src = db.prepare('SELECT nom, member_id FROM pinya_positions WHERE castell_id = ? AND member_id IS NOT NULL').all(Number(req.body.copia_de));
-      const upd = db.prepare('UPDATE pinya_positions SET member_id = ? WHERE castell_id = ? AND nom = ?');
-      for (const s of src) upd.run(s.member_id, cid, s.nom);
-    }
-    return cid;
-  });
-  res.status(201).json(loadCastell(tx()));
-});
+  const tpl = req.body.template_id ? await templateById(req.body.template_id) : await templateByNom(nom);
+  let positions = tpl ? tpl.estructura : [];
+  if (!tpl) { const spec = parseCastell(nom); if (spec) positions = generatePositions(spec); }
+  const c = await createCastell(ev, { nom, notes: str(req.body.notes), template_id: tpl?.id || null, posicions: positions, copia_de: req.body.copia_de ? String(req.body.copia_de) : null });
+  res.status(201).json(await outCastell(c));
+}));
 
-eventsRouter.put('/:id/castells/:cid', requireRole('admin', 'tecnica'), (req, res) => {
-  const c = db.prepare('SELECT * FROM castells WHERE id = ? AND event_id = ?').get(req.params.cid, req.params.id);
-  if (!c) return res.status(404).json({ error: 'Castell no trobat' });
+eventsRouter.put('/:id/castells/:cid', requireRole('admin', 'tecnica'), wrap(async (req, res) => {
+  const c = await loadCastell(req, res); if (!c) return;
   const estat = str(req.body.estat) || c.estat;
   if (!['previst', 'descarregat', 'carregat', 'intent', 'intent_desmuntat'].includes(estat)) return res.status(400).json({ error: 'Estat no vàlid' });
-  db.prepare('UPDATE castells SET nom = ?, estat = ?, notes = ?, ordre = ? WHERE id = ?').run(str(req.body.nom) || c.nom, estat, 'notes' in req.body ? str(req.body.notes) : c.notes, intOrNull(req.body.ordre) ?? c.ordre, c.id);
-  res.json(loadCastell(c.id));
-});
+  res.json(await outCastell(await updateCastell(c.id, { nom: str(req.body.nom) || c.nom, estat, notes: 'notes' in req.body ? str(req.body.notes) : c.notes, ordre: intOrNull(req.body.ordre) ?? c.ordre })));
+}));
 
-eventsRouter.delete('/:id/castells/:cid', requireRole('admin', 'tecnica'), (req, res) => {
-  db.prepare('DELETE FROM castells WHERE id = ? AND event_id = ?').run(req.params.cid, req.params.id);
+eventsRouter.delete('/:id/castells/:cid', requireRole('admin', 'tecnica'), wrap(async (req, res) => {
+  const c = await loadCastell(req, res); if (!c) return;
+  await deleteCastell(c.id);
   res.json({ ok: true });
-});
+}));
 
 /** Afegir una posició manualment */
-eventsRouter.post('/:id/castells/:cid/posicions', requireRole('admin', 'tecnica'), (req, res) => {
-  const c = db.prepare('SELECT * FROM castells WHERE id = ? AND event_id = ?').get(req.params.cid, req.params.id);
-  if (!c) return res.status(404).json({ error: 'Castell no trobat' });
+eventsRouter.post('/:id/castells/:cid/posicions', requireRole('admin', 'tecnica'), wrap(async (req, res) => {
+  const c = await loadCastell(req, res); if (!c) return;
   const nom = str(req.body.nom);
   if (!nom) return res.status(400).json({ error: 'Cal el nom de la posició' });
-  const ordre = (db.prepare('SELECT COALESCE(MAX(ordre), 0) + 1 AS o FROM pinya_positions WHERE castell_id = ?').get(c.id)).o;
-  db.prepare('INSERT INTO pinya_positions(castell_id, nom, grup, rengla, ordre, x, y, rot, nivell, member_id) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)')
-    .run(c.id, nom, str(req.body.grup) || 'pinya', str(req.body.rengla), ordre, Number(req.body.x) || 50, Number(req.body.y) || 85, intOrNull(req.body.nivell) || 0, intOrNull(req.body.member_id));
-  res.status(201).json(loadCastell(c.id));
-});
+  const ordre = c.posicions.reduce((m, p) => Math.max(m, p.ordre), 0) + 1;
+  const p = newPosition({ nom, grup: str(req.body.grup) || 'pinya', rengla: str(req.body.rengla), ordre, x: Number(req.body.x) || 50, y: Number(req.body.y) || 85, nivell: intOrNull(req.body.nivell) || 0, member_id: req.body.member_id ? String(req.body.member_id) : null });
+  res.status(201).json(await outCastell(await savePositions(c, [...c.posicions, p])));
+}));
 
-/** Assignar/desassignar membres a posicions: { assignacions: [{position_id, member_id|null}], notificar: bool } */
-eventsRouter.put('/:id/castells/:cid/posicions', requireRole('admin', 'tecnica'), async (req, res) => {
-  const c = db.prepare('SELECT c.*, e.titol AS ev_titol, e.data AS ev_data FROM castells c JOIN events e ON e.id = c.event_id WHERE c.id = ? AND c.event_id = ?').get(req.params.cid, req.params.id);
-  if (!c) return res.status(404).json({ error: 'Castell no trobat' });
+/** Assignar/desassignar membres a posicions: { assignacions: [{position_id, member_id|null, x?, y?, nom?, eliminar?}], notificar: bool } */
+eventsRouter.put('/:id/castells/:cid/posicions', requireRole('admin', 'tecnica'), wrap(async (req, res) => {
+  const c = await loadCastell(req, res); if (!c) return;
   const items = Array.isArray(req.body.assignacions) ? req.body.assignacions : [];
-  const upd = db.prepare('UPDATE pinya_positions SET member_id = @member_id, x = COALESCE(@x, x), y = COALESCE(@y, y), nom = COALESCE(@nom, nom) WHERE id = @id AND castell_id = @cid');
-  const del = db.prepare('DELETE FROM pinya_positions WHERE id = ? AND castell_id = ?');
+  let pos = c.posicions.map((p) => ({ ...p }));
   const changed = new Set();
-  const tx = db.transaction(() => {
-    for (const it of items) {
-      if (it.eliminar) { del.run(Number(it.position_id), c.id); continue; }
-      const before = db.prepare('SELECT member_id FROM pinya_positions WHERE id = ?').get(Number(it.position_id));
-      const mid = intOrNull(it.member_id);
-      if (mid) {
-        // Un membre només pot ocupar una posició per castell: alliberem l'anterior
-        db.prepare('UPDATE pinya_positions SET member_id = NULL WHERE castell_id = ? AND member_id = ? AND id != ?').run(c.id, mid, Number(it.position_id));
-      }
-      upd.run({ id: Number(it.position_id), cid: c.id, member_id: mid, x: it.x === undefined ? null : Number(it.x), y: it.y === undefined ? null : Number(it.y), nom: it.nom === undefined ? null : str(it.nom) });
-      if (mid && before?.member_id !== mid) changed.add(mid);
-    }
-  });
-  tx();
+  for (const it of items) {
+    const pid = String(it.position_id);
+    if (it.eliminar) { pos = pos.filter((p) => p.id !== pid); continue; }
+    const p = pos.find((q) => q.id === pid);
+    if (!p) continue;
+    const mid = it.member_id ? String(it.member_id) : null;
+    // Un membre només pot ocupar una posició per castell: alliberem l'anterior
+    if (mid) for (const q of pos) if (q.member_id === mid && q.id !== pid) q.member_id = null;
+    if (mid && p.member_id !== mid) changed.add(mid);
+    p.member_id = mid;
+    if (it.x !== undefined) p.x = Number(it.x);
+    if (it.y !== undefined) p.y = Number(it.y);
+    if (it.nom !== undefined && str(it.nom)) p.nom = str(it.nom);
+  }
+  const saved = await savePositions(c, pos);
   if (req.body.notificar && changed.size) {
+    const ev = await eventById(c.event_id);
     for (const mid of changed) {
-      const p = db.prepare('SELECT nom FROM pinya_positions WHERE castell_id = ? AND member_id = ?').get(c.id, mid);
+      const p = saved.posicions.find((q) => q.member_id === mid);
       await notify({ memberIds: [mid], tipus: 'pinya', titol: `Tens posició al ${c.nom}: ${p?.nom || ''}`,
-        cos: `A «${c.ev_titol}» (${fmtDataLlarga(c.ev_data)}) vas de ${p?.nom || 'posició assignada'} al ${descripcioCastell(c.nom)}.`, url: `/esdeveniments/${c.event_id}/pinyes/${c.id}` });
+        cos: `A «${ev.titol}» (${fmtDataLlarga(ev.data)}) vas de ${p?.nom || 'posició assignada'} al ${descripcioCastell(c.nom)}.`, url: `/esdeveniments/${c.event_id}/pinyes/${c.id}` });
     }
   }
-  res.json(loadCastell(c.id));
-});
+  res.json(await outCastell(saved));
+}));
 
 /** Notificar a tots els assignats d'un castell la seva posició */
-eventsRouter.post('/:id/castells/:cid/notificar', requireRole('admin', 'tecnica'), async (req, res) => {
-  const c = db.prepare('SELECT c.*, e.titol AS ev_titol, e.data AS ev_data FROM castells c JOIN events e ON e.id = c.event_id WHERE c.id = ? AND c.event_id = ?').get(req.params.cid, req.params.id);
-  if (!c) return res.status(404).json({ error: 'Castell no trobat' });
-  const rows = db.prepare('SELECT member_id, nom FROM pinya_positions WHERE castell_id = ? AND member_id IS NOT NULL').all(c.id);
+eventsRouter.post('/:id/castells/:cid/notificar', requireRole('admin', 'tecnica'), wrap(async (req, res) => {
+  const c = await loadCastell(req, res); if (!c) return;
+  const ev = await eventById(c.event_id);
   let n = 0;
-  for (const r of rows) {
-    await notify({ memberIds: [r.member_id], tipus: 'pinya', titol: `La teva posició al ${c.nom}: ${r.nom}`,
-      cos: `A «${c.ev_titol}» (${fmtDataLlarga(c.ev_data)}) vas de ${r.nom} al ${descripcioCastell(c.nom)}.`, url: `/esdeveniments/${c.event_id}/pinyes/${c.id}` });
+  for (const p of c.posicions.filter((q) => q.member_id)) {
+    await notify({ memberIds: [p.member_id], tipus: 'pinya', titol: `La teva posició al ${c.nom}: ${p.nom}`,
+      cos: `A «${ev.titol}» (${fmtDataLlarga(ev.data)}) vas de ${p.nom} al ${descripcioCastell(c.nom)}.`, url: `/esdeveniments/${c.event_id}/pinyes/${c.id}` });
     n++;
   }
   res.json({ notificats: n });
-});
+}));

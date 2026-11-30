@@ -1,6 +1,6 @@
-import { db } from '../db.js';
+import { listEvents, attendanceByEvent, reminderSent, markReminder, activeMemberIds } from '../data.js';
 import { config } from '../config.js';
-import { notify, activeMemberIds } from './notify.js';
+import { notify } from './notify.js';
 import { todayStr, addDays, fmtDataLlarga } from '../util.js';
 import { TIPUS_LABEL } from './ics.js';
 
@@ -11,17 +11,17 @@ import { TIPUS_LABEL } from './ics.js';
  */
 export async function runReminders(now = new Date()) {
   const sent = [];
-  const already = (id, kind) => db.prepare('SELECT 1 FROM reminders_sent WHERE event_id = ? AND kind = ?').get(id, kind);
-  const mark = (id, kind) => db.prepare('INSERT OR IGNORE INTO reminders_sent(event_id, kind) VALUES (?, ?)').run(id, kind);
+  const already = reminderSent;
+  const mark = markReminder;
 
   // Recordatori del dia abans
   if (now.getHours() >= config.reminderHour) {
     const dema = addDays(todayStr(), 1);
-    const events = db.prepare('SELECT * FROM events WHERE data = ? AND visible = 1 AND cancelat = 0').all(dema);
+    const events = (await listEvents({ from: dema, to: dema, visibleOnly: true })).filter((e) => !e.cancelat);
     for (const ev of events) {
-      if (already(ev.id, 'dema')) continue;
-      const noVenen = new Set(db.prepare("SELECT member_id FROM attendance WHERE event_id = ? AND resposta = 'no'").all(ev.id).map((r) => r.member_id));
-      const ids = activeMemberIds({ withAccount: true }).filter((id) => !noVenen.has(id));
+      if (await already(ev.id, 'dema')) continue;
+      const noVenen = new Set((await attendanceByEvent(ev.id)).filter((r) => r.resposta === 'no').map((r) => r.member_id));
+      const ids = (await activeMemberIds({ withAccount: true })).filter((id) => !noVenen.has(id));
       const quan = [fmtDataLlarga(ev.data), ev.convocatoria_hora ? `convocatòria a les ${ev.convocatoria_hora}` : ev.hora_inici ? `a les ${ev.hora_inici}` : ''].filter(Boolean).join(', ');
       await notify({
         memberIds: ids, tipus: 'recordatori',
@@ -29,7 +29,7 @@ export async function runReminders(now = new Date()) {
         cos: `${TIPUS_LABEL[ev.tipus] || 'Activitat'} ${quan}${ev.lloc ? ` · ${ev.lloc}` : ''}${ev.convocatoria_lloc ? ` (punt de trobada: ${ev.convocatoria_lloc})` : ''}.`,
         url: `/esdeveniments/${ev.id}`,
       });
-      mark(ev.id, 'dema');
+      await mark(ev.id, 'dema');
       sent.push({ event: ev.id, kind: 'dema', n: ids.length });
     }
   }
@@ -37,12 +37,12 @@ export async function runReminders(now = new Date()) {
   // Recordatori de termini de confirmació (als que no han respost)
   const in24h = new Date(now.getTime() + 24 * 3600 * 1000);
   const fmtLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  const pendents = db.prepare(`SELECT * FROM events WHERE limit_confirmacio IS NOT NULL AND limit_confirmacio > ? AND limit_confirmacio <= ?
-    AND visible = 1 AND cancelat = 0 AND assistencia_oberta = 1`).all(fmtLocal(now), fmtLocal(in24h));
+  const lo = fmtLocal(now), hi = fmtLocal(in24h);
+  const pendents = (await listEvents({ from: todayStr(), visibleOnly: true })).filter((e) => e.limit_confirmacio && e.limit_confirmacio > lo && e.limit_confirmacio <= hi && !e.cancelat && e.assistencia_oberta);
   for (const ev of pendents) {
-    if (already(ev.id, 'limit')) continue;
-    const responded = new Set(db.prepare('SELECT member_id FROM attendance WHERE event_id = ?').all(ev.id).map((r) => r.member_id));
-    const ids = activeMemberIds({ withAccount: true }).filter((id) => !responded.has(id));
+    if (await already(ev.id, 'limit')) continue;
+    const responded = new Set((await attendanceByEvent(ev.id)).map((r) => r.member_id));
+    const ids = (await activeMemberIds({ withAccount: true })).filter((id) => !responded.has(id));
     if (ids.length) {
       await notify({
         memberIds: ids, tipus: 'recordatori',
@@ -51,7 +51,7 @@ export async function runReminders(now = new Date()) {
         url: `/esdeveniments/${ev.id}`,
       });
     }
-    mark(ev.id, 'limit');
+    await mark(ev.id, 'limit');
     sent.push({ event: ev.id, kind: 'limit', n: ids.length });
   }
   return sent;

@@ -1,10 +1,11 @@
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
-import { db } from './db.js';
+import { memberById } from './data.js';
 import { config } from './config.js';
 
 export const ROLES = ['admin', 'junta', 'tecnica', 'casteller'];
-const COOKIE = 'colla_session';
+// Firebase Hosting només deixa passar la galeta «__session» cap a les Cloud Functions
+const COOKIE = '__session';
 
 export function hashPassword(pw) { return bcrypt.hashSync(pw, 10); }
 export function checkPassword(pw, hash) { return !!hash && bcrypt.compareSync(pw, hash); }
@@ -34,13 +35,13 @@ export function publicMember(m) {
 export function safeJson(s, def) { try { return s ? JSON.parse(s) : def; } catch { return def; } }
 
 /** Afegeix req.user si hi ha sessió vàlida (no bloqueja). */
-export function attachUser(req, _res, next) {
+export async function attachUser(req, _res, next) {
   const token = req.cookies?.[COOKIE] || bearer(req);
   if (token) {
     try {
       const payload = jwt.verify(token, config.jwtSecret);
-      const m = db.prepare('SELECT * FROM members WHERE id = ? AND actiu = 1').get(payload.sub);
-      if (m) req.user = m;
+      const m = await memberById(payload.sub);
+      if (m && m.actiu) req.user = m;
     } catch { /* sessió invàlida */ }
   }
   next();

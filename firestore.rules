@@ -1,0 +1,8 @@
+rules_version = '2';
+// Tot l'accés a les dades passa per la Cloud Function «api» (SDK d'administració).
+// Cap client no hi accedeix directament.
+service cloud.firestore {
+  match /{document=**} {
+    allow read, write: if false;
+  }
+}

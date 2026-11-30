@@ -1,5 +1,5 @@
 import { config } from '../config.js';
-import { getSetting } from '../db.js';
+import { getSetting } from '../data.js';
 
 const esc = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 const pad = (n) => String(n).padStart(2, '0');
@@ -85,8 +85,8 @@ function nextDay(date) {
   return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
 }
 
-export function buildCalendar(events, { name, extraFor = () => ({}) } = {}) {
-  const colla = getSetting('nom_colla', 'Colla');
+export async function buildCalendar(events, { name, extraFor = () => ({}) } = {}) {
+  const colla = await getSetting('nom_colla', 'Colla');
   const head = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
