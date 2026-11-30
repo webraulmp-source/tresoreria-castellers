@@ -1,0 +1,95 @@
+import { db, getSetting } from '../db.js';
+import { config } from '../config.js';
+import { safeJson } from '../auth.js';
+import { sendMail, textToHtml, mailEnabled } from './mail.js';
+import { sendPushToMember, pushEnabled } from './push.js';
+import { sendWhatsApp, whatsappEnabled } from './whatsapp.js';
+import { isEmail } from '../util.js';
+
+export const NOTIF_TYPES = {
+  nou_esdeveniment: 'Noves activitats al calendari',
+  canvi_esdeveniment: 'Canvis o cancel·lacions d\'activitats',
+  recordatori: 'Recordatoris abans de cada activitat',
+  pinya: 'Assignació a una pinya o canvi de posició',
+  missatge: 'Missatges de la junta i la tècnica',
+};
+export const DEFAULT_PREFS = {
+  canals: { email: true, push: true, whatsapp: false },
+  tipus: Object.fromEntries(Object.keys(NOTIF_TYPES).map((k) => [k, true])),
+};
+
+export function prefsOf(member) {
+  const p = safeJson(member.notif_prefs, {});
+  return {
+    canals: { ...DEFAULT_PREFS.canals, ...(p.canals || {}) },
+    tipus: { ...DEFAULT_PREFS.tipus, ...(p.tipus || {}) },
+  };
+}
+
+export function channelStatus() {
+  return { email: mailEnabled(), push: pushEnabled(), whatsapp: whatsappEnabled() };
+}
+
+const insertLog = db.prepare(`INSERT INTO notifications(member_id, canal, tipus, titol, cos, url, estat, error)
+  VALUES (@member_id, @canal, @tipus, @titol, @cos, @url, @estat, @error)`);
+
+/**
+ * Envia una notificació a un conjunt de membres pels canals que tinguin activats.
+ * @param {object} o
+ * @param {number[]} o.memberIds
+ * @param {string} o.tipus  clau de NOTIF_TYPES o 'sistema'
+ * @param {string} o.titol
+ * @param {string} o.cos
+ * @param {string} [o.url]  ruta relativa dins l'app (p. ex. /esdeveniments/12)
+ * @param {boolean} [o.force]  ignora les preferències de tipus (p. ex. invitacions)
+ */
+export async function notify({ memberIds, tipus, titol, cos, url = '', force = false }) {
+  const ids = [...new Set(memberIds)].filter(Boolean);
+  if (!ids.length) return { total: 0 };
+  const members = db.prepare(`SELECT * FROM members WHERE id IN (${ids.map(() => '?').join(',')}) AND actiu = 1`).all(...ids);
+  const colla = getSetting('nom_colla', 'La colla');
+  const fullUrl = url ? `${config.appUrl}${url.startsWith('/') ? '' : '/'}${url}` : config.appUrl;
+  const results = { total: members.length, email: 0, push: 0, whatsapp: 0, errors: 0 };
+
+  for (const m of members) {
+    const prefs = prefsOf(m);
+    // Safata d'entrada dins l'app: sempre
+    insertLog.run({ member_id: m.id, canal: 'app', tipus, titol, cos, url, estat: 'enviat', error: '' });
+    if (!force && tipus in NOTIF_TYPES && !prefs.tipus[tipus]) continue;
+
+    const tasks = [];
+    if (prefs.canals.email && isEmail(m.email)) {
+      tasks.push(['email', () => sendMail({
+        to: m.email, subject: `[${colla}] ${titol}`, text: `${cos}\n\n${fullUrl}`,
+        html: textToHtml(cos, { title: titol, url: fullUrl, colla }),
+      })]);
+    }
+    if (prefs.canals.push) {
+      tasks.push(['push', () => sendPushToMember(m.id, { title: titol, body: cos, url: fullUrl, tag: `${tipus}-${url}` })]);
+    }
+    if (prefs.canals.whatsapp && m.telefon) {
+      tasks.push(['whatsapp', () => sendWhatsApp(m.telefon, { title: `${colla} · ${titol}`, text: cos, url: fullUrl })]);
+    }
+    for (const [canal, fn] of tasks) {
+      try {
+        const r = await fn();
+        const estat = r?.skipped ? 'omès' : 'enviat';
+        insertLog.run({ member_id: m.id, canal, tipus, titol, cos, url, estat, error: r?.skipped || '' });
+        if (estat === 'enviat') results[canal]++;
+      } catch (e) {
+        results.errors++;
+        insertLog.run({ member_id: m.id, canal, tipus, titol, cos, url, estat: 'error', error: String(e.message || e).slice(0, 500) });
+        console.error(`[notify:${canal}] membre ${m.id}:`, e.message);
+      }
+    }
+  }
+  return results;
+}
+
+/** Tots els membres actius (opcionalment només amb compte creat) */
+export function activeMemberIds({ withAccount = false } = {}) {
+  const sql = withAccount
+    ? 'SELECT id FROM members WHERE actiu = 1 AND password_hash IS NOT NULL'
+    : 'SELECT id FROM members WHERE actiu = 1';
+  return db.prepare(sql).all().map((r) => r.id);
+}

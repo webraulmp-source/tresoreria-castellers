@@ -1,0 +1,201 @@
+import React, { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { api, TIPUS, fmtLong, cap, todayStr } from '../api.js';
+import { useAuth, isStaff, canManagePinyes } from '../App.jsx';
+import { Spinner, Alert, useLoad, Modal, Avatar, Pill, Tabs, Textarea, Select, useToast, Input } from '../components/ui.jsx';
+import { Rsvp, Counts } from '../components/EventCard.jsx';
+
+const ESTAT = { previst: ['Previst', ''], descarregat: ['Descarregat', 'ok'], carregat: ['Carregat', 'warn'], intent: ['Intent', 'bad'], intent_desmuntat: ['Intent desmuntat', 'bad'] };
+
+export default function EventPage() {
+  const { id } = useParams();
+  const { user } = useAuth();
+  const nav = useNavigate();
+  const toast = useToast();
+  const ev = useLoad(() => api.get(`/esdeveniments/${id}`), [id]);
+  const [tab, setTab] = useState('info');
+  const [comment, setComment] = useState(null);
+  const [newCastell, setNewCastell] = useState('');
+  const [msg, setMsg] = useState(null);
+
+  if (ev.loading) return <Spinner />;
+  if (ev.error) return <Alert type="error">{ev.error}</Alert>;
+  const e = ev.data;
+  const t = TIPUS[e.tipus] || TIPUS.altres;
+  const staff = isStaff(user);
+  const mapsUrl = (e.adreca || e.lloc) ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([e.lloc, e.adreca, e.poblacio].filter(Boolean).join(', '))}` : null;
+
+  const saveComment = async () => {
+    try { const r = await api.post(`/esdeveniments/${e.id}/assistencia`, { resposta: e.la_meva?.resposta || 'si', comentari: comment }); ev.setData({ ...e, ...r }); setComment(null); toast('Comentari desat'); } catch (er) { toast(er.message); }
+  };
+  const addCastell = async () => {
+    if (!newCastell.trim()) return;
+    try { const c = await api.post(`/esdeveniments/${e.id}/castells`, { nom: newCastell.trim() }); setNewCastell(''); ev.reload(); nav(`/esdeveniments/${e.id}/pinyes/${c.id}`); } catch (er) { toast(er.message); }
+  };
+  const setEstat = async (c, estat) => { try { await api.put(`/esdeveniments/${e.id}/castells/${c.id}`, { estat }); ev.reload(); } catch (er) { toast(er.message); } };
+  const delCastell = async (c) => { if (!confirm(`Eliminar el ${c.nom} i la seva pinya?`)) return; await api.del(`/esdeveniments/${e.id}/castells/${c.id}`); ev.reload(); };
+  const del = async () => {
+    const serie = e.serie_id && confirm('Aquesta activitat forma part d\'una sèrie. Vols eliminar també totes les següents de la sèrie?\n\nAccepta = tota la sèrie des d\'avui · Cancel·la = només aquesta');
+    if (!serie && !confirm('Segur que vols eliminar aquesta activitat?')) return;
+    await api.del(`/esdeveniments/${e.id}${serie ? '?serie=1' : ''}`); nav('/calendari');
+  };
+  const cancel = async () => {
+    if (!confirm(`${e.cancelat ? 'Reactivar' : 'Cancel·lar'} l'activitat i avisar als que havien confirmat?`)) return;
+    await api.put(`/esdeveniments/${e.id}`, { cancelat: !e.cancelat, notificar: true }); ev.reload();
+  };
+  const sendMsg = async () => {
+    try { const r = await api.post(`/esdeveniments/${e.id}/missatge`, msg); toast(`Missatge enviat a ${r.total} membres`); setMsg(null); } catch (er) { toast(er.message); }
+  };
+
+  const tabs = [['info', 'Informació'], ['assistencia', `Assistència (${e.assistencia.si})`], ['castells', `Castells${e.castells.length ? ` (${e.castells.length})` : ''}`]];
+
+  return (
+    <div className="stack">
+      <div>
+        <Link to="/calendari" className="small">‹ Calendari</Link>
+        <div className="row" style={{ gap: '.4rem', marginTop: '.3rem' }}>
+          <span className="typedot" style={{ background: t.color }} /><span className="small muted">{t.label}</span>
+          {e.cancelat ? <Pill type="bad">Cancel·lat</Pill> : null}{e.visible === 0 && <Pill>Esborrany (no visible)</Pill>}
+        </div>
+        <h1 style={{ textDecoration: e.cancelat ? 'line-through' : 'none' }}>{e.titol}</h1>
+        <div className="muted">{cap(fmtLong(e.data))} {e.hora_inici && `· ${e.hora_inici}${e.hora_fi ? `–${e.hora_fi}` : ''}`}</div>
+        {e.lloc && <div>📍 {mapsUrl ? <a href={mapsUrl} target="_blank" rel="noreferrer">{e.lloc}{e.poblacio && `, ${e.poblacio}`}</a> : e.lloc}</div>}
+      </div>
+
+      {e.les_meves_posicions.length > 0 && (
+        <div className="card" style={{ background: 'var(--primary-soft)' }}>
+          <b>La teva posició:</b> {e.les_meves_posicions.map((p) => <Link key={p.castell_id} to={`/esdeveniments/${e.id}/pinyes/${p.castell_id}`} style={{ marginLeft: 6 }}><Pill type="primary">{p.castell}: {p.posicio}</Pill></Link>)}
+        </div>
+      )}
+
+      {!e.cancelat && e.data >= todayStr() && (
+        <div className="card">
+          <b>Vindràs?</b>
+          <Rsvp ev={e} onChange={(r) => ev.setData({ ...e, ...r })} />
+          {e.limit_confirmacio && <div className="tiny muted mt">Termini per confirmar: {e.limit_confirmacio.replace('T', ' ')}</div>}
+          {e.la_meva && (comment === null
+            ? <div className="small mt">{e.la_meva.comentari ? <>💬 {e.la_meva.comentari} · </> : null}<a href="#" onClick={(ev2) => { ev2.preventDefault(); setComment(e.la_meva.comentari || ''); }}>{e.la_meva.comentari ? 'Edita el comentari' : 'Afegeix un comentari (arribo tard, porto el cotxe…)'}</a></div>
+            : <div className="mt"><Textarea value={comment} onChange={(ev2) => setComment(ev2.target.value)} placeholder="Arribo a les 21h, porto cotxe amb 3 places…" /><div className="row"><button className="btn sm" onClick={saveComment}>Desa</button><button className="btn sm ghost" onClick={() => setComment(null)}>Cancel·la</button></div></div>)}
+        </div>
+      )}
+
+      {staff && (
+        <div className="row">
+          <Link className="btn sm secondary" to={`/esdeveniments/${e.id}/edita`}>Edita</Link>
+          <button className="btn sm secondary" onClick={() => setMsg({ destinataris: 'tots', titol: e.titol, cos: '' })}>Missatge</button>
+          <button className="btn sm ghost" onClick={cancel}>{e.cancelat ? 'Reactiva' : 'Cancel·la'}</button>
+          <button className="btn sm ghost" style={{ color: 'var(--bad)' }} onClick={del}>Elimina</button>
+        </div>
+      )}
+
+      <Tabs tabs={tabs} value={tab} onChange={setTab} />
+
+      {tab === 'info' && (
+        <div className="card stack">
+          {e.descripcio && <p style={{ whiteSpace: 'pre-wrap' }}>{e.descripcio}</p>}
+          {(e.convocatoria_hora || e.convocatoria_lloc) && <div><b>Convocatòria:</b> {[e.convocatoria_hora, e.convocatoria_lloc].filter(Boolean).join(' · ')}</div>}
+          {e.transport && <div><b>Transport:</b> {e.transport}</div>}
+          {e.castells_previstos && <div><b>Castells previstos:</b> {e.castells_previstos}</div>}
+          {e.adreca && <div><b>Adreça:</b> {e.adreca}{e.poblacio && `, ${e.poblacio}`}</div>}
+          {!e.descripcio && !e.convocatoria_hora && !e.transport && !e.castells_previstos && <p className="muted small">Sense més detalls.</p>}
+          <div className="row">
+            <a className="btn sm ghost" href={`/api/esdeveniments/${e.id}/ics`}>📅 Afegir al calendari</a>
+            <Link className="btn sm ghost" to="/notificacions">Sincronitza tot el calendari</Link>
+          </div>
+        </div>
+      )}
+
+      {tab === 'assistencia' && <AttendanceTab e={e} staff={staff} reload={ev.reload} />}
+
+      {tab === 'castells' && (
+        <div className="stack">
+          {e.castells.length === 0 && <div className="card empty">Encara no hi ha castells planificats.</div>}
+          {e.castells.map((c) => (
+            <div key={c.id} className="card">
+              <div className="row between">
+                <Link to={`/esdeveniments/${e.id}/pinyes/${c.id}`}><b style={{ fontSize: '1.1rem' }}>{c.nom}</b></Link>
+                <div className="row">
+                  {canManagePinyes(user)
+                    ? <select value={c.estat} onChange={(ev2) => setEstat(c, ev2.target.value)} style={{ padding: '.3rem', borderRadius: 8, border: '1px solid var(--line)' }}>{Object.entries(ESTAT).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select>
+                    : <Pill type={ESTAT[c.estat]?.[1]}>{ESTAT[c.estat]?.[0]}</Pill>}
+                  <Link className="btn sm secondary" to={`/esdeveniments/${e.id}/pinyes/${c.id}`}>Veure pinya</Link>
+                  {canManagePinyes(user) && <button className="btn sm ghost" onClick={() => delCastell(c)}>✕</button>}
+                </div>
+              </div>
+            </div>
+          ))}
+          {canManagePinyes(user) && (
+            <div className="card">
+              <b>Afegeix un castell</b>
+              <div className="row mt">
+                <input className="grow" style={{ padding: '.5rem', border: '1px solid var(--line)', borderRadius: 10 }} placeholder="p. ex. 3d7, 4d7a, p5, 2d7" value={newCastell} onChange={(ev2) => setNewCastell(ev2.target.value)} onKeyDown={(ev2) => ev2.key === 'Enter' && addCastell()} />
+                <button className="btn" onClick={addCastell}>Crea la pinya</button>
+              </div>
+              <div className="tiny muted mt">Es genera automàticament la plantilla de posicions (tronc, baixos, crosses, contraforts, laterals, vents, mans…). Afegeix «a» per agulla (3d7a), «f» per folre (2d8f).</div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {msg && (
+        <Modal title="Envia un missatge" onClose={() => setMsg(null)}>
+          <Select label="Destinataris" value={msg.destinataris} onChange={(ev2) => setMsg({ ...msg, destinataris: ev2.target.value })} options={[['tots', 'Tota la colla'], ['confirmats', 'Només qui ha dit que ve'], ['potser', 'Els «potser»'], ['sense_resposta', 'Qui encara no ha respost']]} />
+          <Input label="Títol" value={msg.titol} onChange={(ev2) => setMsg({ ...msg, titol: ev2.target.value })} />
+          <Textarea label="Missatge" value={msg.cos} onChange={(ev2) => setMsg({ ...msg, cos: ev2.target.value })} autoFocus />
+          <button className="btn block" onClick={sendMsg} disabled={!msg.cos.trim()}>Envia (app, correu, push i WhatsApp segons preferències)</button>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function AttendanceTab({ e, staff, reload }) {
+  const toast = useToast();
+  const [llista, setLlista] = useState(false);
+  const [filter, setFilter] = useState('');
+  const resp = e.respostes || [];
+  const groups = [['si', '✓ Venen', 'ok'], ['potser', '? Potser', 'warn'], ['no', '✕ No venen', 'bad']];
+  const mark = async (member_id, present) => {
+    try { await api.post(`/esdeveniments/${e.id}/passar-llista`, { member_id, present }); reload(); } catch (er) { toast(er.message); }
+  };
+  const all = [...resp, ...(e.sense_resposta || []).map((m) => ({ ...m, resposta: null }))].sort((a, b) => a.nom_mostrar.localeCompare(b.nom_mostrar));
+  const shown = all.filter((m) => !filter || m.nom_mostrar.toLowerCase().includes(filter.toLowerCase()));
+  if (!e.respostes) return <div className="card"><Counts a={e.assistencia} /><p className="small muted mt">La llista de noms només la veu la tècnica i la junta.</p></div>;
+  return (
+    <div className="stack">
+      {staff && <div className="row"><button className={`chip ${!llista ? 'active' : ''}`} onClick={() => setLlista(false)}>Respostes</button><button className={`chip ${llista ? 'active' : ''}`} onClick={() => setLlista(true)}>Passar llista ({e.assistencia.reals} presents)</button></div>}
+      {!llista && groups.map(([k, l, type]) => {
+        const items = resp.filter((r) => r.resposta === k);
+        return (
+          <div key={k} className="card">
+            <div className="row between"><h3>{l}</h3><Pill type={type}>{items.length}</Pill></div>
+            {items.length === 0 && <div className="small muted">Ningú</div>}
+            <div className="list">{items.map((r) => (
+              <div key={r.member_id} className="list-item">
+                <Avatar name={r.nom_mostrar} />
+                <div className="grow"><div className="title">{r.nom_mostrar}{r.es_canalla ? ' 👧' : ''}</div><div className="tiny muted">{[r.posicio_tronc, r.comentari && `💬 ${r.comentari}`].filter(Boolean).join(' · ')}</div></div>
+                {r.assistencia_real === 1 && <Pill type="ok">present</Pill>}{r.assistencia_real === 0 && <Pill type="bad">absent</Pill>}
+              </div>))}</div>
+          </div>
+        );
+      })}
+      {!llista && staff && e.sense_resposta && (
+        <div className="card">
+          <div className="row between"><h3>Sense resposta</h3><Pill>{e.sense_resposta.length}</Pill></div>
+          <div className="small muted">{e.sense_resposta.map((m) => m.nom_mostrar).join(', ') || 'Tothom ha respost 🎉'}</div>
+        </div>
+      )}
+      {llista && (
+        <div className="card">
+          <input placeholder="Cerca…" value={filter} onChange={(ev2) => setFilter(ev2.target.value)} style={{ width: '100%', padding: '.5rem', border: '1px solid var(--line)', borderRadius: 10, marginBottom: '.5rem' }} />
+          <div className="list">{shown.map((m) => (
+            <div key={m.member_id} className="list-item">
+              <div className="grow"><div className="title">{m.nom_mostrar}</div><div className="tiny muted">{m.resposta ? { si: 'havia dit que ve', no: 'havia dit que no', potser: 'potser' }[m.resposta] : 'sense resposta'}</div></div>
+              <button className={`btn sm ${m.assistencia_real === 1 ? 'ok' : 'ghost'}`} onClick={() => mark(m.member_id, m.assistencia_real === 1 ? null : true)}>Present</button>
+              <button className={`btn sm ${m.assistencia_real === 0 ? 'danger' : 'ghost'}`} onClick={() => mark(m.member_id, m.assistencia_real === 0 ? null : false)}>Absent</button>
+            </div>))}</div>
+        </div>
+      )}
+    </div>
+  );
+}

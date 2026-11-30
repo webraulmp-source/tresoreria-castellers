@@ -1,0 +1,99 @@
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { api, TIPUS, todayStr } from '../api.js';
+import { Alert, Input, Select, Textarea, Spinner, useToast, Switch, Tabs } from '../components/ui.jsx';
+
+const EMPTY = { titol: '', tipus: 'actuacio', data: '', hora_inici: '', hora_fi: '', lloc: '', adreca: '', poblacio: '', descripcio: '', convocatoria_hora: '', convocatoria_lloc: '', transport: '', castells_previstos: '', assistencia_oberta: 1, limit_confirmacio: '', visible: 1 };
+const DIES = [['1', 'Dilluns'], ['2', 'Dimarts'], ['3', 'Dimecres'], ['4', 'Dijous'], ['5', 'Divendres'], ['6', 'Dissabte'], ['0', 'Diumenge']];
+
+export default function EventForm() {
+  const { id } = useParams();
+  const [sp] = useSearchParams();
+  const nav = useNavigate();
+  const toast = useToast();
+  const [f, setF] = useState({ ...EMPTY, data: sp.get('data') || '' });
+  const [loading, setLoading] = useState(!!id);
+  const [error, setError] = useState('');
+  const [notificar, setNotificar] = useState(!id);
+  const [mode, setMode] = useState('una');
+  const [rec, setRec] = useState({ titol: 'Assaig', dies: ['2', '5'], hora_inici: '20:30', hora_fi: '22:30', lloc: '', from: todayStr(), to: '' });
+
+  useEffect(() => {
+    if (!id) {
+      api.get('/admin/settings').then(({ settings }) => {
+        setRec((r) => ({ ...r, dies: (settings.assaig_dies || [2, 5]).map(String), hora_inici: settings.assaig_hora_inici || r.hora_inici, hora_fi: settings.assaig_hora_fi || r.hora_fi, lloc: settings.local_assaig || '', to: `${settings.temporada_actual || new Date().getFullYear()}-12-31` }));
+      }).catch(() => {});
+      return;
+    }
+    api.get(`/esdeveniments/${id}`).then((e) => { setF({ ...EMPTY, ...Object.fromEntries(Object.keys(EMPTY).map((k) => [k, e[k] ?? ''])) }); setLoading(false); }).catch((e) => { setError(e.message); setLoading(false); });
+  }, [id]);
+
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const submit = async (e) => {
+    e.preventDefault(); setError('');
+    try {
+      const r = id ? await api.put(`/esdeveniments/${id}`, { ...f, notificar: notificar ? 'tots' : false, missatge: '' }) : await api.post('/esdeveniments', { ...f, notificar });
+      toast(id ? 'Activitat desada' : 'Activitat creada'); nav(`/esdeveniments/${r.id}`);
+    } catch (er) { setError(er.message); }
+  };
+  const submitRec = async (e) => {
+    e.preventDefault(); setError('');
+    try { const r = await api.post('/esdeveniments/recurrent', { ...rec, dies: rec.dies.map(Number) }); toast(`S'han creat ${r.creats} assaigs`); nav('/calendari'); } catch (er) { setError(er.message); }
+  };
+
+  if (loading) return <Spinner />;
+  return (
+    <div className="stack" style={{ maxWidth: 640 }}>
+      <div><Link to={id ? `/esdeveniments/${id}` : '/calendari'} className="small">‹ Enrere</Link><h1>{id ? 'Edita l\'activitat' : 'Nova activitat'}</h1></div>
+      {!id && <Tabs tabs={[['una', 'Una activitat'], ['assaigs', 'Assaigs setmanals']]} value={mode} onChange={setMode} />}
+      <Alert type="error">{error}</Alert>
+
+      {mode === 'una' && (
+        <form onSubmit={submit} className="card">
+          <Input label="Títol" value={f.titol} onChange={set('titol')} required autoFocus placeholder="Diada de la colla" />
+          <div className="grid2">
+            <Select label="Tipus" value={f.tipus} onChange={set('tipus')} options={Object.entries(TIPUS).map(([k, t]) => [k, t.label])} />
+            <Input label="Data" type="date" value={f.data} onChange={set('data')} required />
+            <Input label="Hora d'inici" type="time" value={f.hora_inici} onChange={set('hora_inici')} />
+            <Input label="Hora de final" type="time" value={f.hora_fi} onChange={set('hora_fi')} />
+          </div>
+          <Input label="Lloc" value={f.lloc} onChange={set('lloc')} placeholder="Plaça d'El Mirador" />
+          <div className="grid2">
+            <Input label="Adreça" value={f.adreca} onChange={set('adreca')} />
+            <Input label="Població" value={f.poblacio} onChange={set('poblacio')} />
+          </div>
+          <Textarea label="Descripció" value={f.descripcio} onChange={set('descripcio')} placeholder="Informació per als castellers: què portar, horaris, dinar…" />
+          <h3 className="mt">Convocatòria</h3>
+          <div className="grid2">
+            <Input label="Hora de convocatòria" type="time" value={f.convocatoria_hora} onChange={set('convocatoria_hora')} />
+            <Input label="Punt de trobada" value={f.convocatoria_lloc} onChange={set('convocatoria_lloc')} placeholder="Local de la colla" />
+          </div>
+          <Input label="Transport" value={f.transport} onChange={set('transport')} placeholder="Autocar a les 9:30 des del local / cotxes particulars" />
+          <Input label="Castells previstos" value={f.castells_previstos} onChange={set('castells_previstos')} placeholder="3d7, 4d7, p5" />
+          <h3 className="mt">Assistència</h3>
+          <Switch label="Permetre confirmar assistència" checked={!!f.assistencia_oberta} onChange={(v) => setF({ ...f, assistencia_oberta: v ? 1 : 0 })} />
+          <Input label="Termini per confirmar (opcional)" type="datetime-local" value={f.limit_confirmacio || ''} onChange={set('limit_confirmacio')} hint="Un dia abans del termini s'avisa automàticament a qui no ha respost" />
+          <Switch label="Visible per a tots els membres" desc="Desactiva-ho per deixar-ho com a esborrany" checked={!!f.visible} onChange={(v) => setF({ ...f, visible: v ? 1 : 0 })} />
+          <Switch label={id ? 'Avisar a tothom dels canvis' : 'Avisar a tothom de la nova activitat'} desc="Per app, correu, push o WhatsApp segons les preferències de cadascú" checked={notificar} onChange={setNotificar} />
+          <div className="row mt"><button className="btn">{id ? 'Desa els canvis' : 'Crea l\'activitat'}</button><Link className="btn ghost" to={id ? `/esdeveniments/${id}` : '/calendari'}>Cancel·la</Link></div>
+        </form>
+      )}
+
+      {mode === 'assaigs' && (
+        <form onSubmit={submitRec} className="card">
+          <p className="small muted">Crea d'un cop tots els assaigs de la temporada. Els dies que ja tinguin un assaig es salten.</p>
+          <Input label="Títol" value={rec.titol} onChange={(e) => setRec({ ...rec, titol: e.target.value })} required />
+          <div className="field"><label>Dies de la setmana</label><div className="row">{DIES.map(([v, l]) => <button type="button" key={v} className={`chip ${rec.dies.includes(v) ? 'active' : ''}`} onClick={() => setRec({ ...rec, dies: rec.dies.includes(v) ? rec.dies.filter((d) => d !== v) : [...rec.dies, v] })}>{l}</button>)}</div></div>
+          <div className="grid2">
+            <Input label="Hora d'inici" type="time" value={rec.hora_inici} onChange={(e) => setRec({ ...rec, hora_inici: e.target.value })} />
+            <Input label="Hora de final" type="time" value={rec.hora_fi} onChange={(e) => setRec({ ...rec, hora_fi: e.target.value })} />
+            <Input label="Des de" type="date" value={rec.from} onChange={(e) => setRec({ ...rec, from: e.target.value })} required />
+            <Input label="Fins a" type="date" value={rec.to} onChange={(e) => setRec({ ...rec, to: e.target.value })} required />
+          </div>
+          <Input label="Lloc" value={rec.lloc} onChange={(e) => setRec({ ...rec, lloc: e.target.value })} />
+          <div className="row mt"><button className="btn" disabled={!rec.dies.length}>Crea els assaigs</button><Link className="btn ghost" to="/calendari">Cancel·la</Link></div>
+        </form>
+      )}
+    </div>
+  );
+}
