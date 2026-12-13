@@ -9,8 +9,7 @@ function Shell({ title, subtitle, children }) {
   return (
     <div className="login-wrap">
       <div className="login-card">
-        <img className="logo" src="/icons/icon.svg" alt="" />
-        <h1 className="center">{status?.colla || 'La colla'}</h1>
+        <img className="logo" src="/logo-small.png" alt={status?.colla || 'La colla'} />
         {title && <h2 className="center" style={{ fontWeight: 500 }}>{title}</h2>}
         {subtitle && <p className="center muted small">{subtitle}</p>}
         {children}

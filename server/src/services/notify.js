@@ -47,6 +47,7 @@ export async function notify({ memberIds, tipus, titol, cos, url = '', force = f
   if (!ids.length) return { total: 0 };
   const members = [...(await membersMap(ids)).values()].filter((m) => m.actiu);
   const colla = await getSetting('nom_colla', 'La colla');
+  const color = await getSetting('color_primari', '#881719');
   const fullUrl = url ? `${config.appUrl}${url.startsWith('/') ? '' : '/'}${url}` : config.appUrl;
   const results = { total: members.length, email: 0, push: 0, whatsapp: 0, errors: 0 };
   // Resum de l'activitat relacionada, desat amb la notificació perquè la safata el mostri sense consultes
@@ -62,7 +63,7 @@ export async function notify({ memberIds, tipus, titol, cos, url = '', force = f
     if (prefs.canals.email && isEmail(m.email)) {
       tasks.push(['email', () => sendMail({
         to: m.email, subject: `[${colla}] ${titol}`, text: `${cos}\n\n${fullUrl}`,
-        html: textToHtml(cos, { title: titol, url: fullUrl, colla }),
+        html: textToHtml(cos, { title: titol, url: fullUrl, colla, color }),
       })]);
     }
     if (prefs.canals.push) {

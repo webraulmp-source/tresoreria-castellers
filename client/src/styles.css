@@ -1,7 +1,9 @@
 :root {
-  --primary: #6B1C23;
-  --primary-dark: #4f1319;
-  --primary-soft: #f3e6e7;
+  --primary: #881719;        /* bordeus del logo */
+  --primary-dark: #5e0f11;
+  --primary-soft: #f4e6e6;
+  --ink: #282828;            /* gris fosc del logo */
+  --sand: #bbac97;           /* beix del logo */
   --bg: #f5f2f0;
   --card: #ffffff;
   --text: #222;
@@ -39,7 +41,8 @@ p { margin: 0 0 .75rem; }
 /* ── Layout ── */
 .app { min-height: 100vh; display: flex; flex-direction: column; }
 .topbar { background: var(--primary); color: #fff; padding: calc(env(safe-area-inset-top) + .6rem) 1rem .6rem; display: flex; align-items: center; gap: .75rem; position: sticky; top: 0; z-index: 20; }
-.topbar .brand { font-weight: 700; font-size: 1.05rem; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar .brand { font-weight: 700; font-size: 1.05rem; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: .6rem; }
+.topbar .brand img { height: 34px; border-radius: 6px; background: #fff; padding: 2px; }
 .topbar a, .topbar button { color: #fff; }
 .iconbtn { background: transparent; border: 0; padding: .35rem; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; position: relative; }
 .iconbtn:hover { background: rgba(255,255,255,.12); }
@@ -59,7 +62,8 @@ p { margin: 0 0 .75rem; }
   .topbar { display: none; }
   .bottomnav { display: none; }
   .sidenav { display: flex; flex-direction: column; width: 240px; background: var(--primary); color: #fff; padding: 1.25rem .75rem; position: sticky; top: 0; height: 100vh; gap: .15rem; }
-  .sidenav .brand { font-weight: 800; font-size: 1.15rem; padding: .25rem .75rem 1rem; }
+  .sidenav .brand { font-weight: 800; font-size: 1.15rem; padding: .25rem .75rem 1rem; display: flex; flex-direction: column; gap: .6rem; }
+  .sidenav .brand img { width: 100%; border-radius: 10px; display: block; background: #fff; padding: 4px; }
   .sidenav a { color: rgba(255,255,255,.85); padding: .6rem .75rem; border-radius: 10px; display: flex; align-items: center; gap: .6rem; font-weight: 500; }
   .sidenav a.active, .sidenav a:hover { background: rgba(255,255,255,.14); color: #fff; }
   .sidenav svg { width: 20px; height: 20px; }
@@ -206,9 +210,9 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .stat { text-align: center; padding: .75rem .25rem; }
 .stat .v { font-size: 1.6rem; font-weight: 800; color: var(--primary); line-height: 1.1; }
 .stat .l { font-size: .75rem; color: var(--muted); }
-.login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1rem; background: linear-gradient(160deg, var(--primary) 0%, var(--primary-dark) 100%); }
+.login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1rem; background: linear-gradient(160deg, var(--primary) 0%, var(--ink) 100%); }
 .login-card { background: #fff; border-radius: 18px; padding: 1.75rem 1.5rem; width: 100%; max-width: 400px; box-shadow: 0 20px 60px rgba(0,0,0,.3); }
-.login-card .logo { width: 64px; height: 64px; border-radius: 16px; margin: 0 auto 1rem; display: block; }
+.login-card .logo { width: 100%; max-width: 260px; border-radius: 12px; margin: 0 auto 1rem; display: block; }
 code.inline { background: #f0ecea; padding: .1rem .4rem; border-radius: 5px; font-size: .85em; word-break: break-all; }
 .fab { position: fixed; right: 1rem; bottom: calc(var(--nav-h) + 1rem + env(safe-area-inset-bottom)); width: 56px; height: 56px; border-radius: 50%; background: var(--primary); color: #fff; border: 0; box-shadow: 0 6px 20px rgba(0,0,0,.25); font-size: 1.8rem; cursor: pointer; z-index: 15; display: flex; align-items: center; justify-content: center; }
 @media (min-width: 900px) { .fab { bottom: 2rem; right: 2rem; } }

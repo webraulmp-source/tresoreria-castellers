@@ -24,16 +24,16 @@ export async function sendMail({ to, subject, text, html }) {
   return getTransporter().sendMail({ from: config.smtp.from, to, subject, text, html: html || textToHtml(text) });
 }
 
-export function textToHtml(text, { title, url, urlLabel, colla } = {}) {
+export function textToHtml(text, { title, url, urlLabel, colla, color = '#881719' } = {}) {
   const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
   const body = esc(text).replace(/\n/g, '<br>');
   return `<!doctype html><html><body style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;background:#f5f5f5;padding:24px">
   <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;border:1px solid #e5e5e5">
-    <div style="background:#6B1C23;color:#fff;padding:16px 20px;font-weight:700;font-size:18px">${esc(colla || 'La colla')}</div>
+    <div style="background:${color};color:#fff;padding:16px 20px;font-weight:700;font-size:18px">${esc(colla || 'La colla')}</div>
     <div style="padding:20px;color:#222;line-height:1.5">
       ${title ? `<h2 style="margin:0 0 12px;font-size:20px">${esc(title)}</h2>` : ''}
       <p style="margin:0 0 16px">${body}</p>
-      ${url ? `<a href="${url}" style="display:inline-block;background:#6B1C23;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600">${esc(urlLabel || 'Obre l\'aplicació')}</a>` : ''}
+      ${url ? `<a href="${url}" style="display:inline-block;background:${color};color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600">${esc(urlLabel || 'Obre l\'aplicació')}</a>` : ''}
     </div>
   </div></body></html>`;
 }

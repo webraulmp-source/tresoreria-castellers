@@ -13,7 +13,7 @@ const byNom = (a, b) => `${a.nom} ${a.cognoms}`.localeCompare(`${b.nom} ${b.cogn
 export const DEFAULT_SETTINGS = {
   nom_colla: 'Castellers de Castellar',
   nom_curt: 'Capgirats',
-  color_primari: '#6B1C23',
+  color_primari: '#881719',
   poblacio: 'Castellar del Vallès',
   local_assaig: 'Local de la colla',
   assaig_dies: [2, 5],            // 0 = diumenge ... 6 = dissabte (dimarts i divendres)

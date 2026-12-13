@@ -112,14 +112,14 @@ function Layout() {
   return (
     <div className="app">
       <nav className="sidenav">
-        <div className="brand">{status.colla}</div>
+        <div className="brand"><img src="/logo-small.png" alt="" /><span>{status.colla}</span></div>
         {side.map(([to, l, ic]) => <NavLink key={to} to={to} end={to === '/'}>{ic}<span>{l}</span>{to === '/notificacions' && pendents > 0 && <span className="pill warn" style={{ marginLeft: 'auto' }}>{pendents}</span>}</NavLink>)}
         <div className="spacer" />
         <a href="#" onClick={(e) => { e.preventDefault(); logout(); }}>{Icons.logout}<span>Surt</span></a>
       </nav>
       <div className="grow" style={{ minWidth: 0 }}>
         <header className="topbar">
-          <Link to="/" className="brand">{status.colla}</Link>
+          <Link to="/" className="brand"><img src="/logo-small.png" alt="" /><span>{status.colla}</span></Link>
           <Link to="/notificacions" className="iconbtn" aria-label="Notificacions">{Icons.bell}{pendents > 0 && <span className="badge">{pendents}</span>}</Link>
           {user.rol === 'admin' && <Link to="/configuracio" className="iconbtn" aria-label="Configuració">{Icons.settings}</Link>}
           <button className="iconbtn" onClick={logout} aria-label="Surt">{Icons.logout}</button>

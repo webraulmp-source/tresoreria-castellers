@@ -100,7 +100,7 @@ authRouter.post('/forgot', wrap(async (req, res) => {
     const colla = await getSetting('nom_colla');
     const text = `Hola ${m.nom},\n\nHem rebut una petició per restablir la contrasenya del teu compte a l'aplicació de ${colla}. Fes clic a l'enllaç següent (vàlid durant 2 hores):\n\n${url}\n\nSi no ho has demanat tu, ignora aquest correu.`;
     try {
-      await sendMail({ to: m.email, subject: `[${colla}] Restablir la contrasenya`, text, html: textToHtml(text, { title: 'Restablir la contrasenya', url, urlLabel: 'Nova contrasenya', colla }) });
+      await sendMail({ to: m.email, subject: `[${colla}] Restablir la contrasenya`, text, html: textToHtml(text, { title: 'Restablir la contrasenya', url, urlLabel: 'Nova contrasenya', colla, color: await getSetting('color_primari') }) });
     } catch (e) { console.error('[forgot]', e.message); }
   }
   res.json({ ok: true, message: 'Si el correu existeix, hi rebràs un enllaç per restablir la contrasenya.' });
