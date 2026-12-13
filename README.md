@@ -53,7 +53,7 @@ correu electrònic, notificacions push o WhatsApp.
   s'assignen els músics (amb avís, disponibilitat i posició «Músics» al calendari).
 - Enviar missatges a tota la colla, a un grup o als que no han respost una activitat.
 - Recordatoris automàtics el dia abans de cada activitat i abans del termini de confirmació.
-- Exportació de membres a CSV, configuració de la colla (nom, color, horari d'assaig…).
+- Exportació de membres a CSV, configuració de la colla (nom, color principal, colors de cada tipus d'activitat, horari d'assaig…).
 - **Veure l'app com un altre membre**: l'administració pot entrar com qualsevol membre per fer proves, només en
   lectura (cap canvi es desa), amb una franja ben visible per tornar a ser ella mateixa.
 - **Registre de canvis**: qui ha fet què i quan (respostes d'assistència, arribades, llista, pinyes, activitats,

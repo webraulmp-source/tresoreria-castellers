@@ -142,11 +142,17 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: .9rem; }
 @media (min-width: 700px) { .tabs { flex-wrap: wrap; overflow: visible; } }
 
 /* Event cards */
-.ev { display: flex; gap: .85rem; align-items: stretch; }
+.ev { display: flex; gap: .75rem; align-items: stretch; }
+.card.ev { padding: .6rem .75rem .6rem .6rem; }
 .ev .date, .notif .date { width: 54px; flex-shrink: 0; border-radius: 10px; background: var(--primary-soft); color: var(--primary); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: .35rem 0; }
+.ev .date { width: 68px; border-radius: 12px; }
 .ev .date .d, .notif .date .d { font-size: 1.35rem; font-weight: 800; line-height: 1; }
+.ev .date .d { font-size: 1.9rem; }
 .ev .date .m, .notif .date .m { font-size: .7rem; text-transform: uppercase; font-weight: 700; }
+.ev .date .m { font-size: .78rem; letter-spacing: .03em; }
 .ev .date .w, .notif .date .w { font-size: .68rem; opacity: .8; }
+.ev .date .w { font-size: .74rem; }
+.ev .counts { margin-top: .15rem; }
 .ev .body { flex: 1; min-width: 0; }
 .ev .title { font-weight: 700; display: block; overflow: hidden; text-overflow: ellipsis; }
 .ev.cancelat .title { text-decoration: line-through; color: var(--muted); }
@@ -218,6 +224,17 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .picker .list-item { cursor: pointer; }
 .picker .list-item:hover { background: #faf7f6; }
 
+.paleta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: .3rem; }
+.paleta button { width: 20px; height: 20px; border-radius: 5px; border: 2px solid transparent; cursor: pointer; padding: 0; }
+.paleta button.sel { border-color: var(--text); box-shadow: 0 0 0 1px #fff inset; }
+/* Inici: a l'escriptori, activitats a l'esquerra i comptadors i gestió a la dreta */
+.dash { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
+.dash-aside .stat { text-align: left; padding: .5rem 0; display: flex; align-items: baseline; gap: .5rem; border-bottom: 1px solid var(--line); }
+.dash-aside .stat:last-child { border-bottom: 0; }
+.dash-aside .stat .v { font-size: 1.4rem; min-width: 2.2rem; text-align: right; }
+.dash-aside .accions { display: flex; flex-direction: column; gap: .4rem; }
+.dash-aside .accions .btn { justify-content: flex-start; text-align: left; }
+@media (min-width: 900px) { .dash { grid-template-columns: minmax(0, 1fr) 270px; } .dash-aside { position: sticky; top: 1rem; } }
 .stat { text-align: center; padding: .75rem .25rem; }
 .stat .v { font-size: 1.6rem; font-weight: 800; color: var(--primary); line-height: 1.1; }
 .stat .l { font-size: .75rem; color: var(--muted); }

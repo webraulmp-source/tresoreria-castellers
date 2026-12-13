@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { api, fmtShort, nomRol } from '../api.js';
+import { api, fmtShort, nomRol, TIPUS, TIPUS_DEFECTE, aplicaColorsTipus } from '../api.js';
 import { useAuth } from '../App.jsx';
 import { Spinner, Input, Switch, Tabs, useLoad, useToast, Pill, Modal } from '../components/ui.jsx';
 
 const fmtQuan = (iso) => { const d = new Date(iso); return d.toLocaleString('ca-ES', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+const PALETA = ['#4b7d3a', '#2e7d32', '#00838f', '#2d7a9a', '#1565c0', '#5b5f97', '#7c3aed', '#8b1c23', '#c2185b', '#ef6c00', '#c97d20', '#f9a825', '#5d4037', '#666666'];
 const DIES = [['1', 'Dl'], ['2', 'Dt'], ['3', 'Dc'], ['4', 'Dj'], ['5', 'Dv'], ['6', 'Ds'], ['0', 'Dg']];
 
 export default function SettingsPage() {
@@ -55,6 +56,20 @@ export default function SettingsPage() {
             <Input label="Temporada actual" value={s.temporada_actual} onChange={set('temporada_actual')} />
             <Input label="Població" value={s.poblacio} onChange={set('poblacio')} />
             <Input label="Local d'assaig" value={s.local_assaig} onChange={set('local_assaig')} />
+          </div>
+          <h3 className="mt">Colors dels tipus d'activitat</h3>
+          <p className="tiny muted">Són els colors del calendari, de les targetes i dels avisos. Escriu un codi hexadecimal o tria'n un de la paleta.</p>
+          <div className="grid2">
+            {Object.entries(TIPUS).map(([k, t]) => { const v = (s.colors_tipus || {})[k] || TIPUS_DEFECTE[k]; const ok = /^#[0-9a-f]{6}$/i.test(v); return (
+              <div className="field" key={k}>
+                <label>{t.label}</label>
+                <div className="row" style={{ flexWrap: 'nowrap' }}>
+                  <span style={{ width: 34, height: 34, borderRadius: 8, background: ok ? v : '#ccc', border: '1px solid var(--line)', flexShrink: 0 }} />
+                  <input value={v} onChange={(e) => setS({ ...s, colors_tipus: { ...(s.colors_tipus || {}), [k]: e.target.value } })} style={{ flex: 1, minWidth: 0, padding: '.45rem .6rem', border: '1px solid var(--line)', borderRadius: 10, fontFamily: 'monospace' }} />
+                  <button type="button" className="chip" title="Color de sèrie" onClick={() => setS({ ...s, colors_tipus: { ...(s.colors_tipus || {}), [k]: TIPUS_DEFECTE[k] } })}>↺</button>
+                </div>
+                <div className="paleta">{PALETA.map((c) => <button type="button" key={c} style={{ background: c }} className={v.toLowerCase() === c ? 'sel' : ''} onClick={() => setS({ ...s, colors_tipus: { ...(s.colors_tipus || {}), [k]: c } })} title={c} />)}</div>
+              </div>); })}
           </div>
           <h3 className="mt">Web i xarxes socials</h3>
           <div className="grid2">

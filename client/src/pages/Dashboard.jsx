@@ -19,6 +19,7 @@ export default function Dashboard() {
   const hora = new Date().getHours();
   const salut = hora < 6 ? 'Bona nit' : hora < 14 ? 'Bon dia' : hora < 21 ? 'Bona tarda' : 'Bona nit';
 
+  const aside = (d && canSeeStats(user)) || isStaff(user);
   return (
     <div className="stack">
       <div>
@@ -27,6 +28,8 @@ export default function Dashboard() {
       </div>
       <Alert type="error">{ev.error}</Alert>
       {!status.channels?.push && user.rol === 'admin' && <Alert type="warn">Les notificacions push no estan configurades. Ves a <Link to="/configuracio">Configuració</Link> per veure com activar-les.</Alert>}
+      <div className="dash">
+      <div className="stack">
 
       {list[0] && (
         <div>
@@ -49,27 +52,32 @@ export default function Dashboard() {
         {properes.map((e) => <EventCard key={e.id} ev={e} onChange={update} />)}
       </div>
 
-      {d && canSeeStats(user) && (
-        <div className="card">
-          <div className="grid3" style={{ gap: 0 }}>
-            <div className="stat"><div className="v">{d.membres.n}</div><div className="l">membres actius</div></div>
-            <div className="stat"><div className="v">{d.properes}</div><div className="l">activitats properes</div></div>
-            <div className="stat"><div className="v">{d.mitjana_assistencia ?? '–'}</div><div className="l">mitjana d'assistents</div></div>
-          </div>
+      </div>
+      {aside && (
+        <div className="stack dash-aside">
+          {isStaff(user) && (
+            <div className="card">
+              <h3>Gestió</h3>
+              <div className="accions">
+                {canManageEvents(user) && <Link className="btn sm" to="/esdeveniments/nou">+ Nova activitat</Link>}
+                {canSend(user) && <Link className="btn sm secondary" to="/missatge">Enviar missatge</Link>}
+                {canSeeStats(user) && <Link className="btn sm secondary" to="/assistencia">Estadístiques</Link>}
+                {canManageMembers(user) && <Link className="btn sm secondary" to="/membres/nou">+ Nou membre</Link>}
+                {canManageMembers(user) && <Link className="btn sm secondary" to="/membres">Membres</Link>}
+              </div>
+            </div>
+          )}
+          {d && canSeeStats(user) && (
+            <div className="card">
+              <h3>La colla</h3>
+              <div className="stat"><div className="v">{d.membres.n}</div><div className="l">membres actius</div></div>
+              <div className="stat"><div className="v">{d.properes}</div><div className="l">activitats properes</div></div>
+              <div className="stat"><div className="v">{d.mitjana_assistencia ?? '–'}</div><div className="l">mitjana d'assistents</div></div>
+            </div>
+          )}
         </div>
       )}
-
-      {isStaff(user) && (
-        <div className="card">
-          <h3>Gestió</h3>
-          <div className="row">
-            {canManageEvents(user) && <Link className="btn sm" to="/esdeveniments/nou">+ Nova activitat</Link>}
-            {canSend(user) && <Link className="btn sm secondary" to="/missatge">Enviar missatge</Link>}
-            {canSeeStats(user) && <Link className="btn sm secondary" to="/assistencia">Estadístiques</Link>}
-            {canManageMembers(user) && <Link className="btn sm secondary" to="/membres/nou">+ Nou membre</Link>}
-          </div>
-        </div>
-      )}
+      </div>
     </div>
   );
 }

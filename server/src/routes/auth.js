@@ -17,7 +17,7 @@ const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 
 /** Estat inicial: cal crear el primer administrador? */
 authRouter.get('/status', wrap(async (req, res) => {
-  res.json({ needsSetup: (await countAdmins()) === 0, colla: await getSetting('nom_colla'), color: await getSetting('color_primari'), channels: channelStatus(), vapidPublicKey: config.vapid.publicKey, googleClientId: config.googleClientId, links: await enllacos(), rols: await getRols() });
+  res.json({ needsSetup: (await countAdmins()) === 0, colla: await getSetting('nom_colla'), color: await getSetting('color_primari'), colors_tipus: await getSetting('colors_tipus'), channels: channelStatus(), vapidPublicKey: config.vapid.publicKey, googleClientId: config.googleClientId, links: await enllacos(), rols: await getRols() });
 }));
 
 /** Primer administrador (només si no n'hi ha cap) */

@@ -28,6 +28,7 @@ export const DEFAULT_SETTINGS = {
   youtube_url: 'https://www.youtube.com/user/CapgiratsdeCastellar',
   temporada_actual: String(new Date().getFullYear()),
   auditoria_rols: [],              // rols dels quals es registren els canvis (buit = tots)
+  colors_tipus: {},                // colors per tipus d'activitat (assaig, actuacio, diada…) que substitueixen els de sèrie
 };
 let settingsCache = null;
 export async function allSettings() {

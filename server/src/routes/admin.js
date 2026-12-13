@@ -19,6 +19,12 @@ adminRouter.put('/settings', requireAdmin, wrap(async (req, res) => {
   for (const k of Object.keys(DEFAULT_SETTINGS)) if (k in (req.body || {})) patch[k] = req.body[k];
   if (patch.color_primari !== undefined && !/^#[0-9a-f]{6}$/i.test(String(patch.color_primari))) return res.status(400).json({ error: 'El color principal ha de ser un codi hexadecimal com #881719' });
   if (patch.falques_cm !== undefined) patch.falques_cm = (Array.isArray(patch.falques_cm) ? patch.falques_cm : String(patch.falques_cm).split(/[,\s]+/)).map(Number).filter((n) => n > 0 && n <= 50).sort((a, b) => a - b);
+  if (patch.colors_tipus !== undefined) {
+    const c = patch.colors_tipus && typeof patch.colors_tipus === 'object' ? patch.colors_tipus : {};
+    const clean = {};
+    for (const k of ['assaig', 'actuacio', 'diada', 'collaboracio', 'reunio', 'social', 'altres']) if (/^#[0-9a-f]{6}$/i.test(String(c[k] || ''))) clean[k] = String(c[k]).toLowerCase();
+    patch.colors_tipus = clean;
+  }
   if (patch.auditoria_rols !== undefined) { const ids = (await getRols()).map((r) => r.id); patch.auditoria_rols = (Array.isArray(patch.auditoria_rols) ? patch.auditoria_rols : []).map(String).filter((r) => ids.includes(r)); }
   res.json({ settings: await setSettings(patch) });
 }));

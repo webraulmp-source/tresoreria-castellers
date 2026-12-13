@@ -24,15 +24,22 @@ export const api = {
   del: (p) => request('DELETE', p),
 };
 
-export const TIPUS = {
-  assaig: { label: 'Assaig', color: '#4b7d3a' },
-  actuacio: { label: 'Actuació', color: '#2d7a9a' },
-  diada: { label: 'Diada', color: '#8B1C23' },
-  collaboracio: { label: 'Col·laboració', color: '#c97d20' },
-  reunio: { label: 'Reunió', color: '#5b5f97' },
-  social: { label: 'Acte social', color: '#7c3aed' },
-  altres: { label: 'Altres', color: '#666' },
+export const TIPUS_DEFECTE = {
+  assaig: '#4b7d3a', actuacio: '#2d7a9a', diada: '#8b1c23', collaboracio: '#c97d20', reunio: '#5b5f97', social: '#7c3aed', altres: '#666666',
 };
+export const TIPUS = {
+  assaig: { label: 'Assaig', color: TIPUS_DEFECTE.assaig },
+  actuacio: { label: 'Actuació', color: TIPUS_DEFECTE.actuacio },
+  diada: { label: 'Diada', color: TIPUS_DEFECTE.diada },
+  collaboracio: { label: 'Col·laboració', color: TIPUS_DEFECTE.collaboracio },
+  reunio: { label: 'Reunió', color: TIPUS_DEFECTE.reunio },
+  social: { label: 'Acte social', color: TIPUS_DEFECTE.social },
+  altres: { label: 'Altres', color: TIPUS_DEFECTE.altres },
+};
+/** Aplica els colors configurats per l'administració (Configuració → La colla) als tipus d'activitat */
+export function aplicaColorsTipus(colors) {
+  for (const k of Object.keys(TIPUS)) TIPUS[k].color = /^#[0-9a-f]{6}$/i.test(colors?.[k] || '') ? colors[k] : TIPUS_DEFECTE[k];
+}
 export const ROLS = { admin: 'Administrador/a', junta: 'Junta', tecnica: 'Tècnica', casteller: 'Casteller/a' };
 /** Nom d'un rol segons la configuració (status.rols) o el de sèrie */
 export const nomRol = (rols, id) => (rols || []).find((r) => r.id === id)?.nom || ROLS[id] || id;

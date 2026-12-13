@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { Routes, Route, Navigate, NavLink, useLocation, Link, Outlet } from 'react-router-dom';
-import { api } from './api.js';
+import { api, aplicaColorsTipus } from './api.js';
 import { Icons, Spinner, ToastProvider, SocialLinks } from './components/ui.jsx';
 import { LoginPage, SetupPage, InvitePage, ForgotPage, ResetPage } from './pages/Auth.jsx';
 import Dashboard from './pages/Dashboard.jsx';
@@ -44,6 +44,7 @@ export default function App() {
   }, []);
   useEffect(() => {
     if (status?.color) document.documentElement.style.setProperty('--primary', status.color);
+    aplicaColorsTipus(status?.colors_tipus);
     if (status?.colla) document.title = status.colla;
   }, [status]);
   useEffect(() => {
