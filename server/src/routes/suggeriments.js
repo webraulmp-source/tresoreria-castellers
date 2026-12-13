@@ -19,8 +19,10 @@ const out = async (s) => { const m = await memberById(s.member_id); return { ...
 
 /** Els meus (o tots, si soc administració), els més nous primer */
 suggerimentsRouter.get('/', wrap(async (req, res) => {
-  const where = req.user.rol === 'admin' ? [] : [['member_id', '==', req.user.id]];
-  const rows = await store.query('suggeriments', { where, orderBy: ['created_at', 'desc'], limit: 500 });
+  // Firestore demana un índex compost per filtrar per un camp i ordenar per un altre: els d'un membre s'ordenen aquí
+  const rows = req.user.rol === 'admin'
+    ? await store.query('suggeriments', { orderBy: ['created_at', 'desc'], limit: 500 })
+    : (await store.query('suggeriments', { where: [['member_id', '==', req.user.id]] })).sort((a, b) => b.created_at.localeCompare(a.created_at));
   res.json(await Promise.all(rows.map(out)));
 }));
 

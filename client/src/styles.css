@@ -178,13 +178,14 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .ev { display: flex; gap: .75rem; align-items: stretch; }
 .card.ev { padding: .6rem .75rem .6rem .6rem; }
 .ev .date, .notif .date { width: 54px; flex-shrink: 0; border-radius: 10px; background: var(--primary-soft); color: var(--primary); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: .35rem 0; }
-.ev .date { width: 68px; border-radius: 12px; }
+.ev .date { width: 92px; border-radius: 12px; }
+@media (max-width: 480px) { .ev .date { width: 78px; } }
 .ev .date .d, .notif .date .d { font-size: 1.35rem; font-weight: 800; line-height: 1; }
-.ev .date .d { font-size: 1.9rem; }
+.ev .date .d { font-size: 2.3rem; }
 .ev .date .m, .notif .date .m { font-size: .7rem; text-transform: uppercase; font-weight: 700; }
-.ev .date .m { font-size: .78rem; letter-spacing: .03em; }
+.ev .date .m { font-size: .88rem; letter-spacing: .04em; }
 .ev .date .w, .notif .date .w { font-size: .68rem; opacity: .8; }
-.ev .date .w { font-size: .74rem; }
+.ev .date .w { font-size: .82rem; }
 .ev .counts { margin-top: .15rem; }
 .ev .body { flex: 1; min-width: 0; }
 .ev .title { font-weight: 700; display: block; overflow: hidden; text-overflow: ellipsis; }
