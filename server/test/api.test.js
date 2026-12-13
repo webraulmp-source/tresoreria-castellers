@@ -56,8 +56,17 @@ test('un casteller només pot editar el seu perfil', async () => {
   const login = await call('POST', '/api/auth/login', { email: 'pau@test.cat', password: 'contrasenya1' });
   assert.equal(login.status, 200);
   const other = await call('PUT', `/api/membres/${martaId}`, { nom: 'Hack' }); assert.equal(other.status, 403);
-  const self = await call('PUT', `/api/membres/${m.body.id}`, { malnom: 'Pauet', rol: 'admin' });
+  const self = await call('PUT', `/api/membres/${m.body.id}`, { malnom: 'Pauet', rol: 'admin', posicio_tronc: 'baix', posicions_pinya: ['crossa'] });
   assert.equal(self.status, 200); assert.equal(self.body.malnom, 'Pauet'); assert.equal(self.body.rol, 'casteller');
+  // la posició habitual no se la pot posar ell: l'assigna la tècnica
+  assert.ok(!self.body.posicio_tronc); assert.deepEqual(self.body.posicions_pinya || [], []);
+  // la tècnica (Marta) sí que li pot assignar la posició, però no la resta de dades
+  const pauCookie = cookie; cookie = '';
+  await call('POST', `/api/membres/${martaId}/set-password`, { password: 'contrasenya2' }, { cookie: adminCookie, keep: false });
+  await call('POST', '/api/auth/login', { email: 'marta@test.cat', password: 'contrasenya2' });
+  const tec = await call('PUT', `/api/membres/${m.body.id}`, { posicio_tronc: 'segon', posicions_pinya: ['mans'], malnom: 'NoCanvia' });
+  assert.equal(tec.status, 200); assert.equal(tec.body.posicio_tronc, 'segon'); assert.deepEqual(tec.body.posicions_pinya, ['mans']); assert.equal(tec.body.malnom, 'Pauet');
+  cookie = pauCookie;
   const create = await call('POST', '/api/esdeveniments', { titol: 'X', data: '2030-01-01' }); assert.equal(create.status, 403);
   cookie = adminCookie;
 });

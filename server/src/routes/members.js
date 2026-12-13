@@ -13,10 +13,12 @@ const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 
 /** Camps que un membre pot editar del seu propi perfil */
 const SELF_FIELDS = ['nom', 'cognoms', 'malnom', 'email', 'telefon', 'data_naixement', 'dni', 'adreca', 'poblacio', 'codi_postal',
-  'talla_camisa', 'alcada_cm', 'pes_kg', 'alcada_espatlla_cm', 'alcada_mans_cm', 'posicio_tronc', 'posicions_pinya', 'instruments',
+  'talla_camisa', 'alcada_cm', 'pes_kg', 'alcada_espatlla_cm', 'alcada_mans_cm', 'instruments',
   'contacte_emergencia_nom', 'contacte_emergencia_tel', 'observacions_mediques'];
-/** Camps addicionals que pot editar la junta/admin */
+/** Camps addicionals que pot editar qui gestiona membres */
 const STAFF_FIELDS = [...SELF_FIELDS, 'rol', 'actiu', 'es_canalla', 'tutor_id', 'tutors', 'observacions', 'data_alta', 'data_baixa'];
+/** Posició habitual: només qui té el permís «assignar_posicions» (tècnica per defecte), mai el mateix membre */
+const POSICIONS_FIELDS = ['posicio_tronc', 'posicions_pinya'];
 const INT_FIELDS = new Set(['alcada_cm', 'pes_kg', 'alcada_espatlla_cm', 'alcada_mans_cm']);
 const BOOL_FIELDS = new Set(['actiu', 'es_canalla']);
 
@@ -97,7 +99,7 @@ membersRouter.get('/:id', wrap(async (req, res) => {
 
 membersRouter.post('/', requirePerm('gestionar_membres'), wrap(async (req, res) => {
   let data;
-  try { data = await sanitize(req.body || {}, STAFF_FIELDS, req.user.rol === 'admin'); } catch (e) { return res.status(400).json({ error: e.message }); }
+  try { data = await sanitize(req.body || {}, can(req.user, 'assignar_posicions') ? [...STAFF_FIELDS, ...POSICIONS_FIELDS] : STAFF_FIELDS, req.user.rol === 'admin'); } catch (e) { return res.status(400).json({ error: e.message }); }
   if (!data.nom) return res.status(400).json({ error: 'El nom és obligatori' });
   if (data.email && await memberByEmail(data.email)) return res.status(400).json({ error: 'Ja hi ha un membre amb aquest correu' });
   const m = await createMember({ ...data, cal_token: token(), data_alta: data.data_alta || todayStr() });
@@ -109,9 +111,12 @@ membersRouter.put('/:id', wrap(async (req, res) => {
   if (!m) return res.status(404).json({ error: 'Membre no trobat' });
   const self = m.id === req.user.id;
   const staff = canManageMembers(req.user);
-  if (!self && !staff) return res.status(403).json({ error: 'No pots editar aquest membre' });
+  const assigna = can(req.user, 'assignar_posicions');
+  if (!self && !staff && !assigna) return res.status(403).json({ error: 'No pots editar aquest membre' });
+  // qui només assigna posicions pot tocar això d'altres membres; qui gestiona membres, la resta; un mateix, les seves dades
+  const allowed = [...(self ? SELF_FIELDS : staff ? STAFF_FIELDS : []), ...(assigna ? POSICIONS_FIELDS : [])];
   let data;
-  try { data = await sanitize(req.body || {}, staff ? STAFF_FIELDS : SELF_FIELDS, req.user.rol === 'admin'); } catch (e) { return res.status(400).json({ error: e.message }); }
+  try { data = await sanitize(req.body || {}, allowed, req.user.rol === 'admin'); } catch (e) { return res.status(400).json({ error: e.message }); }
   if (m.rol === 'admin' && data.rol && data.rol !== 'admin' && req.user.rol !== 'admin') return res.status(403).json({ error: 'No pots canviar el rol d\'un administrador' });
   if (self && data.rol && data.rol !== m.rol && req.user.rol === 'admin' && (await countAdmins()) <= 1) return res.status(400).json({ error: 'Hi ha d\'haver almenys un administrador' });
   if (data.email && data.email !== m.email) { const o = await memberByEmail(data.email); if (o && o.id !== m.id) return res.status(400).json({ error: 'Ja hi ha un membre amb aquest correu' }); }

@@ -11,6 +11,7 @@ export const PERMISOS = [
   ['veure_dades_personals', 'Veure les dades personals de tothom', 'Adreça, DNI, data de naixement, contacte d\'emergència i observacions mèdiques dels altres membres.'],
   ['gestionar_activitats', 'Gestionar activitats', 'Crear i editar activitats, cancel·lar-les, passar llista, respondre per altres i enviar missatges d\'activitat.'],
   ['gestionar_pinyes', 'Preparar castells i pinyes', 'Castells de cada activitat, pissarra, posicions, plantilles i castells oficials.'],
+  ['assignar_posicions', 'Assignar la posició habitual de cada membre', 'La posició al tronc i les posicions habituals a la pinya de la fitxa de cada membre. Els membres no s\'ho poden canviar ells mateixos.'],
   ['gestionar_membres', 'Gestionar membres', 'Alta i baixa de membres, rols, invitacions, comptes vinculats i exportació.'],
   ['enviar_missatges', 'Enviar missatges a la colla', 'Missatges generals i grups d\'avisos.'],
   ['veure_estadistiques', 'Veure estadístiques', 'Assistència per membre i temporada i els comptadors de l\'inici.'],
@@ -26,7 +27,7 @@ export const ROLS_BASE = [
 ];
 export const PERMISOS_DEFECTE = {
   junta: ['veure_llista_assistents', 'veure_tronc', 'veure_dades_personals', 'gestionar_activitats', 'gestionar_membres', 'enviar_missatges', 'veure_estadistiques', 'veure_registre'],
-  tecnica: ['veure_llista_assistents', 'veure_tronc', 'veure_dades_personals', 'gestionar_activitats', 'gestionar_pinyes', 'enviar_missatges', 'veure_estadistiques'],
+  tecnica: ['veure_llista_assistents', 'veure_tronc', 'veure_dades_personals', 'gestionar_activitats', 'gestionar_pinyes', 'assignar_posicions', 'enviar_missatges', 'veure_estadistiques'],
   casteller: ['veure_llista_assistents'],
 };
 

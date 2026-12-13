@@ -206,6 +206,7 @@ Hi ha quatre rols de sèrie (Administrador/a, Junta, Tècnica, Casteller/a) i l'
 | Veure les dades personals de tothom | junta, tècnica |
 | Gestionar activitats (crear, editar, passar llista, missatges d'activitat) | junta, tècnica |
 | Preparar castells i pinyes (pissarra, plantilles, castells oficials) | tècnica |
+| Assignar la posició habitual de cada membre (tronc i pinya; el membre no s'ho pot canviar) | tècnica |
 | Gestionar membres (altes, rols, invitacions, exportació) | junta |
 | Enviar missatges a la colla i grups d'avisos | junta, tècnica |
 | Veure estadístiques | junta, tècnica |

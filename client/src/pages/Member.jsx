@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, nomRol, POSICIONS_TRONC, POSICIONS_PINYA, TALLES, TIPUS, fmtShort } from '../api.js';
-import { useAuth, canManageMembers } from '../App.jsx';
+import { useAuth, canManageMembers, can } from '../App.jsx';
 import { Spinner, Alert, Input, Select, Textarea, Switch, Avatar, Pill, useToast, Modal, useLoad, SocialLinks } from '../components/ui.jsx';
 
 const EMPTY = { nom: '', cognoms: '', malnom: '', email: '', telefon: '', data_naixement: '', dni: '', adreca: '', poblacio: '', codi_postal: '', talla_camisa: '', alcada_cm: '', pes_kg: '', alcada_espatlla_cm: '', alcada_mans_cm: '', posicio_tronc: '', posicions_pinya: [], contacte_emergencia_nom: '', contacte_emergencia_tel: '', observacions_mediques: '', observacions: '', rol: 'casteller', actiu: 1, es_canalla: 0, tutor_id: '', tutors: [], instruments: [], data_alta: '' };
@@ -23,8 +23,11 @@ export default function MemberPage({ self }) {
   const load = () => api.get(`/membres/${id}`).then((d) => { setM(d); setF({ ...EMPTY, ...Object.fromEntries(Object.keys(EMPTY).map((k) => [k, d[k] ?? (k === 'posicions_pinya' || k === 'tutors' || k === 'instruments' ? [] : '')])) }); }).catch((e) => setError(e.message));
   useEffect(() => { if (!isNew) load(); }, [id]);
 
-  const canEdit = isNew ? canManageMembers(user) : (m && (m.id === user.id || canManageMembers(user)));
   const staff = canManageMembers(user);
+  const assigna = can(user, 'assignar_posicions');
+  const canEdit = isNew ? staff : (m && (m.id === user.id || staff || assigna));
+  // qui només té el permís d'assignar posicions (i no gestiona membres) només edita això dels altres
+  const nomesPosicions = !isNew && m && m.id !== user.id && !staff && assigna;
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const submit = async (e) => {
     e.preventDefault(); setError('');
@@ -131,6 +134,14 @@ export default function MemberPage({ self }) {
 
       {edit && (
         <form onSubmit={submit} className="card">
+          {nomesPosicions ? (
+            <>
+              <h3>Posició habitual</h3>
+              <Select label="Posició al tronc" value={f.posicio_tronc} onChange={set('posicio_tronc')} options={POSICIONS_TRONC} />
+              <div className="field"><label>Posicions habituals a la pinya</label><div className="row">{POSICIONS_PINYA.map((p) => <button type="button" key={p} className={`chip ${f.posicions_pinya.includes(p) ? 'active' : ''}`} onClick={() => setF({ ...f, posicions_pinya: f.posicions_pinya.includes(p) ? f.posicions_pinya.filter((x) => x !== p) : [...f.posicions_pinya, p] })}>{p}</button>)}</div></div>
+              <div className="hint">La resta de dades les edita el mateix membre o qui gestiona membres.</div>
+            </>
+          ) : (<>
           <h3>Dades bàsiques</h3>
           <div className="grid2">
             <Input label="Nom" value={f.nom} onChange={set('nom')} required autoFocus />
@@ -139,11 +150,18 @@ export default function MemberPage({ self }) {
             <Input label="Telèfon" type="tel" value={f.telefon} onChange={set('telefon')} />
           </div>
           <Input label="Correu electrònic" type="email" value={f.email || ''} onChange={set('email')} hint="S'usa per entrar a l'app i rebre avisos" />
+          {assigna && (
+            <>
+              <h3 className="mt">Posició habitual</h3>
+              <Select label="Posició al tronc" value={f.posicio_tronc} onChange={set('posicio_tronc')} options={POSICIONS_TRONC} />
+              <div className="field"><label>Posicions habituals a la pinya</label><div className="row">{POSICIONS_PINYA.map((p) => <button type="button" key={p} className={`chip ${f.posicions_pinya.includes(p) ? 'active' : ''}`} onClick={() => setF({ ...f, posicions_pinya: f.posicions_pinya.includes(p) ? f.posicions_pinya.filter((x) => x !== p) : [...f.posicions_pinya, p] })}>{p}</button>)}</div><div className="hint">Només ho pot canviar qui té el permís d'assignar posicions.</div></div>
+            </>
+          )}
+          {!assigna && m && (m.posicio_tronc || (m.posicions_pinya || []).length > 0) && (
+            <div className="field"><label>Posició habitual</label><div className="muted small">{[m.posicio_tronc && `tronc: ${m.posicio_tronc}`, (m.posicions_pinya || []).length && `pinya: ${m.posicions_pinya.join(', ')}`].filter(Boolean).join(' · ')} — ho assigna la tècnica.</div></div>
+          )}
           <h3 className="mt">Castells</h3>
-          <div className="grid2">
-            <Select label="Posició al tronc" value={f.posicio_tronc} onChange={set('posicio_tronc')} options={POSICIONS_TRONC} />
-            <Select label="Talla de camisa" value={f.talla_camisa} onChange={set('talla_camisa')} options={TALLES} />
-          </div>
+          <Select label="Talla de camisa" value={f.talla_camisa} onChange={set('talla_camisa')} options={TALLES} />
           <h3 className="mt">Mides</h3>
           <div className="grid3">
             <Input label="Alçada completa (cm)" type="number" value={f.alcada_cm ?? ''} onChange={set('alcada_cm')} />
@@ -151,7 +169,6 @@ export default function MemberPage({ self }) {
             <Input label="Mans alçades (cm)" type="number" value={f.alcada_mans_cm ?? ''} onChange={set('alcada_mans_cm')} hint="Del terra a la punta dels dits" />
           </div>
           <div className="field"><label>Músic</label><div className="row">{[['gralla', '🎺 Gralla'], ['tabal', '🥁 Tabal']].map(([k, l]) => <button type="button" key={k} className={`chip ${(f.instruments || []).includes(k) ? 'active' : ''}`} onClick={() => setF({ ...f, instruments: (f.instruments || []).includes(k) ? f.instruments.filter((x) => x !== k) : [...(f.instruments || []), k] })}>{l}</button>)}</div><div className="hint">Per poder-te assignar com a músic a les actuacions.</div></div>
-          <div className="field"><label>Posicions habituals a la pinya</label><div className="row">{POSICIONS_PINYA.map((p) => <button type="button" key={p} className={`chip ${f.posicions_pinya.includes(p) ? 'active' : ''}`} onClick={() => setF({ ...f, posicions_pinya: f.posicions_pinya.includes(p) ? f.posicions_pinya.filter((x) => x !== p) : [...f.posicions_pinya, p] })}>{p}</button>)}</div></div>
           <h3 className="mt">Dades personals</h3>
           <div className="grid2">
             <Input label="Data de naixement" type="date" value={f.data_naixement || ''} onChange={set('data_naixement')} />
@@ -181,6 +198,7 @@ export default function MemberPage({ self }) {
               <Textarea label="Observacions internes" value={f.observacions} onChange={set('observacions')} />
             </>
           )}
+          </>)}
           <div className="row mt"><button className="btn">Desa</button>{!isNew && <button type="button" className="btn ghost" onClick={() => { setEdit(false); load(); }}>Cancel·la</button>}</div>
         </form>
       )}

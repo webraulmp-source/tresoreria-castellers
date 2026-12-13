@@ -33,8 +33,10 @@ p { margin: 0 0 .75rem; }
 .between { justify-content: space-between; }
 .grow { flex: 1; }
 .stack { display: flex; flex-direction: column; gap: .75rem; }
-.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
-.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .75rem; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+.grid2 > *, .grid3 > * { min-width: 0; }
+@media (max-width: 480px) { .grid3 { grid-template-columns: minmax(0, 1fr); } }
 .mt { margin-top: 1rem; } .mb { margin-bottom: 1rem; }
 .hide-mobile { display: none; }
 
@@ -108,7 +110,10 @@ p { margin: 0 0 .75rem; }
 /* Forms */
 .field { display: flex; flex-direction: column; gap: .25rem; margin-bottom: .75rem; }
 .field label { font-size: .82rem; font-weight: 600; color: #444; }
-.field input, .field select, .field textarea { border: 1px solid var(--line); border-radius: 10px; padding: .55rem .7rem; background: #fff; width: 100%; }
+.field input, .field select, .field textarea { border: 1px solid var(--line); border-radius: 10px; padding: .55rem .7rem; background: #fff; width: 100%; min-width: 0; max-width: 100%; }
+/* iOS/Safari: els camps de data i hora tenen amplada intrínseca i es desborden de la graella */
+.field input[type="date"], .field input[type="time"], .field input[type="datetime-local"] { -webkit-appearance: none; appearance: none; display: block; min-height: 2.6rem; }
+.field input[type="date"]::-webkit-date-and-time-value, .field input[type="time"]::-webkit-date-and-time-value { text-align: left; }
 .field input:focus, .field select:focus, .field textarea:focus { outline: 2px solid var(--primary); outline-offset: 0; border-color: transparent; }
 .field textarea { min-height: 80px; resize: vertical; }
 .field .hint { font-size: .78rem; color: var(--muted); }
