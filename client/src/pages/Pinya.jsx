@@ -60,7 +60,7 @@ export default function PinyaPage() {
     if (a.resposta === 'potser') return ['potser', 'potser'];
     return ['ok', a.hora_arribada_prevista ? `arriba ${a.hora_arribada_prevista}` : a.hora_sortida_prevista ? `marxa ${a.hora_sortida_prevista}` : 've'];
   };
-  const nAssigned = posicions.filter((p) => p.member_id).length;
+  const nAssigned = posicions.filter((p) => p.member_id || p.ocult).length;
   const teFolre = posicions.some((p) => p.grup === 'folre'), teManilles = posicions.some((p) => p.grup === 'manilles');
   const pestanyes = PESTANYES.filter(([k]) => k === 'tot' || k === 'pinya' || (k === 'folre' && teFolre) || (k === 'manilles' && teManilles));
 
@@ -122,11 +122,14 @@ export default function PinyaPage() {
           hint={`${moveMode ? 'Arrossega les posicions per reorganitzar la pinya' : editable ? 'Toca una posició per assignar-hi un casteller' : 'Toca una posició per veure qui hi va'} · el número és l'alçada fins a l'espatlla en cm (* = aproximada)`} />
       </div>}
 
-      <div className="row" style={{ marginBottom: '-.25rem' }}>
-        <button className={`chip ${mode === 'complet' ? 'active' : ''}`} onClick={() => setMode('complet')}>Castell complet</button>
-        <button className={`chip ${mode === 'neta' ? 'active' : ''}`} onClick={() => setMode('neta')}>Prova neta (de segons amunt)</button>
-      </div>
-      <TroncTable posicions={posicions} sel={sel} setSel={setSel} userId={user.id} mode={mode} falques={falques} falquesCm={settings.data?.falques_cm || [2, 4, 6]} onFalques={editable ? setFalques : null} />
+      {!castell.tronc_ocult && <>
+        <div className="row" style={{ marginBottom: '-.25rem' }}>
+          <button className={`chip ${mode === 'complet' ? 'active' : ''}`} onClick={() => setMode('complet')}>Castell complet</button>
+          <button className={`chip ${mode === 'neta' ? 'active' : ''}`} onClick={() => setMode('neta')}>Prova neta (de segons amunt)</button>
+        </div>
+        <TroncTable posicions={posicions} sel={sel} setSel={setSel} userId={user.id} mode={mode} falques={falques} falquesCm={settings.data?.falques_cm || [2, 4, 6]} onFalques={editable ? setFalques : null} />
+      </>}
+      {castell.tronc_ocult && !tePinya && <div className="card empty">Aquesta prova és només de tronc. La tècnica avisa a cadascú de la seva posició.</div>}
 
       {sel && (
         <Modal title={sel.nom} onClose={() => setSel(null)}>

@@ -246,6 +246,14 @@ async function ambDisponibilitat(c, ownerId) {
   return { ...c, posicions, conflictes, presents_a_lhora: presents };
 }
 const outCastell = async (c, ownerId = c.event_id) => { const w = await castellWithMembers(c); return w && { ...(await ambDisponibilitat({ ...w, descripcio: descripcioCastell(w.nom) }, ownerId)), member_ids: undefined }; };
+/** Els castellers veuen la pinya però no el tronc: s'amaga qui va a cada posició del tronc i del pom (tret de la seva) i els avisos de disponibilitat */
+function perRol(c, user) {
+  if (!c || isStaff(user)) return c;
+  const posicions = c.posicions.map((p) => (['tronc', 'canalla'].includes(p.grup) && p.member_id && p.member_id !== user.id
+    ? { ...p, member_id: null, member_nom: null, alcada_cm: null, alcada_espatlla_cm: null, alcada_mans_cm: null, ocult: true, disponibilitat: undefined, disponibilitat_text: undefined }
+    : { ...p, disponibilitat: undefined, disponibilitat_text: undefined }));
+  return { ...c, posicions, conflictes: [], tronc_ocult: true };
+}
 async function loadCastell(req, res) {
   const c = await castellById(req.params.cid);
   if (!c || c.event_id !== req.params.id) { res.status(404).json({ error: 'Castell no trobat' }); return null; }
@@ -254,7 +262,7 @@ async function loadCastell(req, res) {
 
 eventsRouter.get('/:id/castells', wrap(async (req, res) => {
   const owner = await loadOwner(req, res); if (!owner) return;
-  res.json(await Promise.all((await castellsByEvent(owner.id)).map((c) => outCastell(c, owner.id))));
+  res.json((await Promise.all((await castellsByEvent(owner.id)).map((c) => outCastell(c, owner.id)))).map((c) => perRol(c, req.user)));
 }));
 
 /** Pissarra de l'assaig: les proves ordenades per hora, amb qui no hi serà a cada una */
@@ -263,7 +271,7 @@ eventsRouter.get('/:id/pissarra', wrap(async (req, res) => {
   const castells = await Promise.all((await castellsByEvent(ev.id)).map((c) => outCastell(c, ev.id)));
   castells.sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99') || a.ordre - b.ordre);
   res.json(castells.map((c) => ({ id: c.id, nom: c.nom, descripcio: c.descripcio, estat: c.estat, hora: c.hora || '', durada: c.durada || 0, neta: c.neta || 0, notes: c.notes, ordre: c.ordre,
-    total: c.posicions.length, assignats: c.posicions.filter((p) => p.member_id).length, conflictes: c.conflictes, presents_a_lhora: c.presents_a_lhora })));
+    total: c.posicions.length, assignats: c.posicions.filter((p) => p.member_id).length, conflictes: isStaff(req.user) ? c.conflictes : [], presents_a_lhora: c.presents_a_lhora })));
 }));
 
 /** Nou castell: a partir d'una plantilla (pel nom o template_id) o copiant un castell existent (copia_de), p. ex. un d'oficial */

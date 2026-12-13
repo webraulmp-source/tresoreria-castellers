@@ -247,3 +247,23 @@ test('pissarra: hora de cada prova, prova neta i disponibilitat', async () => {
   assert.equal(pis.body[0].conflictes.length, 1); assert.equal(pis.body[1].presents_a_lhora, 1);
   const mv = await call('PUT', `/api/esdeveniments/${ev.body.id}/castells/${neta.body.id}`, { hora: '21:30' }); assert.equal(mv.body.conflictes.length, 0);
 });
+
+test('els castellers veuen la pinya però no el tronc', async () => {
+  const ev = await call('POST', '/api/esdeveniments', { titol: 'Tronc ocult', data: '2031-10-10' });
+  const c = await call('POST', `/api/esdeveniments/${ev.body.id}/castells`, { nom: '3d6', hora: '20:30' });
+  const seg = c.body.posicions.find((p) => p.nom === 'Segon 1'); const seg2 = c.body.posicions.find((p) => p.nom === 'Segon 2'); const cr = c.body.posicions.find((p) => p.nom === 'Crossa dreta 1');
+  const adminId = (await call('GET', '/api/auth/me')).body.user.id;
+  await call('PUT', `/api/esdeveniments/${ev.body.id}/castells/${c.body.id}/posicions`, { assignacions: [{ position_id: seg.id, member_id: martaId }, { position_id: seg2.id, member_id: pauId }, { position_id: cr.id, member_id: adminId }] });
+  const adminCookie = cookie; cookie = '';
+  await call('POST', '/api/auth/login', { email: 'pau@test.cat', password: 'contrasenya1' });
+  const list = await call('GET', `/api/esdeveniments/${ev.body.id}/castells`);
+  const k = list.body[0];
+  assert.equal(k.tronc_ocult, true);
+  assert.equal(k.posicions.find((p) => p.id === seg.id).member_id, null); assert.equal(k.posicions.find((p) => p.id === seg.id).ocult, true);
+  assert.equal(k.posicions.find((p) => p.id === seg2.id).member_id, pauId); // la seva sí
+  assert.equal(k.posicions.find((p) => p.id === cr.id).member_id, adminId); // la pinya es veu
+  assert.deepEqual(k.conflictes, []);
+  cookie = adminCookie;
+  const staff = await call('GET', `/api/esdeveniments/${ev.body.id}/castells`);
+  assert.equal(staff.body[0].posicions.find((p) => p.id === seg.id).member_id, martaId);
+});

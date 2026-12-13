@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api.js';
+import { api, todayStr } from '../api.js';
 import { useAuth, isStaff } from '../App.jsx';
 import { Spinner, Alert, useLoad } from '../components/ui.jsx';
 import EventCard from '../components/EventCard.jsx';
@@ -13,8 +13,8 @@ export default function Dashboard() {
 
   if (ev.loading) return <Spinner />;
   const list = ev.data || [];
-  const pendents = list.filter((e) => (!e.la_meva || (e.vinculats || []).some((v) => !v.resposta)) && e.assistencia_oberta && !e.cancelat);
-  const properes = list.slice(0, 6);
+  const pendents = list.filter((e) => e.id !== list[0]?.id && (!e.la_meva || (e.vinculats || []).some((v) => !v.resposta)) && e.assistencia_oberta && !e.cancelat);
+  const properes = list.slice(1, 7);
   const d = dash.data;
   const hora = new Date().getHours();
   const salut = hora < 6 ? 'Bona nit' : hora < 14 ? 'Bon dia' : hora < 21 ? 'Bona tarda' : 'Bona nit';
@@ -28,13 +28,10 @@ export default function Dashboard() {
       <Alert type="error">{ev.error}</Alert>
       {!status.channels?.push && user.rol === 'admin' && <Alert type="warn">Les notificacions push no estan configurades. Ves a <Link to="/configuracio">Configuració</Link> per veure com activar-les.</Alert>}
 
-      {d && (
-        <div className="card">
-          <div className="grid3" style={{ gap: 0 }}>
-            <div className="stat"><div className="v">{d.membres.n}</div><div className="l">membres actius</div></div>
-            <div className="stat"><div className="v">{d.properes}</div><div className="l">activitats properes</div></div>
-            <div className="stat"><div className="v">{d.mitjana_assistencia ?? '–'}</div><div className="l">mitjana d'assistents</div></div>
-          </div>
+      {list[0] && (
+        <div>
+          <h2>{list[0].data === todayStr() ? 'Avui' : 'Propera activitat'}</h2>
+          <EventCard ev={list[0]} onChange={update} />
         </div>
       )}
 
@@ -51,6 +48,16 @@ export default function Dashboard() {
         {properes.length === 0 && <div className="card empty">No hi ha activitats programades.{isStaff(user) && <><br /><Link to="/esdeveniments/nou">Crea'n una</Link></>}</div>}
         {properes.map((e) => <EventCard key={e.id} ev={e} onChange={update} />)}
       </div>
+
+      {d && isStaff(user) && (
+        <div className="card">
+          <div className="grid3" style={{ gap: 0 }}>
+            <div className="stat"><div className="v">{d.membres.n}</div><div className="l">membres actius</div></div>
+            <div className="stat"><div className="v">{d.properes}</div><div className="l">activitats properes</div></div>
+            <div className="stat"><div className="v">{d.mitjana_assistencia ?? '–'}</div><div className="l">mitjana d'assistents</div></div>
+          </div>
+        </div>
+      )}
 
       {isStaff(user) && (
         <div className="card">
