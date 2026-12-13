@@ -3,7 +3,10 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, TIPUS, todayStr } from '../api.js';
 import { Alert, Input, Select, Textarea, Spinner, useToast, Switch, Tabs } from '../components/ui.jsx';
 
-const EMPTY = { titol: '', tipus: 'actuacio', data: '', hora_inici: '', hora_fi: '', lloc: '', adreca: '', poblacio: '', descripcio: '', convocatoria_hora: '', convocatoria_lloc: '', transport: '', castells_previstos: '', assistencia_oberta: 1, limit_confirmacio: '', visible: 1, maps_url: '' };
+const MENUS = [['basal', 'Normal'], ['vegetaria', 'Vegetarià'], ['vega', 'Vegà'], ['sense_gluten', 'Sense gluten'], ['sense_lactosa', 'Sense lactosa']];
+const APAT0 = { actiu: 0, tipus: 'dinar', lloc: '', hora: '', preu: '', preu_convidat: '', limit: '', menus: MENUS.map((m) => m[0]), convidats: 1, notes: '' };
+const AUTOCAR0 = { actiu: 0, sortida_lloc: '', sortida_hora: '', tornada_hora: '', places: '', preu: '', limit: '', convidats: 1, notes: '' };
+const EMPTY = { apat: null, autocar: null, titol: '', tipus: 'actuacio', data: '', hora_inici: '', hora_fi: '', lloc: '', adreca: '', poblacio: '', descripcio: '', convocatoria_hora: '', convocatoria_lloc: '', transport: '', castells_previstos: '', assistencia_oberta: 1, limit_confirmacio: '', visible: 1, maps_url: '' };
 const DIES = [['1', 'Dilluns'], ['2', 'Dimarts'], ['3', 'Dimecres'], ['4', 'Dijous'], ['5', 'Divendres'], ['6', 'Dissabte'], ['0', 'Diumenge']];
 
 export default function EventForm() {
@@ -25,7 +28,7 @@ export default function EventForm() {
       }).catch(() => {});
       return;
     }
-    api.get(`/esdeveniments/${id}`).then((e) => { setF({ ...EMPTY, ...Object.fromEntries(Object.keys(EMPTY).map((k) => [k, e[k] ?? ''])) }); setLoading(false); }).catch((e) => { setError(e.message); setLoading(false); });
+    api.get(`/esdeveniments/${id}`).then((e) => { setF({ ...EMPTY, ...Object.fromEntries(Object.keys(EMPTY).map((k) => [k, e[k] ?? ''])), apat: e.apat || null, autocar: e.autocar || null }); setLoading(false); }).catch((e) => { setError(e.message); setLoading(false); });
   }, [id]);
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -81,6 +84,40 @@ export default function EventForm() {
           <h3 className="mt">Assistència</h3>
           <Switch label="Permetre confirmar assistència" checked={!!f.assistencia_oberta} onChange={(v) => setF({ ...f, assistencia_oberta: v ? 1 : 0 })} />
           <Input label="Termini per confirmar (opcional)" type="datetime-local" value={f.limit_confirmacio || ''} onChange={set('limit_confirmacio')} hint="Un dia abans del termini s'avisa automàticament a qui no ha respost" />
+          <h3 className="mt">Dinar, sopar…</h3>
+          <Switch label="Hi ha àpat amb inscripció" desc="Els membres diuen si hi van, trien menú i poden apuntar convidats de fora de la colla" checked={!!f.apat?.actiu} onChange={(v) => setF({ ...f, apat: v ? { ...APAT0, ...(f.apat || {}), actiu: 1 } : (f.apat ? { ...f.apat, actiu: 0 } : null) })} />
+          {f.apat?.actiu ? (
+            <div className="stack" style={{ gap: '.25rem', paddingLeft: '.5rem', borderLeft: '3px solid var(--primary-soft)' }}>
+              <div className="grid2">
+                <Select label="Àpat" value={f.apat.tipus} onChange={(e) => setF({ ...f, apat: { ...f.apat, tipus: e.target.value } })} options={[['esmorzar', 'Esmorzar'], ['dinar', 'Dinar'], ['berenar', 'Berenar'], ['sopar', 'Sopar']]} />
+                <Input label="Hora" type="time" value={f.apat.hora || ''} onChange={(e) => setF({ ...f, apat: { ...f.apat, hora: e.target.value } })} />
+                <Input label="Lloc" value={f.apat.lloc || ''} onChange={(e) => setF({ ...f, apat: { ...f.apat, lloc: e.target.value } })} placeholder="Restaurant, local…" />
+                <Input label="Data límit per apuntar-se" type="datetime-local" value={f.apat.limit || ''} onChange={(e) => setF({ ...f, apat: { ...f.apat, limit: e.target.value } })} />
+                <Input label="Preu membre (€)" type="number" step="0.5" min="0" value={f.apat.preu ?? ''} onChange={(e) => setF({ ...f, apat: { ...f.apat, preu: e.target.value } })} />
+                <Input label="Preu convidat (€)" type="number" step="0.5" min="0" value={f.apat.preu_convidat ?? ''} onChange={(e) => setF({ ...f, apat: { ...f.apat, preu_convidat: e.target.value } })} />
+              </div>
+              <div className="field"><label>Menús disponibles</label><div className="row">{MENUS.map(([k, l]) => <button type="button" key={k} className={`chip ${(f.apat.menus || []).includes(k) ? 'active' : ''}`} onClick={() => setF({ ...f, apat: { ...f.apat, menus: (f.apat.menus || []).includes(k) ? f.apat.menus.filter((x) => x !== k) : [...(f.apat.menus || []), k] } })}>{l}</button>)}</div></div>
+              <Switch label="Es poden portar convidats de fora de la colla" checked={!!f.apat.convidats} onChange={(v) => setF({ ...f, apat: { ...f.apat, convidats: v ? 1 : 0 } })} />
+              <Input label="Notes de l'àpat" value={f.apat.notes || ''} onChange={(e) => setF({ ...f, apat: { ...f.apat, notes: e.target.value } })} placeholder="Es paga el dia mateix, inclou cafè…" />
+            </div>
+          ) : null}
+          <h3 className="mt">Autocar</h3>
+          <Switch label="Desplaçament en autocar amb inscripció" desc="Els membres diuen si hi van i quantes places reserven" checked={!!f.autocar?.actiu} onChange={(v) => setF({ ...f, autocar: v ? { ...AUTOCAR0, ...(f.autocar || {}), actiu: 1 } : (f.autocar ? { ...f.autocar, actiu: 0 } : null) })} />
+          {f.autocar?.actiu ? (
+            <div className="stack" style={{ gap: '.25rem', paddingLeft: '.5rem', borderLeft: '3px solid var(--primary-soft)' }}>
+              <div className="grid2">
+                <Input label="Lloc de sortida" value={f.autocar.sortida_lloc || ''} onChange={(e) => setF({ ...f, autocar: { ...f.autocar, sortida_lloc: e.target.value } })} placeholder="Local de la colla" />
+                <Input label="Hora de sortida" type="time" value={f.autocar.sortida_hora || ''} onChange={(e) => setF({ ...f, autocar: { ...f.autocar, sortida_hora: e.target.value } })} />
+                <Input label="Hora de tornada" type="time" value={f.autocar.tornada_hora || ''} onChange={(e) => setF({ ...f, autocar: { ...f.autocar, tornada_hora: e.target.value } })} />
+                <Input label="Data límit per apuntar-se" type="datetime-local" value={f.autocar.limit || ''} onChange={(e) => setF({ ...f, autocar: { ...f.autocar, limit: e.target.value } })} />
+                <Input label="Places de l'autocar" type="number" min="0" value={f.autocar.places || ''} onChange={(e) => setF({ ...f, autocar: { ...f.autocar, places: e.target.value } })} hint="Deixa-ho buit si no hi ha límit" />
+                <Input label="Preu per plaça (€)" type="number" step="0.5" min="0" value={f.autocar.preu ?? ''} onChange={(e) => setF({ ...f, autocar: { ...f.autocar, preu: e.target.value } })} />
+              </div>
+              <Switch label="Es poden reservar places per a convidats" checked={!!f.autocar.convidats} onChange={(v) => setF({ ...f, autocar: { ...f.autocar, convidats: v ? 1 : 0 } })} />
+              <Input label="Notes de l'autocar" value={f.autocar.notes || ''} onChange={(e) => setF({ ...f, autocar: { ...f.autocar, notes: e.target.value } })} />
+            </div>
+          ) : null}
+          <h3 className="mt">Visibilitat i avisos</h3>
           <Switch label="Visible per a tots els membres" desc="Desactiva-ho per deixar-ho com a esborrany" checked={!!f.visible} onChange={(v) => setF({ ...f, visible: v ? 1 : 0 })} />
           <Switch label={id ? 'Avisar a tothom dels canvis' : 'Avisar a tothom de la nova activitat'} desc="Per app, correu, push o WhatsApp segons les preferències de cadascú" checked={notificar} onChange={setNotificar} />
           <div className="row mt"><button className="btn">{id ? 'Desa els canvis' : 'Crea l\'activitat'}</button><Link className="btn ghost" to={id ? `/esdeveniments/${id}` : '/calendari'}>Cancel·la</Link></div>

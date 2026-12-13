@@ -38,6 +38,7 @@ authRouter.post('/login', wrap(async (req, res) => {
   const m = await memberByEmail(email);
   if (!m || !checkPassword(String(password || ''), m.password_hash)) return res.status(401).json({ error: 'Correu o contrasenya incorrectes' });
   if (!m.actiu) return res.status(403).json({ error: 'Aquest compte està donat de baixa' });
+  if (m.bloquejat) return res.status(403).json({ error: 'L\'accés d\'aquest compte està bloquejat. Parla amb l\'administració de la colla.' });
   setSessionCookie(res, signSession(m));
   res.json({ user: await meWithLinks(m), token: signSession(m) });
 }));
@@ -86,6 +87,7 @@ authRouter.post('/google', wrap(async (req, res) => {
   const m = await memberByEmail(info.email);
   if (!m) return res.status(404).json({ error: `No hi ha cap membre amb el correu ${info.email}. Demana a la junta que t'hi afegeixi amb aquest correu.` });
   if (!m.actiu) return res.status(403).json({ error: 'Aquest compte està donat de baixa' });
+  if (m.bloquejat) return res.status(403).json({ error: 'L\'accés d\'aquest compte està bloquejat. Parla amb l\'administració de la colla.' });
   // Si encara no tenia compte, l'entrada amb Google el deixa activat (sense contrasenya)
   const patch = { google_sub: info.sub, invite_token: null };
   if (!m.password_hash) patch.password_hash = null;

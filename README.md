@@ -35,6 +35,11 @@ correu electrònic, notificacions push o WhatsApp.
   s'avisa qui hi és col·locat. Els castellers no veuen castells en preparació.
 - **Analítica** (tècnica i junta): assistència per membre i temporada, i castells per gamma i resultat
   (descarregat, carregat, intent, intent desmuntat), per actuacions o assajos, per castell i per activitat.
+- **Àpats i autocar**: a qualsevol activitat la junta pot obrir un dinar o sopar amb inscripció (menú normal,
+  vegetarià, vegà, sense gluten o sense lactosa, preu, data límit i convidats de fora de la colla) i un
+  desplaçament en autocar amb places, data límit i acompanyants; la junta veu les llistes i les baixa en CSV.
+- **Patrocinadors** (junta): empresa, contacte, període de validesa i import, amb els vigents destacats.
+- **Bloqueig d'accés**: l'administració pot bloquejar l'entrada d'un membre a l'app sense donar-lo de baixa.
 - **Castells objectiu per tram**: els castells que la colla es proposa, amb la gent col·locada, que es copien a qualsevol activitat amb un clic.
 - **Pissarra de l'assaig**: cada prova amb la seva hora (castells, proves netes «2d5n», pilars + pom, descans…),
   ordenada per hora, i avisos de qui no hi serà a cada prova segons les respostes d'assistència (no ve, arriba
@@ -223,6 +228,7 @@ Hi ha quatre rols de sèrie (Administrador/a, Junta, Tècnica, Casteller/a) i l'
 | Preparar castells i pinyes (pissarra, plantilles, castells objectiu) | tècnica |
 | Gestionar les dades de tècnica de cada membre (posicions, mides, instruments; el membre no s'ho pot canviar) | tècnica |
 | Gestionar membres (altes, rols, invitacions, exportació) | junta |
+| Gestionar els patrocinadors | junta |
 | Enviar missatges a la colla i grups d'avisos | junta, tècnica |
 | Veure estadístiques | junta, tècnica |
 | Veure els registres (enviaments i canvis) | junta |

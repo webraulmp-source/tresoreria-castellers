@@ -16,10 +16,12 @@ const SELF_FIELDS = ['nom', 'cognoms', 'malnom', 'email', 'telefon', 'data_naixe
   'talla_camisa', 'contacte_emergencia_nom', 'contacte_emergencia_tel', 'observacions_mediques'];
 /** Camps addicionals que pot editar qui gestiona membres */
 const STAFF_FIELDS = [...SELF_FIELDS, 'rol', 'actiu', 'es_canalla', 'tutor_id', 'tutors', 'observacions', 'data_alta', 'data_baixa'];
+/** Només l'administració: bloquejar l'accés a l'app sense donar de baixa */
+const ADMIN_FIELDS = ['bloquejat'];
 /** Dades de la tècnica: posició habitual, mides i instruments. Només qui té el permís «assignar_posicions», mai el mateix membre */
 const POSICIONS_FIELDS = ['posicio_tronc', 'posicions_pinya', 'alcada_cm', 'pes_kg', 'alcada_espatlla_cm', 'alcada_mans_cm', 'instruments'];
 const INT_FIELDS = new Set(['alcada_cm', 'pes_kg', 'alcada_espatlla_cm', 'alcada_mans_cm']);
-const BOOL_FIELDS = new Set(['actiu', 'es_canalla']);
+const BOOL_FIELDS = new Set(['actiu', 'es_canalla', 'bloquejat']);
 
 async function sanitize(body, allowed, isAdmin) {
   const rolsValids = (await getRols()).map((r) => r.id);
@@ -116,7 +118,7 @@ membersRouter.put('/:id', wrap(async (req, res) => {
   const assigna = can(req.user, 'assignar_posicions');
   if (!self && !staff && !assigna) return res.status(403).json({ error: 'No pots editar aquest membre' });
   // qui només assigna posicions pot tocar això d'altres membres; qui gestiona membres, la resta; un mateix, les seves dades
-  const allowed = [...(self ? SELF_FIELDS : staff ? STAFF_FIELDS : []), ...(assigna ? POSICIONS_FIELDS : [])];
+  const allowed = [...(self ? SELF_FIELDS : staff ? STAFF_FIELDS : []), ...(assigna ? POSICIONS_FIELDS : []), ...(req.user.rol === 'admin' && !self ? ADMIN_FIELDS : [])];
   let data;
   try { data = await sanitize(req.body || {}, allowed, req.user.rol === 'admin'); } catch (e) { return res.status(400).json({ error: e.message }); }
   if (m.rol === 'admin' && data.rol && data.rol !== 'admin' && req.user.rol !== 'admin') return res.status(403).json({ error: 'No pots canviar el rol d\'un administrador' });

@@ -18,6 +18,7 @@ import MessagePage from './pages/Message.jsx';
 import { TemplatesPage, TemplateEditorPage } from './pages/Templates.jsx';
 import OficialsPage from './pages/Oficials.jsx';
 import SuggerimentsPage from './pages/Suggeriments.jsx';
+import PatrocinadorsPage from './pages/Patrocinadors.jsx';
 import GrupsPage from './pages/Grups.jsx';
 
 const AuthCtx = createContext(null);
@@ -99,6 +100,7 @@ export default function App() {
               <Route path="/plantilles/:id" element={<TemplateEditorPage />} />
               <Route path="/castells-objectiu" element={<OficialsPage />} />
               <Route path="/suggeriments" element={<SuggerimentsPage />} />
+              <Route path="/patrocinadors" element={<PatrocinadorsPage />} />
               <Route path="/castells-oficials" element={<Navigate to="/castells-objectiu" replace />} />
               <Route path="/grups" element={<GrupsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
@@ -113,6 +115,9 @@ export default function App() {
 function Layout() {
   const { user, status, pendents, logout, tornarASerJo } = useAuth();
   const loc = useLocation();
+  // Seccions del menú plegades (es recorda al dispositiu)
+  const [plegades, setPlegades] = useState(() => { try { return new Set(JSON.parse(localStorage.getItem('menu_plegat') || '[]')); } catch { return new Set(); } });
+  const plega = (t) => { const s = new Set(plegades); s.has(t) ? s.delete(t) : s.add(t); setPlegades(s); try { localStorage.setItem('menu_plegat', JSON.stringify([...s])); } catch {} };
   useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
   const nav = [
     ['/', 'Inici', Icons.home],
@@ -134,6 +139,7 @@ function Layout() {
     ['Gestió de la colla', [
       ...(canSeeStats(user) ? [['/analitica', 'Analítica', Icons.chart]] : []),
       ...(canSend(user) ? [['/missatge', 'Enviar missatge', Icons.send], ['/grups', 'Grups d\'avisos', Icons.people]] : []),
+      ...(can(user, 'gestionar_patrocinadors') ? [['/patrocinadors', 'Patrocinadors', Icons.star]] : []),
     ]],
     ['Tècnica', [
       ...(canManagePinyes(user) ? [['/plantilles', 'Plantilles', Icons.pinya], ['/castells-objectiu', 'Castells objectiu', Icons.pinya]] : []),
@@ -147,9 +153,9 @@ function Layout() {
       <nav className="sidenav">
         <div className="brand"><img src="/logo-small.png" alt="" /><span>{status.colla}</span></div>
         {seccions.map(([titol, items]) => (
-          <div key={titol || 'general'} className="sec">
-            {titol && <div className="sec-title">{titol}</div>}
-            {items.map(([to, l, ic]) => <NavLink key={to} to={to} end={to === '/'}>{ic}<span>{l}</span>{to === '/notificacions' && pendents > 0 && <span className="pill warn" style={{ marginLeft: 'auto' }}>{pendents}</span>}</NavLink>)}
+          <div key={titol || 'general'} className={`sec ${titol && plegades.has(titol) ? 'plegada' : ''}`}>
+            {titol && <button type="button" className="sec-title" onClick={() => plega(titol)} aria-expanded={!plegades.has(titol)}>{titol}<span className="chev">{plegades.has(titol) ? '▸' : '▾'}</span></button>}
+            {!(titol && plegades.has(titol)) && items.map(([to, l, ic]) => <NavLink key={to} to={to} end={to === '/'}>{ic}<span>{l}</span>{to === '/notificacions' && pendents > 0 && <span className="pill warn" style={{ marginLeft: 'auto' }}>{pendents}</span>}</NavLink>)}
           </div>
         ))}
         <div className="spacer" />

@@ -46,7 +46,7 @@ export async function attachUser(req, _res, next) {
     try {
       const payload = jwt.verify(token, config.jwtSecret);
       const m = await memberById(payload.sub);
-      if (m && m.actiu) {
+      if (m && m.actiu && !m.bloquejat) {
         req.user = m; req.user.permisos = await permisosDe(m.rol);
         if (payload.per) {
           // Suplantació: cal que qui la fa continuï sent administració activa; si no, la sessió no val

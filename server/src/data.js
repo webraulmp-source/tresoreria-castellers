@@ -261,6 +261,21 @@ export async function canActFor(userId, memberId) {
   return !!m && Array.isArray(m.tutors) && m.tutors.includes(String(userId));
 }
 
+// ── Inscripcions a l'àpat i l'autocar d'una activitat ──────
+export const MENUS = { basal: 'Normal', vegetaria: 'Vegetarià', vega: 'Vegà', sense_gluten: 'Sense gluten', sense_lactosa: 'Sense lactosa' };
+const insId = (e, m) => `${e}_${m}`;
+export const inscripcioOf = (eventId, memberId) => store.get('inscripcions', insId(eventId, memberId));
+export const inscripcionsByEvent = (eventId) => store.query('inscripcions', { where: [['event_id', '==', String(eventId)]] });
+/** Crea o actualitza la inscripció d'un membre (àpat i/o autocar); `patch` només conté els camps a canviar */
+export async function upsertInscripcio(ev, memberId, patch) {
+  const id = insId(ev.id, memberId);
+  const cur = await store.get('inscripcions', id);
+  const base = cur || { event_id: String(ev.id), member_id: String(memberId), apat_ve: null, menu: '', convidats: [], observacions: '', autocar_ve: null, autocar_places: 1 };
+  const row = { ...base, ...patch, updated_at: now() };
+  await store.set('inscripcions', id, row);
+  return { ...row, id };
+}
+
 // ── Subscripcions push ────────────────────────────────────
 const subId = (endpoint) => crypto.createHash('sha256').update(endpoint).digest('base64url').slice(0, 32);
 export const pushSubsOf = (memberId) => store.query('push_subscriptions', { where: [['member_id', '==', String(memberId)]] });

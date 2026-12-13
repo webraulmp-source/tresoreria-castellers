@@ -4,7 +4,7 @@ import { api, nomRol, POSICIONS_TRONC, POSICIONS_PINYA, TALLES, TIPUS, fmtShort 
 import { useAuth, canManageMembers, can } from '../App.jsx';
 import { Spinner, Alert, Input, Select, Textarea, Switch, Avatar, Pill, useToast, Modal, useLoad, SocialLinks, Tabs } from '../components/ui.jsx';
 
-const EMPTY = { nom: '', cognoms: '', malnom: '', email: '', telefon: '', data_naixement: '', dni: '', adreca: '', poblacio: '', codi_postal: '', talla_camisa: '', alcada_cm: '', pes_kg: '', alcada_espatlla_cm: '', alcada_mans_cm: '', posicio_tronc: '', posicions_pinya: [], contacte_emergencia_nom: '', contacte_emergencia_tel: '', observacions_mediques: '', observacions: '', rol: 'casteller', actiu: 1, es_canalla: 0, tutor_id: '', tutors: [], instruments: [], data_alta: '' };
+const EMPTY = { nom: '', cognoms: '', malnom: '', email: '', telefon: '', data_naixement: '', dni: '', adreca: '', poblacio: '', codi_postal: '', talla_camisa: '', alcada_cm: '', pes_kg: '', alcada_espatlla_cm: '', alcada_mans_cm: '', posicio_tronc: '', posicions_pinya: [], contacte_emergencia_nom: '', contacte_emergencia_tel: '', observacions_mediques: '', observacions: '', rol: 'casteller', actiu: 1, es_canalla: 0, bloquejat: 0, tutor_id: '', tutors: [], instruments: [], data_alta: '' };
 
 export default function MemberPage({ self }) {
   const params = useParams();
@@ -65,7 +65,7 @@ export default function MemberPage({ self }) {
         <div className="row mt">
           <Avatar name={m ? (m.malnom || m.nom) : '?'} size="lg" />
           <div className="grow"><h1 style={{ margin: 0 }}>{nomMostrar}{m?.malnom && <span className="muted" style={{ fontWeight: 400 }}> «{m.malnom}»</span>}</h1>
-            <div className="row" style={{ gap: '.3rem' }}>{m && <Pill type="primary">{nomRol(status?.rols, m.rol)}</Pill>}{m && !m.actiu ? <Pill type="bad">Baixa</Pill> : null}{m?.es_canalla ? <Pill>Canalla</Pill> : null}{m?.te_compte === false && <Pill type="warn">Sense compte</Pill>}</div>
+            <div className="row" style={{ gap: '.3rem' }}>{m && <Pill type="primary">{nomRol(status?.rols, m.rol)}</Pill>}{m && !m.actiu ? <Pill type="bad">Baixa</Pill> : null}{m?.bloquejat ? <Pill type="bad">Accés bloquejat</Pill> : null}{m?.es_canalla ? <Pill>Canalla</Pill> : null}{m?.te_compte === false && <Pill type="warn">Sense compte</Pill>}</div>
           </div>
           {canEdit && !edit && <button className="btn sm" onClick={() => setEdit(true)}>Edita</button>}
           {!edit && m && user.rol === 'admin' && !user.suplantat_per && m.id !== user.id && m.actiu && m.te_compte !== false && <button className="btn sm ghost" title="Veure l'app tal com la veu aquest membre, sense poder canviar res" onClick={async () => { try { await veureComA(m.id); nav('/'); } catch (e) { setError(e.message); } }}>👁 Veure com a</button>}
@@ -217,6 +217,7 @@ export default function MemberPage({ self }) {
               </div>
               <Switch label="Membre actiu" desc="Desactiva-ho per donar-lo de baixa (conserva l'historial)" checked={!!f.actiu} onChange={(v) => setF({ ...f, actiu: v ? 1 : 0 })} />
               <Switch label="Canalla" checked={!!f.es_canalla} onChange={(v) => setF({ ...f, es_canalla: v ? 1 : 0 })} />
+              {user.rol === 'admin' && <Switch label="Accés a l'app bloquejat" desc="No podrà entrar ni rebrà avisos, però continua sent membre actiu (pinyes, assistència, estadístiques). Només l'administració ho pot canviar." checked={!!f.bloquejat} onChange={(v) => setF({ ...f, bloquejat: v ? 1 : 0 })} />}
               <div className="field"><label>Comptes vinculats: qui pot respondre l'assistència per aquesta persona (fins a 3)</label>
                 <div className="row">{(f.tutors || []).map((tid) => { const t = (members.data || []).find((x) => x.id === tid); return <span key={tid} className="chip active" onClick={() => setF({ ...f, tutors: f.tutors.filter((x) => x !== tid) })}>{t?.nom_mostrar || tid} ✕</span>; })}
                   {(f.tutors || []).length < 3 && <select value="" onChange={(e) => e.target.value && setF({ ...f, tutors: [...(f.tutors || []), e.target.value] })} style={{ padding: '.35rem', borderRadius: 8, border: '1px solid var(--line)' }}><option value="">+ Afegeix…</option>{(members.data || []).filter((x) => String(x.id) !== String(id) && !(f.tutors || []).includes(x.id) && !x.es_canalla).map((x) => <option key={x.id} value={x.id}>{x.nom_mostrar}</option>)}</select>}</div>

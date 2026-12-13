@@ -480,3 +480,68 @@ test('analítica de castells per gamma i estat', async () => {
   assert.equal(meus.length, 2); // el descans no compta
   assert.equal(meus.find((i) => i.nom === '3d7').estat, 'descarregat'); assert.equal(meus.find((i) => i.nom === '3d7').gamma, 7); assert.equal(meus.find((i) => i.nom === '4d7').estructura, 4);
 });
+
+test('bloquejar l\'accés d\'un membre sense donar-lo de baixa', async () => {
+  const adminCookie = cookie;
+  const upd = await call('PUT', `/api/membres/${pauId}`, { bloquejat: true });
+  assert.equal(upd.status, 200); assert.equal(upd.body.bloquejat, 1); assert.equal(upd.body.actiu, 1);
+  assert.ok((await call('GET', '/api/membres')).body.some((m) => m.id === pauId)); // continua sent membre actiu
+  cookie = '';
+  const login = await call('POST', '/api/auth/login', { email: 'pau@test.cat', password: 'contrasenya1' });
+  assert.equal(login.status, 403); assert.ok(login.body.error.includes('bloquejat'));
+  cookie = adminCookie;
+  // la tècnica no pot bloquejar ni desbloquejar
+  cookie = ''; await call('POST', '/api/auth/login', { email: 'marta@test.cat', password: 'contrasenya2' });
+  const tec = await call('PUT', `/api/membres/${pauId}`, { bloquejat: false }); assert.equal(tec.body.bloquejat, 1);
+  cookie = adminCookie;
+  await call('PUT', `/api/membres/${pauId}`, { bloquejat: false });
+  cookie = ''; assert.equal((await call('POST', '/api/auth/login', { email: 'pau@test.cat', password: 'contrasenya1' })).status, 200);
+  cookie = adminCookie;
+});
+
+test('patrocinadors', async () => {
+  const adminCookie = cookie;
+  const c = await call('POST', '/api/patrocinadors', { nom: 'Forn del Poble', contacte: 'Anna', data_inici: '2026-01-01', data_fi: '2026-12-31', import_eur: '350,50' });
+  assert.equal(c.status, 201); assert.equal(c.body.import_eur, 350.5); assert.equal(c.body.vigent, true);
+  const old = await call('POST', '/api/patrocinadors', { nom: 'Antic', data_fi: '2020-01-01', import_eur: 100 }); assert.equal(old.body.vigent, false);
+  assert.equal((await call('POST', '/api/patrocinadors', { nom: '' })).status, 400);
+  assert.equal((await call('POST', '/api/patrocinadors', { nom: 'X', data_fi: 'ahir' })).status, 400);
+  const list = await call('GET', '/api/patrocinadors'); assert.equal(list.body[0].nom, 'Forn del Poble'); // els vigents primer
+  const upd = await call('PUT', `/api/patrocinadors/${c.body.id}`, { import_eur: 400 }); assert.equal(upd.body.import_eur, 400);
+  await call('DELETE', `/api/patrocinadors/${old.body.id}`);
+  assert.equal((await call('GET', '/api/patrocinadors')).body.length, 1);
+  // la tècnica (sense el permís) no hi accedeix
+  cookie = ''; await call('POST', '/api/auth/login', { email: 'marta@test.cat', password: 'contrasenya2' });
+  assert.equal((await call('GET', '/api/patrocinadors')).status, 403);
+  cookie = adminCookie;
+});
+
+test('àpat amb menús i convidats, i autocar amb data límit', async () => {
+  const adminCookie = cookie;
+  const ev = await call('POST', '/api/esdeveniments', { titol: 'Diada amb dinar', tipus: 'diada', data: '2031-05-05',
+    apat: { actiu: true, tipus: 'dinar', lloc: 'Local', preu: 15, preu_convidat: 20, limit: '2031-05-01T20:00', menus: ['basal', 'vega', 'sense_gluten'], convidats: true },
+    autocar: { actiu: true, sortida_lloc: 'Plaça Major', sortida_hora: '08:30', places: 55, limit: '2031-05-01', convidats: true } });
+  assert.equal(ev.status, 201); assert.equal(ev.body.apat.tipus, 'dinar'); assert.deepEqual(ev.body.apat.menus, ['basal', 'vega', 'sense_gluten']); assert.equal(ev.body.autocar.places, 55);
+  assert.equal(ev.body.inscripcions_resum.apat.total, 0);
+  cookie = ''; await call('POST', '/api/auth/login', { email: 'pau@test.cat', password: 'contrasenya1' });
+  const ins = await call('POST', `/api/esdeveniments/${ev.body.id}/inscripcio`, { apat_ve: true, menu: 'vega', convidats: [{ nom: 'Mare de Pau', menu: 'sense_gluten' }, { nom: 'Veí', menu: 'inexistent' }], observacions: 'al·lèrgia als fruits secs', autocar_ve: true, autocar_places: 3 });
+  assert.equal(ins.status, 200);
+  assert.equal(ins.body.inscripcio.menu, 'vega'); assert.equal(ins.body.inscripcio.convidats.length, 2); assert.equal(ins.body.inscripcio.convidats[1].menu, 'basal'); // menú invàlid → el primer
+  assert.equal(ins.body.inscripcions_resum.apat.total, 3); assert.equal(ins.body.inscripcions_resum.apat.per_menu.vega, 1); assert.equal(ins.body.inscripcions_resum.autocar.places, 3);
+  assert.equal((await call('POST', `/api/esdeveniments/${ev.body.id}/inscripcio`, { menu: 'carn' })).status, 400);
+  // els inscrits només els veu qui gestiona activitats
+  assert.equal((await call('GET', `/api/esdeveniments/${ev.body.id}/inscripcions`)).status, 403);
+  cookie = adminCookie;
+  const llista = await call('GET', `/api/esdeveniments/${ev.body.id}/inscripcions`);
+  assert.equal(llista.body.length, 1); assert.ok(llista.body[0].nom_mostrar.startsWith('Pau')); assert.equal(llista.body[0].observacions, 'al·lèrgia als fruits secs');
+  // data límit passada: els membres ja no poden canviar res, la junta sí
+  await call('PUT', `/api/esdeveniments/${ev.body.id}`, { apat: { ...ev.body.apat, limit: '2020-01-01T00:00' }, autocar: { ...ev.body.autocar, limit: '2020-01-01' } });
+  cookie = ''; await call('POST', '/api/auth/login', { email: 'pau@test.cat', password: 'contrasenya1' });
+  assert.equal((await call('POST', `/api/esdeveniments/${ev.body.id}/inscripcio`, { apat_ve: false })).status, 400);
+  assert.equal((await call('POST', `/api/esdeveniments/${ev.body.id}/inscripcio`, { autocar_ve: false })).status, 400);
+  cookie = adminCookie;
+  assert.equal((await call('POST', `/api/esdeveniments/${ev.body.id}/inscripcio`, { member_id: pauId, autocar_ve: false })).status, 200);
+  // sense àpat ni autocar no s'hi pot apuntar ningú
+  const sense = await call('POST', '/api/esdeveniments', { titol: 'Assaig normal', data: '2031-05-06' });
+  assert.equal((await call('POST', `/api/esdeveniments/${sense.body.id}/inscripcio`, { apat_ve: true })).status, 400);
+});

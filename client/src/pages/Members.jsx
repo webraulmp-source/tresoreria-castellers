@@ -27,7 +27,7 @@ export default function MembersPage() {
           <Link key={x.id} to={`/membres/${x.id}`} className="list-item">
             <Avatar name={x.nom_mostrar} />
             <div className="grow" style={{ minWidth: 0 }}>
-              <div className="title">{x.nom} {x.cognoms}{x.malnom && <span className="muted" style={{ fontWeight: 400 }}> «{x.malnom}»</span>}{!x.actiu ? <Pill type="bad">baixa</Pill> : null}</div>
+              <div className="title">{x.nom} {x.cognoms}{x.malnom && <span className="muted" style={{ fontWeight: 400 }}> «{x.malnom}»</span>}{!x.actiu ? <Pill type="bad">baixa</Pill> : null}{x.bloquejat ? <Pill type="bad">bloquejat</Pill> : null}</div>
               <div className="tiny muted">{[x.posicio_tronc, ...(x.posicions_pinya || [])].filter(Boolean).join(', ') || '—'}{x.es_canalla ? ' · canalla' : ''}</div>
             </div>
             {x.rol !== 'casteller' && <Pill type="primary">{nomRol(status.rols, x.rol)}</Pill>}

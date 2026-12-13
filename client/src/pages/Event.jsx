@@ -5,6 +5,7 @@ import { useAuth, canManageEvents, canManagePinyes, canSend } from '../App.jsx';
 import { Spinner, Alert, useLoad, Modal, Avatar, Pill, Tabs, Textarea, Select, useToast, Input } from '../components/ui.jsx';
 import { Rsvp, Counts } from '../components/EventCard.jsx';
 
+const APAT_NOM = { esmorzar: 'Esmorzar', dinar: 'Dinar', berenar: 'Berenar', sopar: 'Sopar' };
 const ESTAT = { previst: ['Previst', ''], descarregat: ['Descarregat', 'ok'], carregat: ['Carregat', 'warn'], intent: ['Intent', 'bad'], intent_desmuntat: ['Intent desmuntat', 'bad'] };
 
 export default function EventPage() {
@@ -86,7 +87,8 @@ export default function EventPage() {
     try { const c = await api.post(`/esdeveniments/${e.id}/castells`, { copia_de: copia }); setCopia(''); ev.reload(); nav(`/esdeveniments/${e.id}/pinyes/${c.id}`); } catch (er) { toast(er.message); }
   };
 
-  const tabs = [['info', 'Informació'], ['assistencia', `Assistència (${e.assistencia.si})`], ['castells', e.tipus === 'assaig' ? `Pissarra${e.castells.length ? ` (${e.castells.length})` : ''}` : `Castells i músics${e.castells.length ? ` (${e.castells.length})` : ''}`]];
+  const tabs = [['info', 'Informació'], ['assistencia', `Assistència (${e.assistencia.si})`], ['castells', e.tipus === 'assaig' ? `Pissarra${e.castells.length ? ` (${e.castells.length})` : ''}` : `Castells i músics${e.castells.length ? ` (${e.castells.length})` : ''}`],
+    ...((e.apat || e.autocar) && staff ? [['inscripcions', `${e.apat ? APAT_NOM[e.apat.tipus] : ''}${e.apat && e.autocar ? ' i ' : ''}${e.autocar ? 'autocar' : ''} (${(e.inscripcions_resum?.apat?.total || 0) + (e.inscripcions_resum?.autocar?.places || 0)})`]] : [])];
 
   return (
     <div className="stack">
@@ -182,7 +184,9 @@ export default function EventPage() {
         </div>
       )}
 
+      {tab === 'info' && (e.apat || e.autocar) && !e.cancelat && <InscripcioCards e={e} onChange={(r) => ev.setData({ ...e, ...r })} />}
       {tab === 'assistencia' && <AttendanceTab e={e} staff={staff} reload={ev.reload} />}
+      {tab === 'inscripcions' && <InscripcionsTab e={e} />}
 
       {tab === 'castells' && (
         <div className="stack">
@@ -334,6 +338,115 @@ function AttendanceTab({ e, staff, reload }) {
               <button className={`btn sm ${m.assistencia_real === 1 ? 'ok' : 'ghost'}`} onClick={() => mark(m.member_id, m.assistencia_real === 1 ? null : true)}>Present</button>
               <button className={`btn sm ${m.assistencia_real === 0 ? 'danger' : 'ghost'}`} onClick={() => mark(m.member_id, m.assistencia_real === 0 ? null : false)}>Absent</button>
             </div>))}</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const fmtLimit = (l) => (l ? l.replace('T', ' a les ') : '');
+const limitPassat = (l) => l && new Date(l.includes('T') ? l : `${l}T23:59`) < new Date();
+const eur = (n) => `${Number(n || 0).toLocaleString('ca-ES', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} €`;
+
+/** Targetes per apuntar-se a l'àpat i a l'autocar (cada membre; i pels seus vinculats) */
+function InscripcioCards({ e, onChange }) {
+  const { user } = useAuth();
+  const toast = useToast();
+  const staff = canManageEvents(user);
+  const ins = e.inscripcio || { apat_ve: null, menu: '', convidats: [], observacions: '', autocar_ve: null, autocar_places: 1 };
+  const menus = e.menus || {};
+  const [conv, setConv] = useState(null); // edició de convidats
+  const [obs, setObs] = useState(null);
+  const send = async (patch, ok) => { try { onChange(await api.post(`/esdeveniments/${e.id}/inscripcio`, patch)); if (ok) toast(ok); } catch (er) { toast(er.message); } };
+  const r = e.inscripcions_resum || {};
+  return (
+    <>
+      {e.apat && (() => { const a = e.apat; const tancat = !staff && limitPassat(a.limit); const ve = !!ins.apat_ve; return (
+        <div className="card">
+          <div className="row between"><h3>🍽️ {APAT_NOM[a.tipus]}{a.hora ? ` a les ${a.hora}` : ''}{a.lloc ? ` · ${a.lloc}` : ''}</h3><Pill>{r.apat?.total || 0} apuntats</Pill></div>
+          <div className="small muted">{[a.preu ? `Preu: ${eur(a.preu)}${a.convidats && a.preu_convidat && a.preu_convidat !== a.preu ? ` (convidats ${eur(a.preu_convidat)})` : ''}` : '', a.limit ? `Apunta't abans del ${fmtLimit(a.limit)}` : '', a.notes].filter(Boolean).join(' · ')}</div>
+          {tancat && <div className="alert warn mt">El termini per apuntar-se ha acabat. Si cal, parla amb la junta.</div>}
+          <div className="rsvp mt">
+            <button className={`si ${ins.apat_ve === 1 || ins.apat_ve === true ? 'active' : ''}`} disabled={tancat} onClick={() => send({ apat_ve: true, menu: ins.menu || a.menus[0] }, 'Apuntat/da!')}>✓ Hi vinc</button>
+            <button className={`no ${ins.apat_ve === 0 || ins.apat_ve === false ? 'active' : ''}`} disabled={tancat} onClick={() => send({ apat_ve: false }, 'Apuntat que no hi vindràs')}>✕ No hi vinc</button>
+          </div>
+          {ve && (
+            <div className="stack mt" style={{ gap: '.5rem' }}>
+              <div className="field"><label>El meu menú</label><div className="row">{a.menus.map((k) => <button type="button" key={k} className={`chip ${(ins.menu || a.menus[0]) === k ? 'active' : ''}`} disabled={tancat} onClick={() => send({ menu: k })}>{menus[k] || k}</button>)}</div></div>
+              {a.convidats && (
+                <div className="field"><label>Convidats de fora de la colla</label>
+                  {conv === null ? (
+                    <div className="small">{(ins.convidats || []).length ? <ul style={{ margin: '0 0 .3rem 1rem', padding: 0 }}>{ins.convidats.map((c, i) => <li key={i}>{c.nom} <span className="muted">· {menus[c.menu] || c.menu}</span></li>)}</ul> : <div className="muted">Cap convidat.</div>}
+                      {!tancat && <a href="#" onClick={(ev2) => { ev2.preventDefault(); setConv((ins.convidats || []).length ? ins.convidats.map((c) => ({ ...c })) : [{ nom: '', menu: a.menus[0] }]); }}>{(ins.convidats || []).length ? 'Canvia els convidats' : '+ Afegeix un convidat'}</a>}</div>
+                  ) : (
+                    <div className="stack" style={{ gap: '.3rem' }}>
+                      {conv.map((c, i) => <div key={i} className="row" style={{ flexWrap: 'nowrap' }}><input value={c.nom} placeholder="Nom" onChange={(ev2) => setConv(conv.map((x, j) => (j === i ? { ...x, nom: ev2.target.value } : x)))} style={{ flex: 1, minWidth: 0, padding: '.45rem', border: '1px solid var(--line)', borderRadius: 8 }} /><select value={c.menu || a.menus[0]} onChange={(ev2) => setConv(conv.map((x, j) => (j === i ? { ...x, menu: ev2.target.value } : x)))} style={{ padding: '.45rem', border: '1px solid var(--line)', borderRadius: 8 }}>{a.menus.map((k) => <option key={k} value={k}>{menus[k] || k}</option>)}</select><button type="button" className="btn sm ghost" onClick={() => setConv(conv.filter((_, j) => j !== i))}>✕</button></div>)}
+                      <div className="row"><button type="button" className="chip" onClick={() => setConv([...conv, { nom: '', menu: a.menus[0] }])}>+ Un altre</button><span className="grow" /><button type="button" className="btn sm" onClick={async () => { await send({ convidats: conv.filter((c) => c.nom.trim()) }, 'Convidats desats'); setConv(null); }}>Desa</button><button type="button" className="btn sm ghost" onClick={() => setConv(null)}>Cancel·la</button></div>
+                    </div>
+                  )}
+                </div>
+              )}
+              <div className="small">{obs === null
+                ? <>{ins.observacions ? <>💬 {ins.observacions} · </> : null}{!tancat && <a href="#" onClick={(ev2) => { ev2.preventDefault(); setObs(ins.observacions || ''); }}>{ins.observacions ? 'Edita les observacions' : 'Al·lèrgies o observacions'}</a>}</>
+                : <div className="row" style={{ flexWrap: 'nowrap' }}><input value={obs} onChange={(ev2) => setObs(ev2.target.value)} placeholder="Al·lèrgia als fruits secs, cadira per a nadó…" style={{ flex: 1, padding: '.45rem', border: '1px solid var(--line)', borderRadius: 8 }} /><button className="btn sm" onClick={async () => { await send({ observacions: obs }, 'Desat'); setObs(null); }}>Desa</button></div>}</div>
+              {a.preu > 0 && <div className="tiny muted">Total: {eur(a.preu + (ins.convidats || []).length * (a.preu_convidat ?? a.preu))}</div>}
+            </div>
+          )}
+        </div>); })()}
+      {e.autocar && (() => { const a = e.autocar; const tancat = !staff && limitPassat(a.limit); const ve = !!ins.autocar_ve; const ple = a.places > 0 && (r.autocar?.places || 0) >= a.places && !ve; return (
+        <div className="card">
+          <div className="row between"><h3>🚌 Autocar{a.sortida_hora ? ` a les ${a.sortida_hora}` : ''}{a.sortida_lloc ? ` des de ${a.sortida_lloc}` : ''}</h3><Pill type={a.places > 0 && (r.autocar?.places || 0) >= a.places ? 'warn' : ''}>{r.autocar?.places || 0}{a.places > 0 ? `/${a.places}` : ''} places</Pill></div>
+          <div className="small muted">{[a.tornada_hora ? `Tornada a les ${a.tornada_hora}` : '', a.preu ? `Preu per plaça: ${eur(a.preu)}` : '', a.limit ? `Apunta't abans del ${fmtLimit(a.limit)}` : '', a.notes].filter(Boolean).join(' · ')}</div>
+          {tancat && <div className="alert warn mt">El termini per apuntar-se a l'autocar ha acabat.</div>}
+          {ple && <div className="alert warn mt">L'autocar és ple. Parla amb la junta per si queda alguna plaça.</div>}
+          <div className="rsvp mt">
+            <button className={`si ${ins.autocar_ve === 1 || ins.autocar_ve === true ? 'active' : ''}`} disabled={tancat || ple} onClick={() => send({ autocar_ve: true, autocar_places: ins.autocar_places || 1 }, 'Plaça reservada')}>✓ Hi vaig</button>
+            <button className={`no ${ins.autocar_ve === 0 || ins.autocar_ve === false ? 'active' : ''}`} disabled={tancat} onClick={() => send({ autocar_ve: false }, 'Apuntat que no vas amb autocar')}>✕ No hi vaig</button>
+          </div>
+          {ve && a.convidats && <div className="row mt small"><span>Places (tu i els teus acompanyants):</span><button className="chip" disabled={tancat || (ins.autocar_places || 1) <= 1} onClick={() => send({ autocar_places: (ins.autocar_places || 1) - 1 })}>−</button><b>{ins.autocar_places || 1}</b><button className="chip" disabled={tancat} onClick={() => send({ autocar_places: (ins.autocar_places || 1) + 1 })}>+</button></div>}
+        </div>); })()}
+    </>
+  );
+}
+
+/** Llista d'inscrits a l'àpat i l'autocar, per a qui gestiona l'activitat, amb descàrrega CSV */
+function InscripcionsTab({ e }) {
+  const list = useLoad(() => api.get(`/esdeveniments/${e.id}/inscripcions`), [e.id, e.inscripcions_resum]);
+  const menus = e.menus || {};
+  const rows = list.data || [];
+  const apat = rows.filter((r) => r.apat_ve);
+  const bus = rows.filter((r) => r.autocar_ve);
+  const perMenu = e.inscripcions_resum?.apat?.per_menu || {};
+  const csv = () => {
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const lines = [['Nom', 'Telèfon', 'Àpat', 'Menú', 'Convidats', 'Observacions', 'Autocar', 'Places'].map(esc).join(';')];
+    for (const r of rows) lines.push([r.nom_mostrar, r.telefon, r.apat_ve ? 'sí' : r.apat_ve === 0 ? 'no' : '', r.apat_ve ? (menus[r.menu] || r.menu || menus.basal) : '', (r.convidats || []).map((c) => `${c.nom} (${menus[c.menu] || c.menu})`).join(', '), r.observacions, r.autocar_ve ? 'sí' : r.autocar_ve === 0 ? 'no' : '', r.autocar_ve ? r.autocar_places || 1 : ''].map(esc).join(';'));
+    const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `inscripcions-${e.data}.csv`; a.click();
+  };
+  if (list.loading) return <Spinner />;
+  return (
+    <div className="stack">
+      <div className="row"><span className="grow" /><button className="btn sm secondary" onClick={csv} disabled={!rows.length}>Descarrega CSV</button></div>
+      {e.apat && (
+        <div className="card">
+          <div className="row between"><h3>🍽️ {APAT_NOM[e.apat.tipus]}</h3><Pill type="ok">{e.inscripcions_resum?.apat?.total || 0} comensals</Pill></div>
+          <div className="row small" style={{ gap: '.3rem' }}>{Object.entries(perMenu).map(([k, n]) => <span key={k} className="pill">{menus[k] || k}: <b>{n}</b></span>)}<span className="muted">· {e.inscripcions_resum?.apat?.persones || 0} membres + {e.inscripcions_resum?.apat?.convidats || 0} convidats{e.apat.preu ? ` · ${eur((e.inscripcions_resum?.apat?.persones || 0) * e.apat.preu + (e.inscripcions_resum?.apat?.convidats || 0) * (e.apat.preu_convidat ?? e.apat.preu))}` : ''}</span></div>
+          <div className="list mt">
+            {apat.map((r) => <div key={r.member_id} className="list-item"><Avatar name={r.nom_mostrar} /><div className="grow"><div className="title">{r.nom_mostrar} <span className="tiny muted">{menus[r.menu] || r.menu || menus.basal}</span></div>{(r.convidats || []).length > 0 && <div className="tiny">+ {r.convidats.map((c) => `${c.nom} (${menus[c.menu] || c.menu})`).join(', ')}</div>}{r.observacions && <div className="tiny" style={{ color: 'var(--warn)' }}>💬 {r.observacions}</div>}</div><Pill>{1 + (r.convidats || []).length}</Pill></div>)}
+            {apat.length === 0 && <div className="empty">Encara no s'hi ha apuntat ningú.</div>}
+          </div>
+          {rows.some((r) => r.apat_ve === 0) && <div className="tiny muted mt">No hi van: {rows.filter((r) => r.apat_ve === 0).map((r) => r.nom_mostrar).join(', ')}</div>}
+        </div>
+      )}
+      {e.autocar && (
+        <div className="card">
+          <div className="row between"><h3>🚌 Autocar</h3><Pill type={e.autocar.places > 0 && (e.inscripcions_resum?.autocar?.places || 0) >= e.autocar.places ? 'warn' : 'ok'}>{e.inscripcions_resum?.autocar?.places || 0}{e.autocar.places > 0 ? `/${e.autocar.places}` : ''} places</Pill></div>
+          <div className="list mt">
+            {bus.map((r) => <div key={r.member_id} className="list-item"><Avatar name={r.nom_mostrar} /><div className="grow"><div className="title">{r.nom_mostrar}</div>{r.telefon && <div className="tiny muted">{r.telefon}</div>}</div><Pill>{r.autocar_places || 1} {r.autocar_places > 1 ? 'places' : 'plaça'}</Pill></div>)}
+            {bus.length === 0 && <div className="empty">Encara no s'hi ha apuntat ningú.</div>}
+          </div>
+          {rows.some((r) => r.autocar_ve === 0) && <div className="tiny muted mt">No hi van: {rows.filter((r) => r.autocar_ve === 0).map((r) => r.nom_mostrar).join(', ')}</div>}
         </div>
       )}
     </div>

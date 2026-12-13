@@ -54,6 +54,7 @@ export async function notify({ memberIds, tipus, titol, cos, url = '', force = f
   const ev = event ? { event_id: event.id, event_titol: event.titol, event_tipus: event.tipus, event_data: event.data, event_hora: event.hora_inici || '', event_lloc: event.lloc || '' } : {};
 
   for (const m of members) {
+    if (m.bloquejat) continue; // sense accés a l'app: tampoc avisos
     const prefs = prefsOf(m);
     // Safata d'entrada dins l'app: sempre
     await insertLog({ member_id: m.id, canal: 'app', tipus, titol, cos, url, estat: 'enviat', error: '', ...ev });

@@ -16,6 +16,7 @@ export const PERMISOS = [
   ['gestionar_membres', 'Gestionar membres', 'Alta i baixa de membres, rols, invitacions, comptes vinculats i exportació.'],
   ['enviar_missatges', 'Enviar missatges a la colla', 'Missatges generals i grups d\'avisos.'],
   ['veure_estadistiques', 'Veure estadístiques', 'Assistència per membre i temporada i els comptadors de l\'inici.'],
+  ['gestionar_patrocinadors', 'Gestionar els patrocinadors', 'Empreses que patrocinen la colla, període de validesa i import.'],
   ['veure_registre', 'Veure els registres', 'Què s\'ha enviat a qui i per quin canal, i el registre de canvis (qui ha fet què).'],
 ];
 export const PERMIS_IDS = PERMISOS.map((p) => p[0]);
@@ -27,7 +28,7 @@ export const ROLS_BASE = [
   { id: 'casteller', nom: 'Casteller/a', fix: true },
 ];
 export const PERMISOS_DEFECTE = {
-  junta: ['veure_membres', 'veure_llista_assistents', 'veure_tronc', 'veure_dades_personals', 'gestionar_activitats', 'gestionar_membres', 'enviar_missatges', 'veure_estadistiques', 'veure_registre'],
+  junta: ['veure_membres', 'gestionar_patrocinadors', 'veure_llista_assistents', 'veure_tronc', 'veure_dades_personals', 'gestionar_activitats', 'gestionar_membres', 'enviar_missatges', 'veure_estadistiques', 'veure_registre'],
   tecnica: ['veure_membres', 'veure_llista_assistents', 'veure_tronc', 'veure_dades_personals', 'gestionar_activitats', 'gestionar_pinyes', 'assignar_posicions', 'enviar_missatges', 'veure_estadistiques'],
   casteller: ['veure_membres', 'veure_llista_assistents'],
 };

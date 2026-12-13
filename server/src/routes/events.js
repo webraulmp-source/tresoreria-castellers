@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { getSetting, eventById, listEvents, temporades, createEvent, updateEvent, deleteEvent, deleteSerieFrom, eventExistsOn,
   attendanceOf, attendanceByEvent, upsertAttendance, attendanceSummary, listMembers, membersMap,
   castellsByEvent, castellById, createCastell, updateCastell, deleteCastell, savePositions, newPosition, castellWithMembers,
+  MENUS, inscripcioOf, inscripcionsByEvent, upsertInscripcio,
   templateById, templateByNom, activeMemberIds, tramById, groupById, groupMembers, canActFor, disponibilitat, INSTRUMENTS, TRAM_PREFIX } from '../data.js';
 import { requireAuth, requirePerm, can, canManageEvents, canManagePinyes, canSeeTronc } from '../auth.js';
 import { str, bool, intOrNull, todayStr, addDays, fmtDataLlarga, nomMostrar, token } from '../util.js';
@@ -15,7 +16,23 @@ const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 
 export const TIPUS = Object.keys(TIPUS_LABEL);
 const FIELDS = ['titol', 'tipus', 'data', 'hora_inici', 'hora_fi', 'lloc', 'adreca', 'poblacio', 'descripcio', 'convocatoria_hora', 'convocatoria_lloc',
-  'transport', 'castells_previstos', 'temporada', 'assistencia_oberta', 'limit_confirmacio', 'visible', 'cancelat', 'maps_url'];
+  'transport', 'castells_previstos', 'temporada', 'assistencia_oberta', 'limit_confirmacio', 'visible', 'cancelat', 'maps_url', 'apat', 'autocar'];
+const TIPUS_APAT = ['esmorzar', 'dinar', 'berenar', 'sopar'];
+const dataHoraOk = (v) => !v || /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(v);
+const num = (v) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : 0; };
+/** Configuració de l'àpat (dinar, sopar…) d'una activitat */
+function sanitizeApat(a) {
+  if (!a || typeof a !== 'object' || !bool(a.actiu)) return null;
+  const limit = str(a.limit); if (!dataHoraOk(limit)) throw new Error('Data límit de l\'àpat no vàlida');
+  const menus = (Array.isArray(a.menus) ? a.menus : []).map(String).filter((m) => m in MENUS);
+  return { actiu: 1, tipus: TIPUS_APAT.includes(a.tipus) ? a.tipus : 'dinar', lloc: str(a.lloc).slice(0, 200), hora: str(a.hora).slice(0, 5), preu: num(a.preu), preu_convidat: num(a.preu_convidat ?? a.preu), limit, menus: menus.length ? menus : Object.keys(MENUS), convidats: bool(a.convidats ?? true), notes: str(a.notes).slice(0, 1000) };
+}
+/** Configuració del desplaçament en autocar */
+function sanitizeAutocar(a) {
+  if (!a || typeof a !== 'object' || !bool(a.actiu)) return null;
+  const limit = str(a.limit); if (!dataHoraOk(limit)) throw new Error('Data límit de l\'autocar no vàlida');
+  return { actiu: 1, sortida_lloc: str(a.sortida_lloc).slice(0, 200), sortida_hora: str(a.sortida_hora).slice(0, 5), tornada_hora: str(a.tornada_hora).slice(0, 5), places: intOrNull(a.places) || 0, preu: num(a.preu), limit, convidats: bool(a.convidats ?? true), notes: str(a.notes).slice(0, 1000) };
+}
 
 function sanitize(body) {
   const out = {};
@@ -27,6 +44,8 @@ function sanitize(body) {
     else if (k === 'data') { v = str(v); if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error('Data no vàlida'); }
     else if (k === 'limit_confirmacio') v = str(v) || null;
     else if (k === 'maps_url') { v = str(v); if (v && !/^https?:\/\//i.test(v)) throw new Error('L\'enllaç de Google Maps ha de començar per http'); }
+    else if (k === 'apat') v = sanitizeApat(v);
+    else if (k === 'autocar') v = sanitizeAutocar(v);
     else v = str(v);
     out[k] = v;
   }
@@ -60,8 +79,25 @@ async function withSummary(ev, userId, user = null) {
     castells: castells.map((c) => ({ id: c.id, nom: c.nom, ordre: c.ordre, estat: c.estat, hora: c.hora || '', neta: c.neta || 0, publicat: esPublicat(c) ? 1 : 0 })),
     les_meves_posicions: myPos,
     musics: await musicsAmbNoms(ev, att),
+    ...(ev.apat || ev.autocar ? await inscripcionsResum(ev, userId) : {}),
   };
 }
+/** La inscripció pròpia (i dels vinculats) a l'àpat i l'autocar, més els totals */
+async function inscripcionsResum(ev, userId) {
+  const totes = await inscripcionsByEvent(ev.id);
+  const actius = new Set((await listMembers()).map((m) => m.id));
+  const valides = totes.filter((i) => actius.has(i.member_id));
+  const perMenu = {};
+  let persones = 0, convidats = 0, places = 0;
+  for (const i of valides) {
+    if (ev.apat && i.apat_ve) { persones++; perMenu[i.menu || 'basal'] = (perMenu[i.menu || 'basal'] || 0) + 1; for (const c of i.convidats || []) { convidats++; perMenu[c.menu || 'basal'] = (perMenu[c.menu || 'basal'] || 0) + 1; } }
+    if (ev.autocar && i.autocar_ve) places += i.autocar_places || 1;
+  }
+  const meva = totes.find((i) => i.member_id === userId) || null;
+  return { inscripcio: meva && { apat_ve: meva.apat_ve, menu: meva.menu, convidats: meva.convidats || [], observacions: meva.observacions || '', autocar_ve: meva.autocar_ve, autocar_places: meva.autocar_places || 1 },
+    inscripcions_resum: { apat: ev.apat ? { persones, convidats, total: persones + convidats, per_menu: perMenu } : null, autocar: ev.autocar ? { places, capacitat: ev.autocar.places || 0 } : null }, menus: MENUS };
+}
+const passatLimit = (limit) => limit && `${todayStr()}T${ara()}` > (limit.includes('T') ? limit : `${limit}T23:59`);
 /** Músics de l'activitat amb noms i disponibilitat */
 async function musicsAmbNoms(ev, att) {
   const m = ev.musics || {};
@@ -252,6 +288,45 @@ eventsRouter.post('/:id/arribada', wrap(async (req, res) => {
   await upsertAttendance(ev, memberId, { resposta: cur?.resposta || 'si', assistencia_real: hora ? 1 : null, hora_arribada: hora });
   res.locals.audit = { accio: hora ? 'Ha confirmat l\'arribada' : 'Ha desfet la confirmació d\'arribada', detall: hora || '', event: ev, target_id: memberId === req.user.id ? '' : memberId };
   res.json(await withSummary(ev, req.user.id, req.user));
+}));
+
+// ── Àpat i autocar ─────────────────────────────────────────
+/** Apuntar-se (o un vinculat) a l'àpat i/o l'autocar: { member_id?, apat_ve, menu, convidats:[{nom, menu}], observacions, autocar_ve, autocar_places } */
+eventsRouter.post('/:id/inscripcio', wrap(async (req, res) => {
+  const ev = await loadEvent(req, res); if (!ev) return;
+  if (!ev.apat && !ev.autocar) return res.status(400).json({ error: 'Aquesta activitat no té àpat ni autocar' });
+  const staff = canManageEvents(req.user);
+  const memberId = req.body.member_id ? String(req.body.member_id) : req.user.id;
+  if (!staff && !(await canActFor(req.user.id, memberId))) return res.status(403).json({ error: 'No pots apuntar aquesta persona' });
+  if (ev.cancelat) return res.status(400).json({ error: 'L\'activitat està cancel·lada' });
+  const b = req.body || {}; const patch = {}; const detall = [];
+  if (ev.apat && ('apat_ve' in b || 'menu' in b || 'convidats' in b || 'observacions' in b)) {
+    if (!staff && passatLimit(ev.apat.limit)) return res.status(400).json({ error: `El termini per apuntar-se ${ev.apat.tipus === 'sopar' ? 'al sopar' : 'al dinar'} ha acabat` });
+    if ('apat_ve' in b) patch.apat_ve = b.apat_ve === null ? null : bool(b.apat_ve);
+    if ('menu' in b) { const m = str(b.menu); if (m && !ev.apat.menus.includes(m)) return res.status(400).json({ error: 'Menú no vàlid' }); patch.menu = m; }
+    if ('convidats' in b) {
+      if (!ev.apat.convidats && Array.isArray(b.convidats) && b.convidats.length) return res.status(400).json({ error: 'En aquesta activitat no es poden portar convidats' });
+      patch.convidats = (Array.isArray(b.convidats) ? b.convidats : []).slice(0, 20).map((c) => ({ nom: str(c?.nom).slice(0, 80), menu: ev.apat.menus.includes(str(c?.menu)) ? str(c.menu) : ev.apat.menus[0] })).filter((c) => c.nom);
+    }
+    if ('observacions' in b) patch.observacions = str(b.observacions).slice(0, 500);
+    detall.push(patch.apat_ve === 0 ? 'no ve a l\'àpat' : patch.apat_ve ? `àpat${patch.menu ? ` (${MENUS[patch.menu] || patch.menu})` : ''}${patch.convidats?.length ? ` + ${patch.convidats.length} convidats` : ''}` : '');
+  }
+  if (ev.autocar && ('autocar_ve' in b || 'autocar_places' in b)) {
+    if (!staff && passatLimit(ev.autocar.limit)) return res.status(400).json({ error: 'El termini per apuntar-se a l\'autocar ha acabat' });
+    if ('autocar_ve' in b) patch.autocar_ve = b.autocar_ve === null ? null : bool(b.autocar_ve);
+    if ('autocar_places' in b) { const n = Math.max(1, Math.min(20, intOrNull(b.autocar_places) || 1)); if (n > 1 && !ev.autocar.convidats) return res.status(400).json({ error: 'En aquest autocar no es poden reservar places per a convidats' }); patch.autocar_places = n; }
+    detall.push(patch.autocar_ve === 0 ? 'no va amb autocar' : patch.autocar_ve ? `autocar${patch.autocar_places > 1 ? ` (${patch.autocar_places} places)` : ''}` : '');
+  }
+  await upsertInscripcio(ev, memberId, patch);
+  res.locals.audit = { accio: memberId === req.user.id ? 'S\'ha apuntat a l\'àpat o l\'autocar' : 'Ha apuntat un altre membre a l\'àpat o l\'autocar', detall: detall.filter(Boolean).join(' · '), event: ev, target_id: memberId === req.user.id ? '' : memberId };
+  res.json(await withSummary(ev, req.user.id, req.user));
+}));
+/** Llista d'inscrits amb menús i convidats (qui gestiona activitats) */
+eventsRouter.get('/:id/inscripcions', requirePerm('gestionar_activitats'), wrap(async (req, res) => {
+  const ev = await loadEvent(req, res); if (!ev) return;
+  const rows = await inscripcionsByEvent(ev.id);
+  const members = await membersMap(rows.map((r) => r.member_id));
+  res.json(rows.filter((r) => members.get(r.member_id)?.actiu).map((r) => { const m = members.get(r.member_id); return { ...r, nom_mostrar: nomMostrar(m), telefon: m.telefon || '', es_canalla: m.es_canalla }; }).sort((a, b) => a.nom_mostrar.localeCompare(b.nom_mostrar, 'ca')));
 }));
 
 /** Passar llista: { member_id, present: true|false|null, hora? } o { llista: [{member_id, present}] } */
