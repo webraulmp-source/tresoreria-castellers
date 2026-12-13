@@ -3,7 +3,7 @@ import { getSetting, eventById, listEvents, temporades, createEvent, updateEvent
   attendanceOf, attendanceByEvent, upsertAttendance, attendanceSummary, listMembers, membersMap,
   castellsByEvent, castellById, createCastell, updateCastell, deleteCastell, savePositions, newPosition, castellWithMembers,
   templateById, templateByNom, activeMemberIds, tramById, groupById, canActFor, disponibilitat, TRAM_PREFIX } from '../data.js';
-import { requireAuth, requireRole, canManageEvents, isStaff } from '../auth.js';
+import { requireAuth, requirePerm, can, canManageEvents, canManagePinyes, canSeeTronc } from '../auth.js';
 import { str, bool, intOrNull, todayStr, addDays, fmtDataLlarga, nomMostrar, token } from '../util.js';
 import { notify } from '../services/notify.js';
 import { TIPUS_LABEL, buildCalendar } from '../services/ics.js';
@@ -57,13 +57,13 @@ async function withSummary(ev, userId) {
 }
 async function loadEvent(req, res) {
   const ev = await eventById(req.params.id);
-  if (!ev || (!ev.visible && !isStaff(req.user))) { res.status(404).json({ error: 'Activitat no trobada' }); return null; }
+  if (!ev || (!ev.visible && !canManageEvents(req.user))) { res.status(404).json({ error: 'Activitat no trobada' }); return null; }
   return ev;
 }
 /** Propietari d'un castell: una activitat o un tram de castells oficials ('tram:<id>', només tècnica) */
 async function loadOwner(req, res) {
   if (req.params.id.startsWith(TRAM_PREFIX)) {
-    if (!['admin', 'tecnica'].includes(req.user.rol)) { res.status(403).json({ error: 'No tens permisos per fer això' }); return null; }
+    if (!canManagePinyes(req.user)) { res.status(403).json({ error: 'No tens permisos per fer això' }); return null; }
     const t = await tramById(req.params.id.slice(TRAM_PREFIX.length));
     if (!t) { res.status(404).json({ error: 'Tram no trobat' }); return null; }
     return { id: TRAM_PREFIX + t.id, titol: t.nom, data: '', temporada: t.nom, visible: 1, cancelat: 0, isTram: true };
@@ -75,7 +75,7 @@ async function loadOwner(req, res) {
 
 /** Llista d'esdeveniments. ?from=YYYY-MM-DD&to=YYYY-MM-DD&tipus=assaig&temporada=2026&upcoming=1 */
 eventsRouter.get('/', wrap(async (req, res) => {
-  const rows = await listEvents({ from: req.query.from, to: req.query.to, tipus: TIPUS.includes(req.query.tipus) ? req.query.tipus : null, temporada: req.query.temporada, upcoming: req.query.upcoming === '1', visibleOnly: !isStaff(req.user), limit: Math.min(500, Number(req.query.limit) || 500) });
+  const rows = await listEvents({ from: req.query.from, to: req.query.to, tipus: TIPUS.includes(req.query.tipus) ? req.query.tipus : null, temporada: req.query.temporada, upcoming: req.query.upcoming === '1', visibleOnly: !canManageEvents(req.user), limit: Math.min(500, Number(req.query.limit) || 500) });
   res.json(await Promise.all(rows.map((ev) => withSummary(ev, req.user.id))));
 }));
 
@@ -84,8 +84,8 @@ eventsRouter.get('/temporades', wrap(async (req, res) => res.json(await temporad
 eventsRouter.get('/:id', wrap(async (req, res) => {
   const ev = await loadEvent(req, res); if (!ev) return;
   const out = await withSummary(ev, req.user.id);
-  const staff = isStaff(req.user);
-  if (staff || await getSetting('llista_assistents_visible', true)) {
+  const staff = canManageEvents(req.user);
+  if (staff || can(req.user, 'veure_llista_assistents')) {
     const att = await attendanceByEvent(ev.id);
     const members = await membersMap(att.map((a) => a.member_id));
     out.respostes = att.filter((a) => members.get(a.member_id)?.actiu).map((a) => {
@@ -102,7 +102,7 @@ eventsRouter.get('/:id', wrap(async (req, res) => {
   res.json(out);
 }));
 
-eventsRouter.post('/', requireRole('admin', 'junta', 'tecnica'), wrap(async (req, res) => {
+eventsRouter.post('/', requirePerm('gestionar_activitats'), wrap(async (req, res) => {
   let data;
   try { data = sanitize(req.body || {}); } catch (e) { return res.status(400).json({ error: e.message }); }
   if (!data.titol || !data.data) return res.status(400).json({ error: 'El títol i la data són obligatoris' });
@@ -115,7 +115,7 @@ eventsRouter.post('/', requireRole('admin', 'junta', 'tecnica'), wrap(async (req
 }));
 
 /** Crea assaigs recurrents: { titol, dies:[2,5], hora_inici, hora_fi, lloc, from, to } */
-eventsRouter.post('/recurrent', requireRole('admin', 'junta', 'tecnica'), wrap(async (req, res) => {
+eventsRouter.post('/recurrent', requirePerm('gestionar_activitats'), wrap(async (req, res) => {
   const b = req.body || {};
   const dies = (Array.isArray(b.dies) ? b.dies : []).map(Number).filter((d) => d >= 0 && d <= 6);
   if (!dies.length || !b.from || !b.to) return res.status(400).json({ error: 'Cal indicar els dies de la setmana i el període' });
@@ -131,7 +131,7 @@ eventsRouter.post('/recurrent', requireRole('admin', 'junta', 'tecnica'), wrap(a
   res.status(201).json({ creats: n, serie_id: serie });
 }));
 
-eventsRouter.put('/:id', requireRole('admin', 'junta', 'tecnica'), wrap(async (req, res) => {
+eventsRouter.put('/:id', requirePerm('gestionar_activitats'), wrap(async (req, res) => {
   const ev = await eventById(req.params.id);
   if (!ev) return res.status(404).json({ error: 'Activitat no trobada' });
   let data;
@@ -149,7 +149,7 @@ eventsRouter.put('/:id', requireRole('admin', 'junta', 'tecnica'), wrap(async (r
   res.json(await withSummary(fresh, req.user.id));
 }));
 
-eventsRouter.delete('/:id', requireRole('admin', 'junta', 'tecnica'), wrap(async (req, res) => {
+eventsRouter.delete('/:id', requirePerm('gestionar_activitats'), wrap(async (req, res) => {
   const ev = await eventById(req.params.id);
   if (!ev) return res.status(404).json({ error: 'Activitat no trobada' });
   if (req.query.serie === '1' && ev.serie_id) await deleteSerieFrom(ev.serie_id, ev.data); else await deleteEvent(ev.id);
@@ -166,7 +166,7 @@ eventsRouter.get('/:id/ics', wrap(async (req, res) => {
 }));
 
 /** Enviar un missatge als membres relacionats amb l'activitat */
-eventsRouter.post('/:id/missatge', requireRole('admin', 'junta', 'tecnica'), wrap(async (req, res) => {
+eventsRouter.post('/:id/missatge', requirePerm('gestionar_activitats'), wrap(async (req, res) => {
   const ev = await eventById(req.params.id);
   if (!ev) return res.status(404).json({ error: 'Activitat no trobada' });
   const { destinataris = 'tots', titol, cos, grup_id } = req.body || {};
@@ -216,7 +216,7 @@ eventsRouter.post('/:id/arribada', wrap(async (req, res) => {
 }));
 
 /** Passar llista: { member_id, present: true|false|null, hora? } o { llista: [{member_id, present}] } */
-eventsRouter.post('/:id/passar-llista', requireRole('admin', 'junta', 'tecnica'), wrap(async (req, res) => {
+eventsRouter.post('/:id/passar-llista', requirePerm('gestionar_activitats'), wrap(async (req, res) => {
   const ev = await eventById(req.params.id);
   if (!ev) return res.status(404).json({ error: 'Activitat no trobada' });
   const items = Array.isArray(req.body.llista) ? req.body.llista : [req.body];
@@ -248,7 +248,7 @@ async function ambDisponibilitat(c, ownerId) {
 const outCastell = async (c, ownerId = c.event_id) => { const w = await castellWithMembers(c); return w && { ...(await ambDisponibilitat({ ...w, descripcio: descripcioCastell(w.nom) }, ownerId)), member_ids: undefined }; };
 /** Els castellers veuen la pinya però no el tronc: s'amaga qui va a cada posició del tronc i del pom (tret de la seva) i els avisos de disponibilitat */
 function perRol(c, user) {
-  if (!c || isStaff(user)) return c;
+  if (!c || canSeeTronc(user)) return c;
   const posicions = c.posicions.map((p) => (['tronc', 'canalla'].includes(p.grup) && p.member_id && p.member_id !== user.id
     ? { ...p, member_id: null, member_nom: null, alcada_cm: null, alcada_espatlla_cm: null, alcada_mans_cm: null, ocult: true, disponibilitat: undefined, disponibilitat_text: undefined }
     : { ...p, disponibilitat: undefined, disponibilitat_text: undefined }));
@@ -271,11 +271,11 @@ eventsRouter.get('/:id/pissarra', wrap(async (req, res) => {
   const castells = await Promise.all((await castellsByEvent(ev.id)).map((c) => outCastell(c, ev.id)));
   castells.sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99') || a.ordre - b.ordre);
   res.json(castells.map((c) => ({ id: c.id, nom: c.nom, descripcio: c.descripcio, estat: c.estat, hora: c.hora || '', durada: c.durada || 0, neta: c.neta || 0, notes: c.notes, ordre: c.ordre,
-    total: c.posicions.length, assignats: c.posicions.filter((p) => p.member_id).length, conflictes: isStaff(req.user) ? c.conflictes : [], presents_a_lhora: c.presents_a_lhora })));
+    total: c.posicions.length, assignats: c.posicions.filter((p) => p.member_id).length, conflictes: canSeeTronc(req.user) ? c.conflictes : [], presents_a_lhora: c.presents_a_lhora })));
 }));
 
 /** Nou castell: a partir d'una plantilla (pel nom o template_id) o copiant un castell existent (copia_de), p. ex. un d'oficial */
-eventsRouter.post('/:id/castells', requireRole('admin', 'tecnica'), wrap(async (req, res) => {
+eventsRouter.post('/:id/castells', requirePerm('gestionar_pinyes'), wrap(async (req, res) => {
   const ev = await loadOwner(req, res); if (!ev) return;
   let nom = str(req.body.nom);
   let positions = null, tpl = null;
@@ -297,7 +297,7 @@ eventsRouter.post('/:id/castells', requireRole('admin', 'tecnica'), wrap(async (
   res.status(201).json(await outCastell(c, ev.id));
 }));
 
-eventsRouter.put('/:id/castells/:cid', requireRole('admin', 'tecnica'), wrap(async (req, res) => {
+eventsRouter.put('/:id/castells/:cid', requirePerm('gestionar_pinyes'), wrap(async (req, res) => {
   const c = await loadCastell(req, res); if (!c) return;
   const estat = str(req.body.estat) || c.estat;
   if (!['previst', 'descarregat', 'carregat', 'intent', 'intent_desmuntat'].includes(estat)) return res.status(400).json({ error: 'Estat no vàlid' });
@@ -321,14 +321,14 @@ eventsRouter.put('/:id/castells/:cid', requireRole('admin', 'tecnica'), wrap(asy
   res.json(await outCastell(await updateCastell(c.id, patch), req.params.id));
 }));
 
-eventsRouter.delete('/:id/castells/:cid', requireRole('admin', 'tecnica'), wrap(async (req, res) => {
+eventsRouter.delete('/:id/castells/:cid', requirePerm('gestionar_pinyes'), wrap(async (req, res) => {
   const c = await loadCastell(req, res); if (!c) return;
   await deleteCastell(c.id);
   res.json({ ok: true });
 }));
 
 /** Afegir una posició manualment */
-eventsRouter.post('/:id/castells/:cid/posicions', requireRole('admin', 'tecnica'), wrap(async (req, res) => {
+eventsRouter.post('/:id/castells/:cid/posicions', requirePerm('gestionar_pinyes'), wrap(async (req, res) => {
   const c = await loadCastell(req, res); if (!c) return;
   const nom = str(req.body.nom);
   if (!nom) return res.status(400).json({ error: 'Cal el nom de la posició' });
@@ -338,7 +338,7 @@ eventsRouter.post('/:id/castells/:cid/posicions', requireRole('admin', 'tecnica'
 }));
 
 /** Assignar/desassignar membres a posicions: { assignacions: [{position_id, member_id|null, x?, y?, nom?, eliminar?}], notificar: bool } */
-eventsRouter.put('/:id/castells/:cid/posicions', requireRole('admin', 'tecnica'), wrap(async (req, res) => {
+eventsRouter.put('/:id/castells/:cid/posicions', requirePerm('gestionar_pinyes'), wrap(async (req, res) => {
   const c = await loadCastell(req, res); if (!c) return;
   const items = Array.isArray(req.body.assignacions) ? req.body.assignacions : [];
   let pos = c.posicions.map((p) => ({ ...p }));
@@ -370,7 +370,7 @@ eventsRouter.put('/:id/castells/:cid/posicions', requireRole('admin', 'tecnica')
 }));
 
 /** Notificar a tots els assignats d'un castell la seva posició */
-eventsRouter.post('/:id/castells/:cid/notificar', requireRole('admin', 'tecnica'), wrap(async (req, res) => {
+eventsRouter.post('/:id/castells/:cid/notificar', requirePerm('gestionar_pinyes'), wrap(async (req, res) => {
   const c = await loadCastell(req, res); if (!c) return;
   if (c.event_id.startsWith(TRAM_PREFIX)) return res.status(400).json({ error: 'Els castells oficials no s\'avisen; copia\'l a una activitat' });
   const ev = await eventById(c.event_id);

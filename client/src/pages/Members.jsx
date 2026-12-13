@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, ROLS } from '../api.js';
-import { useAuth, canManageMembers, isStaff } from '../App.jsx';
+import { api, nomRol } from '../api.js';
+import { useAuth, canManageMembers } from '../App.jsx';
 import { Spinner, Alert, useLoad, Avatar, Pill } from '../components/ui.jsx';
 
 export default function MembersPage() {
-  const { user } = useAuth();
+  const { user, status } = useAuth();
   const [q, setQ] = useState('');
   const [inactius, setInactius] = useState(false);
   const m = useLoad(() => api.get(`/membres${inactius ? '?inactius=1' : ''}`), [inactius]);
@@ -29,8 +29,8 @@ export default function MembersPage() {
               <div className="title">{x.nom} {x.cognoms}{x.malnom && <span className="muted" style={{ fontWeight: 400 }}> «{x.malnom}»</span>}{!x.actiu ? <Pill type="bad">baixa</Pill> : null}</div>
               <div className="tiny muted">{[x.posicio_tronc, ...(x.posicions_pinya || [])].filter(Boolean).join(', ') || '—'}{x.es_canalla ? ' · canalla' : ''}</div>
             </div>
-            {x.rol !== 'casteller' && <Pill type="primary">{ROLS[x.rol]}</Pill>}
-            {isStaff(user) && x.te_compte === false && <Pill type="warn">sense compte</Pill>}
+            {x.rol !== 'casteller' && <Pill type="primary">{nomRol(status.rols, x.rol)}</Pill>}
+            {canManageMembers(user) && x.te_compte === false && <Pill type="warn">sense compte</Pill>}
             {x.telefon && <a className="iconbtn" style={{ color: 'var(--primary)' }} href={`tel:${x.telefon}`} onClick={(e) => e.stopPropagation()} title="Truca">📞</a>}
           </Link>
         ))}

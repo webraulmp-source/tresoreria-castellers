@@ -269,3 +269,5 @@ code.inline { background: #f0ecea; padding: .1rem .4rem; border-radius: 5px; fon
 .pos.conflicte::after { content: '!'; position: absolute; top: -6px; right: -6px; width: 16px; height: 16px; border-radius: 50%; background: var(--warn); color: #fff; font-size: 11px; line-height: 16px; text-align: center; font-weight: 800; }
 .pos.conflicte.no::after { background: var(--bad); content: '✕'; }
 @media (max-width: 600px) { .prova { flex-wrap: wrap; } .prova .hora { width: 80px; } }
+.perms th.center, .perms td.center { text-align: center; }
+.perms th { white-space: nowrap; }

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { api } from '../api.js';
-import { useAuth, isStaff } from '../App.jsx';
+import { useAuth, canSend } from '../App.jsx';
 import { Spinner, Alert, useLoad, Modal, Input, useToast, Avatar, Pill } from '../components/ui.jsx';
 
 /** Grups d'avisos: per enviar missatges només a uns quants. Els castellers no veuen de quins grups són. */
@@ -11,7 +11,7 @@ export default function GrupsPage() {
   const members = useLoad(() => api.get('/membres'));
   const [edit, setEdit] = useState(null);
   const [q, setQ] = useState('');
-  if (!isStaff(user)) return <Alert type="error">Només la junta i la tècnica gestionen els grups.</Alert>;
+  if (!canSend(user)) return <Alert type="error">No tens permís per gestionar els grups d'avisos.</Alert>;
   if (grups.loading || members.loading) return <Spinner />;
   const save = async () => {
     try {

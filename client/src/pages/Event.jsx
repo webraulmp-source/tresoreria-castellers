@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, TIPUS, fmtLong, cap, todayStr } from '../api.js';
-import { useAuth, isStaff, canManagePinyes } from '../App.jsx';
+import { useAuth, canManageEvents, canManagePinyes, canSend } from '../App.jsx';
 import { Spinner, Alert, useLoad, Modal, Avatar, Pill, Tabs, Textarea, Select, useToast, Input } from '../components/ui.jsx';
 import { Rsvp, Counts } from '../components/EventCard.jsx';
 
@@ -19,7 +19,7 @@ export default function EventPage() {
   const [msg, setMsg] = useState(null);
   const [hores, setHores] = useState(null); // { tard, abans }
   const oficials = useLoad(() => (canManagePinyes(user) ? api.get('/trams').catch(() => []) : Promise.resolve([])), []);
-  const grups = useLoad(() => (isStaff(user) ? api.get('/grups').catch(() => []) : Promise.resolve([])), []);
+  const grups = useLoad(() => (canSend(user) || canManageEvents(user) ? api.get('/grups').catch(() => []) : Promise.resolve([])), []);
   const [copia, setCopia] = useState('');
   const [newHora, setNewHora] = useState('');
   const pissarra = useLoad(() => (tab === 'castells' ? api.get(`/esdeveniments/${id}/pissarra`) : Promise.resolve(null)), [tab, id, ev.data?.castells?.length]);
@@ -28,7 +28,7 @@ export default function EventPage() {
   if (ev.error) return <Alert type="error">{ev.error}</Alert>;
   const e = ev.data;
   const t = TIPUS[e.tipus] || TIPUS.altres;
-  const staff = isStaff(user);
+  const staff = canManageEvents(user);
   const mapsQuery = [e.lloc, e.adreca, e.poblacio].filter(Boolean).join(', ');
   const mapsUrl = e.maps_url || (mapsQuery ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery)}` : null);
   const directionsUrl = mapsQuery ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(mapsQuery)}` : e.maps_url || null;

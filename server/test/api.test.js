@@ -267,3 +267,35 @@ test('els castellers veuen la pinya però no el tronc', async () => {
   const staff = await call('GET', `/api/esdeveniments/${ev.body.id}/castells`);
   assert.equal(staff.body[0].posicions.find((p) => p.id === seg.id).member_id, martaId);
 });
+
+test('rols i permisos configurables', async () => {
+  const cat = await call('GET', '/api/admin/rols');
+  assert.ok(cat.body.rols.some((r) => r.id === 'casteller')); assert.ok(cat.body.cataleg.length > 5);
+  assert.ok(!cat.body.permisos.casteller.includes('veure_tronc'));
+  // Dona als castellers el permís de veure el tronc i crea un rol «Cap de colla» amb permisos de tècnica
+  const upd = await call('PUT', '/api/admin/rols', { rols: [...cat.body.rols, { id: 'cap_de_colla', nom: 'Cap de colla' }], permisos: { ...cat.body.permisos, casteller: [...cat.body.permisos.casteller, 'veure_tronc'], cap_de_colla: cat.body.permisos.tecnica } });
+  assert.equal(upd.status, 200); assert.ok(upd.body.rols.some((r) => r.id === 'cap_de_colla' && !r.fix)); assert.ok(upd.body.permisos.casteller.includes('veure_tronc'));
+  const ev = await call('POST', '/api/esdeveniments', { titol: 'Tronc visible', data: '2031-11-11' });
+  const c = await call('POST', `/api/esdeveniments/${ev.body.id}/castells`, { nom: '3d6' });
+  const seg = c.body.posicions.find((p) => p.nom === 'Segon 1');
+  await call('PUT', `/api/esdeveniments/${ev.body.id}/castells/${c.body.id}/posicions`, { assignacions: [{ position_id: seg.id, member_id: martaId }] });
+  const adminCookie = cookie; cookie = '';
+  await call('POST', '/api/auth/login', { email: 'pau@test.cat', password: 'contrasenya1' });
+  const me = await call('GET', '/api/auth/me'); assert.ok(me.body.user.permisos.includes('veure_tronc'));
+  const list = await call('GET', `/api/esdeveniments/${ev.body.id}/castells`);
+  assert.equal(list.body[0].posicions.find((p) => p.id === seg.id).member_id, martaId); // ara sí que ho veu
+  assert.equal((await call('GET', '/api/trams')).status, 403); // però continua sense gestionar pinyes
+  const noAdmin = await call('PUT', '/api/admin/rols', { rols: [], permisos: {} }); assert.equal(noAdmin.status, 403);
+  cookie = adminCookie;
+  // assigna el rol nou a Pau i comprova que pot gestionar pinyes
+  await call('PUT', `/api/membres/${pauId}`, { rol: 'cap_de_colla' });
+  cookie = '';
+  await call('POST', '/api/auth/login', { email: 'pau@test.cat', password: 'contrasenya1' });
+  assert.equal((await call('GET', '/api/trams')).status, 200);
+  cookie = adminCookie;
+  // elimina el rol: Pau torna a casteller
+  const del = await call('PUT', '/api/admin/rols', { rols: cat.body.rols, permisos: cat.body.permisos });
+  assert.ok(!del.body.rols.some((r) => r.id === 'cap_de_colla'));
+  assert.equal((await call('GET', `/api/membres/${pauId}`)).body.rol, 'casteller');
+  const rolInvalid = await call('PUT', `/api/membres/${pauId}`, { rol: 'inventat' }); assert.equal(rolInvalid.status, 400);
+});

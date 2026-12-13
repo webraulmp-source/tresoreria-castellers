@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { api, todayStr } from '../api.js';
-import { useAuth, isStaff } from '../App.jsx';
+import { useAuth, isStaff, canSeeStats, canManageEvents, canManageMembers, canSend } from '../App.jsx';
 import { Spinner, Alert, useLoad } from '../components/ui.jsx';
 import EventCard from '../components/EventCard.jsx';
 
@@ -45,11 +45,11 @@ export default function Dashboard() {
 
       <div>
         <div className="row between"><h2>Properes activitats</h2><Link to="/calendari" className="small">Veure el calendari →</Link></div>
-        {properes.length === 0 && <div className="card empty">No hi ha activitats programades.{isStaff(user) && <><br /><Link to="/esdeveniments/nou">Crea'n una</Link></>}</div>}
+        {properes.length === 0 && <div className="card empty">No hi ha activitats programades.{canManageEvents(user) && <><br /><Link to="/esdeveniments/nou">Crea'n una</Link></>}</div>}
         {properes.map((e) => <EventCard key={e.id} ev={e} onChange={update} />)}
       </div>
 
-      {d && isStaff(user) && (
+      {d && canSeeStats(user) && (
         <div className="card">
           <div className="grid3" style={{ gap: 0 }}>
             <div className="stat"><div className="v">{d.membres.n}</div><div className="l">membres actius</div></div>
@@ -63,10 +63,10 @@ export default function Dashboard() {
         <div className="card">
           <h3>Gestió</h3>
           <div className="row">
-            <Link className="btn sm" to="/esdeveniments/nou">+ Nova activitat</Link>
-            <Link className="btn sm secondary" to="/missatge">Enviar missatge</Link>
-            <Link className="btn sm secondary" to="/assistencia">Estadístiques</Link>
-            {['admin', 'junta'].includes(user.rol) && <Link className="btn sm secondary" to="/membres/nou">+ Nou membre</Link>}
+            {canManageEvents(user) && <Link className="btn sm" to="/esdeveniments/nou">+ Nova activitat</Link>}
+            {canSend(user) && <Link className="btn sm secondary" to="/missatge">Enviar missatge</Link>}
+            {canSeeStats(user) && <Link className="btn sm secondary" to="/assistencia">Estadístiques</Link>}
+            {canManageMembers(user) && <Link className="btn sm secondary" to="/membres/nou">+ Nou membre</Link>}
           </div>
         </div>
       )}

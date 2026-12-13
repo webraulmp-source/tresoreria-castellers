@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../App.jsx';
-import { Spinner, Input, Switch, Tabs, useLoad, useToast, Pill } from '../components/ui.jsx';
+import { Spinner, Input, Switch, Tabs, useLoad, useToast, Pill, Modal } from '../components/ui.jsx';
 
 const DIES = [['1', 'Dl'], ['2', 'Dt'], ['3', 'Dc'], ['4', 'Dj'], ['5', 'Dv'], ['6', 'Ds'], ['0', 'Dg']];
 
@@ -14,6 +14,10 @@ export default function SettingsPage() {
   const tpl = useLoad(() => api.get('/admin/plantilles'));
   const [s, setS] = useState(null);
   const [newTpl, setNewTpl] = useState('');
+  const rolsData = useLoad(() => api.get('/admin/rols'));
+  const [rp, setRp] = useState(null); // { rols, permisos }
+  const [nouRol, setNouRol] = useState(null);
+  useEffect(() => { if (rolsData.data && !rp) setRp({ rols: rolsData.data.rols, permisos: rolsData.data.permisos }); }, [rolsData.data]);
   useEffect(() => { if (data.data) setS(data.data.settings); }, [data.data]);
   if (!s) return <Spinner />;
   const ch = data.data.channels;
@@ -28,7 +32,7 @@ export default function SettingsPage() {
   return (
     <div className="stack" style={{ maxWidth: 760 }}>
       <h1>Configuració</h1>
-      <Tabs tabs={[['colla', 'La colla'], ['canals', 'Canals d\'avís'], ['plantilles', 'Plantilles de pinya'], ['registre', 'Registre d\'enviaments']]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['colla', 'La colla'], ['rols', 'Rols i permisos'], ['canals', 'Canals d\'avís'], ['plantilles', 'Plantilles de pinya'], ['registre', 'Registre d\'enviaments']]} value={tab} onChange={setTab} />
 
       {tab === 'colla' && (
         <div className="card">
@@ -63,8 +67,45 @@ export default function SettingsPage() {
             <Input label="Hora de final" type="time" value={s.assaig_hora_fi} onChange={set('assaig_hora_fi')} />
           </div>
           <Input label="Mides de les falques (cm)" value={Array.isArray(s.falques_cm) ? s.falques_cm.join(', ') : (s.falques_cm || '')} onChange={set('falques_cm')} hint="Separades per comes, p. ex. 2, 4, 6. Es fan servir a la taula del tronc per quadrar les rengles." />
-          <Switch label="Els castellers poden veure qui ha confirmat" desc="Si ho desactives, només la junta i la tècnica veuen la llista de noms" checked={s.llista_assistents_visible} onChange={(v) => setS({ ...s, llista_assistents_visible: v })} />
           <button className="btn mt" onClick={save}>Desa</button>
+        </div>
+      )}
+
+      {tab === 'rols' && rp && (
+        <div className="stack">
+          <div className="card tbl-wrap">
+            <p className="small muted">Marca què pot fer cada rol. L'administració ho pot fer tot. Els canvis s'apliquen a tothom que tingui el rol, de seguida.</p>
+            <table className="tbl perms">
+              <thead><tr><th>Permís</th>{rp.rols.map((r) => <th key={r.id} className="center">{r.nom}{!r.fix && <button className="iconbtn tiny" style={{ color: 'var(--bad)' }} title="Elimina el rol" onClick={() => { if (confirm(`Eliminar el rol «${r.nom}»? Els seus membres passaran a Casteller/a.`)) setRp({ rols: rp.rols.filter((x) => x.id !== r.id), permisos: Object.fromEntries(Object.entries(rp.permisos).filter(([k]) => k !== r.id)) }); }}>✕</button>}</th>)}</tr></thead>
+              <tbody>
+                {(rolsData.data?.cataleg || []).map((perm) => (
+                  <tr key={perm.id}>
+                    <td><div><b>{perm.nom}</b></div><div className="tiny muted">{perm.desc}</div></td>
+                    {rp.rols.map((r) => {
+                      const on = r.id === 'admin' || (rp.permisos[r.id] || []).includes(perm.id);
+                      return <td key={r.id} className="center"><input type="checkbox" checked={on} disabled={r.id === 'admin'} onChange={(e) => { const cur = new Set(rp.permisos[r.id] || []); e.target.checked ? cur.add(perm.id) : cur.delete(perm.id); setRp({ ...rp, permisos: { ...rp.permisos, [r.id]: [...cur] } }); }} style={{ width: 20, height: 20, accentColor: 'var(--primary)' }} /></td>;
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="row mt">
+              <button className="btn" onClick={async () => { try { const r = await api.put('/admin/rols', { rols: rp.rols, permisos: rp.permisos }); setRp({ rols: r.rols, permisos: r.permisos }); await refreshStatus(); toast('Rols i permisos desats'); } catch (e) { toast(e.message); } }}>Desa</button>
+              <button className="btn secondary" onClick={() => setNouRol({ nom: '', copia: 'casteller' })}>+ Nou rol</button>
+            </div>
+          </div>
+          <div className="card">
+            <h3>Noms dels rols</h3>
+            <div className="grid2">{rp.rols.map((r) => <Input key={r.id} label={r.id === 'admin' ? 'Administració' : r.fix ? `Rol de sèrie (${r.id})` : 'Rol propi'} value={r.nom} onChange={(e) => setRp({ ...rp, rols: rp.rols.map((x) => (x.id === r.id ? { ...x, nom: e.target.value } : x)) })} />)}</div>
+            <div className="tiny muted">Pots canviar com es diuen (p. ex. «Tècnica» per «Equip tècnic»). Desa amb el botó de dalt.</div>
+          </div>
+          {nouRol && (
+            <Modal title="Nou rol" onClose={() => setNouRol(null)}>
+              <Input label="Nom del rol" value={nouRol.nom} onChange={(e) => setNouRol({ ...nouRol, nom: e.target.value })} placeholder="Cap de colla, Canalla, Músics…" autoFocus />
+              <div className="field"><label>Comença amb els permisos de</label><select value={nouRol.copia} onChange={(e) => setNouRol({ ...nouRol, copia: e.target.value })}>{rp.rols.filter((r) => r.id !== 'admin').map((r) => <option key={r.id} value={r.id}>{r.nom}</option>)}</select></div>
+              <button className="btn block" disabled={!nouRol.nom.trim()} onClick={() => { const id = nouRol.nom.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); if (rp.rols.some((r) => r.id === id)) return toast('Ja hi ha un rol amb aquest nom'); setRp({ rols: [...rp.rols, { id, nom: nouRol.nom.trim(), fix: false }], permisos: { ...rp.permisos, [id]: [...(rp.permisos[nouRol.copia] || [])] } }); setNouRol(null); }}>Afegeix (recorda desar)</button>
+            </Modal>
+          )}
         </div>
       )}
 

@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { getSetting, setSettings, allSettings, DEFAULT_SETTINGS, listTemplates, templateById, templateByNom, upsertTemplate, updateTemplate, deleteTemplate, listMembers, listEvents, attendanceByTemporada, castellsByTemporada } from '../data.js';
-import { requireAuth, requireRole } from '../auth.js';
+import { requireAuth, requirePerm, requireAdmin } from '../auth.js';
+import { PERMISOS, PERMIS_IDS, ROLS_BASE, getRols, getPermisos } from '../permissions.js';
+import { listMembers as _lm, updateMember } from '../data.js';
 import { channelStatus } from '../services/notify.js';
 import { parseCastell, generatePositions, descripcioCastell } from '../services/pinyaTemplates.js';
 import { todayStr, nomMostrar, str } from '../util.js';
@@ -11,7 +13,7 @@ const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 
 /** Configuració pública de la colla (tothom) */
 adminRouter.get('/settings', wrap(async (req, res) => res.json({ settings: await allSettings(), channels: channelStatus(), defaults: DEFAULT_SETTINGS })));
-adminRouter.put('/settings', requireRole('admin'), wrap(async (req, res) => {
+adminRouter.put('/settings', requireAdmin, wrap(async (req, res) => {
   const patch = {};
   for (const k of Object.keys(DEFAULT_SETTINGS)) if (k in (req.body || {})) patch[k] = req.body[k];
   if (patch.color_primari !== undefined && !/^#[0-9a-f]{6}$/i.test(String(patch.color_primari))) return res.status(400).json({ error: 'El color principal ha de ser un codi hexadecimal com #881719' });
@@ -28,7 +30,7 @@ adminRouter.post('/plantilles/preview', (req, res) => {
   if (!spec) return res.status(400).json({ error: 'No reconec aquest castell. Exemples: p5, 2d7, 3d7, 3d7a, 4d8, 5d7, 2d8f' });
   res.json({ nom: req.body.nom, descripcio: descripcioCastell(req.body.nom), estructura: generatePositions(spec) });
 });
-adminRouter.post('/plantilles', requireRole('admin', 'tecnica'), wrap(async (req, res) => {
+adminRouter.post('/plantilles', requirePerm('gestionar_pinyes'), wrap(async (req, res) => {
   const nom = str(req.body?.nom);
   let estructura = Array.isArray(req.body?.estructura) ? req.body.estructura : null;
   if (!nom) return res.status(400).json({ error: 'Cal un nom' });
@@ -57,7 +59,7 @@ function cleanEstructura(arr) {
     return o;
   });
 }
-adminRouter.put('/plantilles/:id', requireRole('admin', 'tecnica'), wrap(async (req, res) => {
+adminRouter.put('/plantilles/:id', requirePerm('gestionar_pinyes'), wrap(async (req, res) => {
   const t = await templateById(req.params.id);
   if (!t) return res.status(404).json({ error: 'Plantilla no trobada' });
   const patch = {};
@@ -67,14 +69,14 @@ adminRouter.put('/plantilles/:id', requireRole('admin', 'tecnica'), wrap(async (
   res.json(await updateTemplate(t.id, patch));
 }));
 /** Torna a generar la plantilla a partir del nom (per a les integrades o per començar de nou) */
-adminRouter.post('/plantilles/:id/restaura', requireRole('admin', 'tecnica'), wrap(async (req, res) => {
+adminRouter.post('/plantilles/:id/restaura', requirePerm('gestionar_pinyes'), wrap(async (req, res) => {
   const t = await templateById(req.params.id);
   if (!t) return res.status(404).json({ error: 'Plantilla no trobada' });
   const spec = parseCastell(t.nom);
   if (!spec) return res.status(400).json({ error: 'No es pot generar automàticament a partir d\'aquest nom' });
   res.json(await updateTemplate(t.id, { estructura: generatePositions(spec), descripcio: descripcioCastell(t.nom) }));
 }));
-adminRouter.delete('/plantilles/:id', requireRole('admin', 'tecnica'), wrap(async (req, res) => { await deleteTemplate(req.params.id); res.json({ ok: true }); }));
+adminRouter.delete('/plantilles/:id', requirePerm('gestionar_pinyes'), wrap(async (req, res) => { await deleteTemplate(req.params.id); res.json({ ok: true }); }));
 
 /** Resum per al tauler */
 adminRouter.get('/dashboard', wrap(async (req, res) => {
@@ -97,7 +99,7 @@ adminRouter.get('/dashboard', wrap(async (req, res) => {
 }));
 
 /** Estadístiques d'assistència per membre (tècnica/junta) */
-adminRouter.get('/assistencia', requireRole('admin', 'junta', 'tecnica'), wrap(async (req, res) => {
+adminRouter.get('/assistencia', requirePerm('veure_estadistiques'), wrap(async (req, res) => {
   const temporada = String(req.query.temporada || await getSetting('temporada_actual'));
   const tipus = req.query.tipus && req.query.tipus !== 'tots' ? req.query.tipus : null;
   const today = todayStr();
@@ -117,4 +119,29 @@ adminRouter.get('/assistencia', requireRole('admin', 'junta', 'tecnica'), wrap(a
   });
   rows.sort((a, b) => b.assistits - a.assistits || a.nom.localeCompare(b.nom, 'ca'));
   res.json(rows);
+}));
+
+// ── Rols i permisos (administració) ───────────────────────
+adminRouter.get('/rols', wrap(async (req, res) => res.json({ rols: await getRols(), permisos: await getPermisos(), cataleg: PERMISOS.map(([id, nom, desc]) => ({ id, nom, desc })) })));
+adminRouter.put('/rols', requireAdmin, wrap(async (req, res) => {
+  const body = req.body || {};
+  const slug = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 30);
+  const rolsIn = Array.isArray(body.rols) ? body.rols : [];
+  const rols = [];
+  const vistos = new Set();
+  for (const r of rolsIn) {
+    const nom = str(r.nom); if (!nom) continue;
+    let id = str(r.id) || slug(nom);
+    if (!ROLS_BASE.some((b) => b.id === id)) id = slug(id);
+    if (!id || vistos.has(id)) continue;
+    vistos.add(id); rols.push({ id, nom });
+  }
+  for (const b of ROLS_BASE) if (!vistos.has(b.id)) { rols.push({ id: b.id, nom: b.nom }); vistos.add(b.id); }
+  const permisos = {};
+  for (const [rol, perms] of Object.entries(body.permisos || {})) if (vistos.has(rol) && rol !== 'admin') permisos[rol] = (Array.isArray(perms) ? perms : []).filter((p) => PERMIS_IDS.includes(p));
+  // Rols propis eliminats: els seus membres passen a casteller
+  const abans = (await getRols()).map((r) => r.id);
+  for (const vell of abans) if (!vistos.has(vell)) for (const m of await _lm({ inactius: true })) if (m.rol === vell) await updateMember(m.id, { rol: 'casteller' });
+  await setSettings({ rols: rols.filter((r) => !ROLS_BASE.some((b) => b.id === r.id && b.nom === r.nom)), permisos });
+  res.json({ rols: await getRols(), permisos: await getPermisos(), cataleg: PERMISOS.map(([id, nom, desc]) => ({ id, nom, desc })) });
 }));

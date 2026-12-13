@@ -1,11 +1,11 @@
 import { Router } from 'express';
 import { listGroups, groupById, createGroup, updateGroup, deleteGroup, membersMap } from '../data.js';
-import { requireAuth, requireRole } from '../auth.js';
+import { requireAuth, requirePerm } from '../auth.js';
 import { str, nomMostrar } from '../util.js';
 
 /** Grups d'avisos: llistes de membres per enviar missatges només a uns quants. Els castellers no veuen de quins grups són. */
 export const grupsRouter = Router();
-grupsRouter.use(requireAuth, requireRole('admin', 'junta', 'tecnica'));
+grupsRouter.use(requireAuth, requirePerm('enviar_missatges', 'gestionar_activitats'));
 const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 
 async function out(g) {

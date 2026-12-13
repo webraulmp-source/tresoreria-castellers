@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { config } from '../config.js';
 import { getSetting, memberById, memberByEmail, listMembers, createMember, updateMember, deleteMember, countAdmins, listEvents, attendanceByMember, pushSubsOf, vinculatsOf } from '../data.js';
-import { requireAuth, requireRole, canManageMembers, isStaff, publicMember, ROLES, hashPassword } from '../auth.js';
+import { requireAuth, requirePerm, requireAdmin, canManageMembers, can, publicMember, hashPassword } from '../auth.js';
+import { getRols } from '../permissions.js';
 import { token, str, bool, intOrNull, isEmail, normPhone, nomMostrar, todayStr } from '../util.js';
 import { sendMail, textToHtml } from '../services/mail.js';
 import { prefsOf, NOTIF_TYPES, channelStatus } from '../services/notify.js';
@@ -19,7 +20,8 @@ const STAFF_FIELDS = [...SELF_FIELDS, 'rol', 'actiu', 'es_canalla', 'tutor_id', 
 const INT_FIELDS = new Set(['alcada_cm', 'pes_kg', 'alcada_espatlla_cm', 'alcada_mans_cm']);
 const BOOL_FIELDS = new Set(['actiu', 'es_canalla']);
 
-function sanitize(body, allowed, isAdmin) {
+async function sanitize(body, allowed, isAdmin) {
+  const rolsValids = (await getRols()).map((r) => r.id);
   const out = {};
   for (const k of allowed) {
     if (!(k in body)) continue;
@@ -31,7 +33,7 @@ function sanitize(body, allowed, isAdmin) {
     else if (BOOL_FIELDS.has(k)) v = bool(v);
     else if (k === 'email') { v = str(v).toLowerCase(); if (v && !isEmail(v)) throw new Error('Correu electrònic no vàlid'); if (!v) v = null; }
     else if (k === 'telefon' || k === 'contacte_emergencia_tel') v = normPhone(v);
-    else if (k === 'rol') { if (!ROLES.includes(v)) throw new Error('Rol no vàlid'); if (v === 'admin' && !isAdmin) throw new Error('Només un administrador pot nomenar administradors'); }
+    else if (k === 'rol') { if (!rolsValids.includes(v)) throw new Error('Rol no vàlid'); if (v === 'admin' && !isAdmin) throw new Error('Només un administrador pot nomenar administradors'); }
     else if (k === 'data_naixement' || k === 'data_alta' || k === 'data_baixa') v = str(v) || null;
     else v = str(v);
     out[k] = v;
@@ -51,11 +53,11 @@ const fullMember = (m) => ({ ...publicMember(m), nom_mostrar: nomMostrar(m), te_
 
 membersRouter.get('/', wrap(async (req, res) => {
   const rows = await listMembers({ inactius: req.query.inactius === '1' && canManageMembers(req.user) });
-  res.json(rows.map((m) => (isStaff(req.user) ? fullMember(m) : compactMember(m))));
+  res.json(rows.map((m) => (can(req.user, 'veure_dades_personals') ? fullMember(m) : compactMember(m))));
 }));
 
 /** Exportació CSV (junta/admin) */
-membersRouter.get('/export/csv', requireRole('admin', 'junta'), wrap(async (req, res) => {
+membersRouter.get('/export/csv', requirePerm('gestionar_membres'), wrap(async (req, res) => {
   const rows = (await listMembers({ inactius: true })).sort((a, b) => `${a.cognoms} ${a.nom}`.localeCompare(`${b.cognoms} ${b.nom}`, 'ca'));
   const cols = ['id', 'nom', 'cognoms', 'malnom', 'email', 'telefon', 'rol', 'actiu', 'data_naixement', 'dni', 'adreca', 'poblacio', 'codi_postal', 'talla_camisa', 'alcada_cm', 'alcada_espatlla_cm', 'alcada_mans_cm', 'posicio_tronc', 'posicions_pinya', 'es_canalla', 'contacte_emergencia_nom', 'contacte_emergencia_tel', 'data_alta', 'data_baixa'];
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -69,7 +71,7 @@ membersRouter.get('/:id', wrap(async (req, res) => {
   const m = await memberById(req.params.id);
   if (!m) return res.status(404).json({ error: 'Membre no trobat' });
   const self = m.id === req.user.id;
-  if (!self && !isStaff(req.user)) return res.json(compactMember(m));
+  if (!self && !can(req.user, 'veure_dades_personals')) return res.json(compactMember(m));
   const out = { ...fullMember(m), pending_invite: !!m.invite_token };
   const tutorIds = [...new Set([...(m.tutors || []), ...(m.tutor_id ? [m.tutor_id] : [])])];
   out.tutors_info = (await Promise.all(tutorIds.map(memberById))).filter(Boolean).map((t) => ({ id: t.id, nom_mostrar: nomMostrar(t) }));
@@ -92,9 +94,9 @@ membersRouter.get('/:id', wrap(async (req, res) => {
   res.json(out);
 }));
 
-membersRouter.post('/', requireRole('admin', 'junta'), wrap(async (req, res) => {
+membersRouter.post('/', requirePerm('gestionar_membres'), wrap(async (req, res) => {
   let data;
-  try { data = sanitize(req.body || {}, STAFF_FIELDS, req.user.rol === 'admin'); } catch (e) { return res.status(400).json({ error: e.message }); }
+  try { data = await sanitize(req.body || {}, STAFF_FIELDS, req.user.rol === 'admin'); } catch (e) { return res.status(400).json({ error: e.message }); }
   if (!data.nom) return res.status(400).json({ error: 'El nom és obligatori' });
   if (data.email && await memberByEmail(data.email)) return res.status(400).json({ error: 'Ja hi ha un membre amb aquest correu' });
   const m = await createMember({ ...data, cal_token: token(), data_alta: data.data_alta || todayStr() });
@@ -108,7 +110,7 @@ membersRouter.put('/:id', wrap(async (req, res) => {
   const staff = canManageMembers(req.user);
   if (!self && !staff) return res.status(403).json({ error: 'No pots editar aquest membre' });
   let data;
-  try { data = sanitize(req.body || {}, staff ? STAFF_FIELDS : SELF_FIELDS, req.user.rol === 'admin'); } catch (e) { return res.status(400).json({ error: e.message }); }
+  try { data = await sanitize(req.body || {}, staff ? STAFF_FIELDS : SELF_FIELDS, req.user.rol === 'admin'); } catch (e) { return res.status(400).json({ error: e.message }); }
   if (m.rol === 'admin' && data.rol && data.rol !== 'admin' && req.user.rol !== 'admin') return res.status(403).json({ error: 'No pots canviar el rol d\'un administrador' });
   if (self && data.rol && data.rol !== m.rol && req.user.rol === 'admin' && (await countAdmins()) <= 1) return res.status(400).json({ error: 'Hi ha d\'haver almenys un administrador' });
   if (data.email && data.email !== m.email) { const o = await memberByEmail(data.email); if (o && o.id !== m.id) return res.status(400).json({ error: 'Ja hi ha un membre amb aquest correu' }); }
@@ -116,14 +118,14 @@ membersRouter.put('/:id', wrap(async (req, res) => {
   res.json(fullMember(fresh));
 }));
 
-membersRouter.delete('/:id', requireRole('admin'), wrap(async (req, res) => {
+membersRouter.delete('/:id', requireAdmin, wrap(async (req, res) => {
   if (req.params.id === req.user.id) return res.status(400).json({ error: 'No et pots eliminar a tu mateix' });
   await deleteMember(req.params.id);
   res.json({ ok: true });
 }));
 
 /** Envia (o reenvia) la invitació per crear el compte */
-membersRouter.post('/:id/invite', requireRole('admin', 'junta'), wrap(async (req, res) => {
+membersRouter.post('/:id/invite', requirePerm('gestionar_membres'), wrap(async (req, res) => {
   const m = await memberById(req.params.id);
   if (!m) return res.status(404).json({ error: 'Membre no trobat' });
   if (!isEmail(m.email)) return res.status(400).json({ error: 'Aquest membre no té un correu electrònic vàlid' });
@@ -141,7 +143,7 @@ membersRouter.post('/:id/invite', requireRole('admin', 'junta'), wrap(async (req
 }));
 
 /** Un administrador pot fixar una contrasenya temporal */
-membersRouter.post('/:id/set-password', requireRole('admin'), wrap(async (req, res) => {
+membersRouter.post('/:id/set-password', requireAdmin, wrap(async (req, res) => {
   const { password } = req.body || {};
   if (!password || password.length < 8) return res.status(400).json({ error: 'Mínim 8 caràcters' });
   if (!(await memberById(req.params.id))) return res.status(404).json({ error: 'Membre no trobat' });

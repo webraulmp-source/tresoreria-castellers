@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { config } from '../config.js';
 import { getSetting, memberBy, memberByEmail, memberById, createMember, updateMember, countAdmins, vinculatsOf } from '../data.js';
 import { nomMostrar } from '../util.js';
+import { getRols, permisosDe } from '../permissions.js';
 import { hashPassword, checkPassword, signSession, setSessionCookie, clearSessionCookie, publicMember, requireAuth } from '../auth.js';
 import { token, isEmail, nowIso } from '../util.js';
 import { sendMail, textToHtml } from '../services/mail.js';
@@ -16,7 +17,7 @@ const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 
 /** Estat inicial: cal crear el primer administrador? */
 authRouter.get('/status', wrap(async (req, res) => {
-  res.json({ needsSetup: (await countAdmins()) === 0, colla: await getSetting('nom_colla'), color: await getSetting('color_primari'), channels: channelStatus(), vapidPublicKey: config.vapid.publicKey, googleClientId: config.googleClientId, links: await enllacos() });
+  res.json({ needsSetup: (await countAdmins()) === 0, colla: await getSetting('nom_colla'), color: await getSetting('color_primari'), channels: channelStatus(), vapidPublicKey: config.vapid.publicKey, googleClientId: config.googleClientId, links: await enllacos(), rols: await getRols() });
 }));
 
 /** Primer administrador (només si no n'hi ha cap) */
@@ -29,7 +30,7 @@ authRouter.post('/setup', wrap(async (req, res) => {
     ? await updateMember(existing.id, { rol: 'admin', password_hash: hashPassword(password), actiu: 1 })
     : await createMember({ nom, cognoms, email: email.toLowerCase(), password_hash: hashPassword(password), rol: 'admin', cal_token: token(), data_alta: nowIso().slice(0, 10) });
   setSessionCookie(res, signSession(m));
-  res.json({ user: publicMember(m) });
+  res.json({ user: await meWithLinks(m) });
 }));
 
 authRouter.post('/login', wrap(async (req, res) => {
@@ -38,7 +39,7 @@ authRouter.post('/login', wrap(async (req, res) => {
   if (!m || !checkPassword(String(password || ''), m.password_hash)) return res.status(401).json({ error: 'Correu o contrasenya incorrectes' });
   if (!m.actiu) return res.status(403).json({ error: 'Aquest compte està donat de baixa' });
   setSessionCookie(res, signSession(m));
-  res.json({ user: publicMember(m), token: signSession(m) });
+  res.json({ user: await meWithLinks(m), token: signSession(m) });
 }));
 
 authRouter.post('/logout', (req, res) => { clearSessionCookie(res); res.json({ ok: true }); });
@@ -46,7 +47,8 @@ authRouter.post('/logout', (req, res) => { clearSessionCookie(res); res.json({ o
 /** Usuari actual amb els comptes vinculats (pels quals pot respondre) */
 export async function meWithLinks(user) {
   const vinculats = (await vinculatsOf(user.id)).map((m) => ({ id: m.id, nom: m.nom, cognoms: m.cognoms, malnom: m.malnom, nom_mostrar: nomMostrar(m), es_canalla: m.es_canalla }));
-  return { ...publicMember(user), vinculats };
+  const { permisos: _p, ...pub } = publicMember(user);
+  return { ...pub, vinculats, permisos: [...(await permisosDe(user.rol))] };
 }
 authRouter.get('/me', wrap(async (req, res) => res.json({ user: req.user ? await meWithLinks(req.user) : null })));
 
@@ -91,7 +93,7 @@ authRouter.post('/invite/:token', wrap(async (req, res) => {
   if (!password || password.length < 8) return res.status(400).json({ error: 'La contrasenya ha de tenir mínim 8 caràcters' });
   const fresh = await updateMember(m.id, { password_hash: hashPassword(password), invite_token: null });
   setSessionCookie(res, signSession(fresh));
-  res.json({ user: publicMember(fresh) });
+  res.json({ user: await meWithLinks(fresh) });
 }));
 
 /** Recuperació de contrasenya */
@@ -122,5 +124,5 @@ authRouter.post('/reset/:token', wrap(async (req, res) => {
   if (!password || password.length < 8) return res.status(400).json({ error: 'La contrasenya ha de tenir mínim 8 caràcters' });
   const fresh = await updateMember(m.id, { password_hash: hashPassword(password), reset_token: null, reset_expires: null });
   setSessionCookie(res, signSession(fresh));
-  res.json({ user: publicMember(fresh) });
+  res.json({ user: await meWithLinks(fresh) });
 }));

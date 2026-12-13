@@ -34,6 +34,8 @@ export const TIPUS = {
   altres: { label: 'Altres', color: '#666' },
 };
 export const ROLS = { admin: 'Administrador/a', junta: 'Junta', tecnica: 'Tècnica', casteller: 'Casteller/a' };
+/** Nom d'un rol segons la configuració (status.rols) o el de sèrie */
+export const nomRol = (rols, id) => (rols || []).find((r) => r.id === id)?.nom || ROLS[id] || id;
 export const POSICIONS_TRONC = ['', 'baix', 'segon', 'terç', 'quart', 'quint', 'dosos', 'acotxador', 'enxaneta'];
 export const POSICIONS_PINYA = ['baix', 'crossa', 'contrafort', 'agulla', 'lateral', 'vent', 'mans', 'tap', 'folre', 'manilles'];
 export const TALLES = ['', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', 'Infantil 6', 'Infantil 8', 'Infantil 10', 'Infantil 12', 'Infantil 14'];

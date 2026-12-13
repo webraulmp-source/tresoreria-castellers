@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { listTrams, tramById, createTram, updateTram, deleteTram, castellsByEvent, castellWithMembers, TRAM_PREFIX } from '../data.js';
-import { requireAuth, requireRole } from '../auth.js';
+import { requireAuth, requirePerm } from '../auth.js';
 import { str } from '../util.js';
 import { descripcioCastell } from '../services/pinyaTemplates.js';
 
@@ -10,7 +10,7 @@ import { descripcioCastell } from '../services/pinyaTemplates.js';
  * event_id = 'tram:<id>', de manera que l'editor de pinyes és el mateix que el de les activitats.
  */
 export const tramsRouter = Router();
-tramsRouter.use(requireAuth, requireRole('admin', 'tecnica'));
+tramsRouter.use(requireAuth, requirePerm('gestionar_pinyes'));
 const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 
 tramsRouter.get('/', wrap(async (req, res) => {

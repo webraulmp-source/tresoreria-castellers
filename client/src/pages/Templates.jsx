@@ -18,7 +18,7 @@ export function TemplatesPage() {
   const [q, setQ] = useState('');
   const [g, setG] = useState(0);
   const [nova, setNova] = useState(null);
-  if (!canManagePinyes(user)) return <Alert type="error">Només la tècnica pot gestionar les plantilles.</Alert>;
+  if (!canManagePinyes(user)) return <Alert type="error">No tens permís per gestionar les plantilles.</Alert>;
   if (tpl.loading) return <Spinner />;
   const list = (tpl.data || []).filter((t) => (!q || t.nom.toLowerCase().includes(q.toLowerCase())) && (!g || gamma(t.nom) === g));
   const gammes = [...new Set((tpl.data || []).map((t) => gamma(t.nom)).filter(Boolean))].sort();
@@ -102,7 +102,7 @@ export function TemplateEditorPage() {
 
   if (error) return <Alert type="error">{error}</Alert>;
   if (!tpl) return <Spinner />;
-  if (!canManagePinyes(user)) return <Alert type="error">Només la tècnica pot editar plantilles.</Alert>;
+  if (!canManagePinyes(user)) return <Alert type="error">No tens permís per editar plantilles.</Alert>;
 
   const onSelect = (p, e) => {
     if (e?.shiftKey) { const s = new Set(sel); s.has(p.id) ? s.delete(p.id) : s.add(p.id); setSel(s); } else setSel(new Set([p.id]));

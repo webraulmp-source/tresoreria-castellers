@@ -12,7 +12,7 @@ export default function OficialsPage() {
   const tpl = useLoad(() => api.get('/admin/plantilles'));
   const [nouTram, setNouTram] = useState(null);
   const [nouCastell, setNouCastell] = useState(null);
-  if (!canManagePinyes(user)) return <Alert type="error">Només la tècnica pot veure els castells oficials.</Alert>;
+  if (!canManagePinyes(user)) return <Alert type="error">No tens permís per veure els castells oficials.</Alert>;
   if (trams.loading) return <Spinner />;
   const creaTram = async () => { try { await api.post('/trams', { nom: nouTram }); setNouTram(null); trams.reload(); } catch (e) { toast(e.message); } };
   const creaCastell = async () => {

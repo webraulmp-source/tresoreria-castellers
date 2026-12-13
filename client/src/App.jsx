@@ -20,9 +20,14 @@ import GrupsPage from './pages/Grups.jsx';
 
 const AuthCtx = createContext(null);
 export const useAuth = () => useContext(AuthCtx);
-export const isStaff = (u) => u && ['admin', 'junta', 'tecnica'].includes(u.rol);
-export const canManageMembers = (u) => u && ['admin', 'junta'].includes(u.rol);
-export const canManagePinyes = (u) => u && ['admin', 'tecnica'].includes(u.rol);
+/** L'usuari té el permís? L'administració els té tots. Els permisos es configuren a Configuració → Rols i permisos. */
+export const can = (u, perm) => !!u && (u.rol === 'admin' || (u.permisos || []).includes(perm));
+export const canManageMembers = (u) => can(u, 'gestionar_membres');
+export const canManageEvents = (u) => can(u, 'gestionar_activitats');
+export const canManagePinyes = (u) => can(u, 'gestionar_pinyes');
+export const canSend = (u) => can(u, 'enviar_missatges');
+export const canSeeStats = (u) => can(u, 'veure_estadistiques');
+export const isStaff = (u) => canManageEvents(u) || canManagePinyes(u) || canManageMembers(u);
 
 export default function App() {
   const [user, setUser] = useState(undefined);
@@ -103,7 +108,8 @@ function Layout() {
     ['/', 'Inici', Icons.home],
     ['/calendari', 'Calendari', Icons.calendar],
     ['/membres', 'Membres', Icons.people],
-    ...(isStaff(user) ? [['/assistencia', 'Assistència', Icons.chart], ['/missatge', 'Enviar missatge', Icons.send], ['/grups', 'Grups d\'avisos', Icons.people]] : []),
+    ...(canSeeStats(user) ? [['/assistencia', 'Assistència', Icons.chart]] : []),
+    ...(canSend(user) ? [['/missatge', 'Enviar missatge', Icons.send], ['/grups', 'Grups d\'avisos', Icons.people]] : []),
     ...(canManagePinyes(user) ? [['/plantilles', 'Plantilles', Icons.pinya], ['/castells-oficials', 'Castells oficials', Icons.pinya]] : []),
     ['/notificacions', 'Notificacions', Icons.bell],
     ['/perfil', 'El meu perfil', Icons.user],

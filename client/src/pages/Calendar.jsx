@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, TIPUS, MESOS, todayStr, fmtLong, cap } from '../api.js';
-import { useAuth, isStaff } from '../App.jsx';
+import { useAuth, canManageEvents as isStaff } from '../App.jsx';
 import { Spinner, Alert, useLoad, Tabs } from '../components/ui.jsx';
 import EventCard from '../components/EventCard.jsx';
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, ROLS, POSICIONS_TRONC, POSICIONS_PINYA, TALLES, TIPUS, fmtShort } from '../api.js';
+import { api, nomRol, POSICIONS_TRONC, POSICIONS_PINYA, TALLES, TIPUS, fmtShort } from '../api.js';
 import { useAuth, canManageMembers } from '../App.jsx';
 import { Spinner, Alert, Input, Select, Textarea, Switch, Avatar, Pill, useToast, Modal, useLoad, SocialLinks } from '../components/ui.jsx';
 
@@ -58,7 +58,7 @@ export default function MemberPage({ self }) {
         <div className="row mt">
           <Avatar name={m ? (m.malnom || m.nom) : '?'} size="lg" />
           <div className="grow"><h1 style={{ margin: 0 }}>{nomMostrar}{m?.malnom && <span className="muted" style={{ fontWeight: 400 }}> «{m.malnom}»</span>}</h1>
-            <div className="row" style={{ gap: '.3rem' }}>{m && <Pill type="primary">{ROLS[m.rol]}</Pill>}{m && !m.actiu ? <Pill type="bad">Baixa</Pill> : null}{m?.es_canalla ? <Pill>Canalla</Pill> : null}{m?.te_compte === false && <Pill type="warn">Sense compte</Pill>}</div>
+            <div className="row" style={{ gap: '.3rem' }}>{m && <Pill type="primary">{nomRol(status?.rols, m.rol)}</Pill>}{m && !m.actiu ? <Pill type="bad">Baixa</Pill> : null}{m?.es_canalla ? <Pill>Canalla</Pill> : null}{m?.te_compte === false && <Pill type="warn">Sense compte</Pill>}</div>
           </div>
           {canEdit && !edit && <button className="btn sm" onClick={() => setEdit(true)}>Edita</button>}
         </div>
@@ -167,7 +167,7 @@ export default function MemberPage({ self }) {
             <>
               <h3 className="mt">Gestió (junta)</h3>
               <div className="grid2">
-                <Select label="Rol" value={f.rol} onChange={set('rol')} options={Object.entries(ROLS).filter(([k]) => k !== 'admin' || user.rol === 'admin' || f.rol === 'admin')} />
+                <Select label="Rol" value={f.rol} onChange={set('rol')} options={(status?.rols || []).filter((r) => r.id !== 'admin' || user.rol === 'admin' || f.rol === 'admin').map((r) => [r.id, r.nom])} hint={user.rol === 'admin' ? 'Els permisos de cada rol es configuren a Configuració → Rols i permisos' : ''} />
                 <Input label="Data d'alta" type="date" value={f.data_alta || ''} onChange={set('data_alta')} />
               </div>
               <Switch label="Membre actiu" desc="Desactiva-ho per donar-lo de baixa (conserva l'historial)" checked={!!f.actiu} onChange={(v) => setF({ ...f, actiu: v ? 1 : 0 })} />

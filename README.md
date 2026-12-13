@@ -191,11 +191,22 @@ client/public/            manifest PWA, service worker, icones
 firebase.json             Hosting (client/dist + rewrite /api → funció), Functions (server/), Firestore
 ```
 
-## Rols
+## Rols i permisos
 
-| Rol | Pot |
+Hi ha quatre rols de sèrie (Administrador/a, Junta, Tècnica, Casteller/a) i l'administració en pot crear de nous
+(«Cap de colla», «Músics»…) a **Configuració → Rols i permisos**, on es marca què pot fer cada rol:
+
+| Permís | Per defecte |
 |---|---|
-| Casteller/a | veure el calendari, respondre assistència, veure pinyes, editar el seu perfil i preferències |
-| Tècnica | a més: crear i editar activitats, castells i pinyes, passar llista, enviar missatges, veure estadístiques |
-| Junta | a més: gestionar membres i invitacions, exportar CSV |
-| Administrador/a | tot, inclosa la configuració de la colla i les plantilles |
+| Veure qui ha confirmat a cada activitat | tothom |
+| Veure qui va al tronc (noms, alçades, taula del tronc) | junta, tècnica |
+| Veure les dades personals de tothom | junta, tècnica |
+| Gestionar activitats (crear, editar, passar llista, missatges d'activitat) | junta, tècnica |
+| Preparar castells i pinyes (pissarra, plantilles, castells oficials) | tècnica |
+| Gestionar membres (altes, rols, invitacions, exportació) | junta |
+| Enviar missatges a la colla i grups d'avisos | junta, tècnica |
+| Veure estadístiques | junta, tècnica |
+| Veure el registre d'enviaments | junta |
+
+L'administració ho pot fer tot sempre, i és l'única que pot canviar la configuració, els rols i nomenar altres
+administradors. Els permisos es comproven al servidor en cada petició.

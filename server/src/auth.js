@@ -1,9 +1,10 @@
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { memberById } from './data.js';
+import { permisosDe } from './permissions.js';
 import { config } from './config.js';
 
-export const ROLES = ['admin', 'junta', 'tecnica', 'casteller'];
+export const ROLES = ['admin', 'junta', 'tecnica', 'casteller']; // rols de sèrie; els configurats es llegeixen de permissions.js
 // Firebase Hosting només deixa passar la galeta «__session» cap a les Cloud Functions
 const COOKIE = '__session';
 
@@ -27,7 +28,7 @@ export function clearSessionCookie(res) { res.clearCookie(COOKIE, { path: '/' })
 
 export function publicMember(m) {
   if (!m) return null;
-  const { password_hash, invite_token, reset_token, reset_expires, ...rest } = m;
+  const { password_hash, invite_token, reset_token, reset_expires, permisos, ...rest } = m;
   rest.posicions_pinya = safeJson(rest.posicions_pinya, []);
   rest.notif_prefs = safeJson(rest.notif_prefs, {});
   return rest;
@@ -41,7 +42,7 @@ export async function attachUser(req, _res, next) {
     try {
       const payload = jwt.verify(token, config.jwtSecret);
       const m = await memberById(payload.sub);
-      if (m && m.actiu) req.user = m;
+      if (m && m.actiu) { req.user = m; req.user.permisos = await permisosDe(m.rol); }
     } catch { /* sessió invàlida */ }
   }
   next();
@@ -56,17 +57,25 @@ export function requireAuth(req, res, next) {
   next();
 }
 
-/** requireRole('admin','junta') */
-export function requireRole(...roles) {
+/** L'usuari té el permís? L'administrador els té tots. */
+export const can = (u, perm) => !!u && (u.rol === 'admin' || (u.permisos instanceof Set ? u.permisos.has(perm) : false));
+/** requirePerm('gestionar_activitats') — o diversos: en cal un qualsevol */
+export function requirePerm(...perms) {
   return (req, res, next) => {
     if (!req.user) return res.status(401).json({ error: 'Cal iniciar sessió' });
-    if (!roles.includes(req.user.rol)) return res.status(403).json({ error: 'No tens permisos per fer això' });
+    if (!perms.some((p) => can(req.user, p))) return res.status(403).json({ error: 'No tens permisos per fer això' });
     next();
   };
 }
-
-export const isStaff = (u) => u && ['admin', 'junta', 'tecnica'].includes(u.rol);
+export const requireAdmin = (req, res, next) => {
+  if (!req.user) return res.status(401).json({ error: 'Cal iniciar sessió' });
+  if (req.user.rol !== 'admin') return res.status(403).json({ error: 'Només l\'administració pot fer això' });
+  next();
+};
 export const isAdmin = (u) => u && u.rol === 'admin';
-export const canManageMembers = (u) => u && ['admin', 'junta'].includes(u.rol);
-export const canManageEvents = (u) => u && ['admin', 'junta', 'tecnica'].includes(u.rol);
-export const canManagePinyes = (u) => u && ['admin', 'tecnica'].includes(u.rol);
+export const canManageMembers = (u) => can(u, 'gestionar_membres');
+export const canManageEvents = (u) => can(u, 'gestionar_activitats');
+export const canManagePinyes = (u) => can(u, 'gestionar_pinyes');
+export const canSeeTronc = (u) => can(u, 'veure_tronc');
+/** Gent «de gestió»: qui té algun permís de gestió */
+export const isStaff = (u) => canManageEvents(u) || canManagePinyes(u) || canManageMembers(u);

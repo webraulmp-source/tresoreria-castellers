@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { config } from '../config.js';
 import { memberById, updateMember, inboxOf, markInboxRead, upsertPushSub, deletePushSub, notificationLog, activeMemberIds, groupById } from '../data.js';
-import { requireAuth, requireRole, safeJson } from '../auth.js';
+import { requireAuth, requirePerm, requireAdmin, safeJson } from '../auth.js';
 import { notify, channelStatus } from '../services/notify.js';
 import { runReminders } from '../services/scheduler.js';
 import { str } from '../util.js';
@@ -36,7 +36,7 @@ notificationsRouter.post('/prova', wrap(async (req, res) => {
 }));
 
 /** Missatge general de la junta/tècnica a tota la colla o a una llista */
-notificationsRouter.post('/enviar', requireRole('admin', 'junta', 'tecnica'), wrap(async (req, res) => {
+notificationsRouter.post('/enviar', requirePerm('enviar_missatges'), wrap(async (req, res) => {
   const { titol, cos, member_ids, url, grup_id } = req.body || {};
   if (!str(titol) || !str(cos)) return res.status(400).json({ error: 'Cal títol i missatge' });
   let ids;
@@ -46,7 +46,7 @@ notificationsRouter.post('/enviar', requireRole('admin', 'junta', 'tecnica'), wr
 }));
 
 /** Registre d'enviaments (admin) */
-notificationsRouter.get('/registre', requireRole('admin', 'junta'), wrap(async (req, res) => res.json(await notificationLog(300))));
+notificationsRouter.get('/registre', requirePerm('veure_registre'), wrap(async (req, res) => res.json(await notificationLog(300))));
 
 /** Forçar l'execució dels recordatoris (admin) */
-notificationsRouter.post('/recordatoris/executa', requireRole('admin'), wrap(async (req, res) => res.json({ enviats: await runReminders() })));
+notificationsRouter.post('/recordatoris/executa', requireAdmin, wrap(async (req, res) => res.json({ enviats: await runReminders() })));
