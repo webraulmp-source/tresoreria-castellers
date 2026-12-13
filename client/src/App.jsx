@@ -95,12 +95,14 @@ function Layout() {
   const nav = [
     ['/', 'Inici', Icons.home],
     ['/calendari', 'Calendari', Icons.calendar],
+    ['/notificacions', 'Avisos', Icons.bell],
     ['/membres', 'Membres', Icons.people],
-    ...(isStaff(user) ? [['/assistencia', 'Assistència', Icons.chart]] : []),
     ['/perfil', 'Perfil', Icons.user],
   ];
   const side = [
-    ...nav.slice(0, 3),
+    ['/', 'Inici', Icons.home],
+    ['/calendari', 'Calendari', Icons.calendar],
+    ['/membres', 'Membres', Icons.people],
     ...(isStaff(user) ? [['/assistencia', 'Assistència', Icons.chart], ['/missatge', 'Enviar missatge', Icons.send], ['/grups', 'Grups d\'avisos', Icons.people]] : []),
     ...(canManagePinyes(user) ? [['/plantilles', 'Plantilles', Icons.pinya], ['/castells-oficials', 'Castells oficials', Icons.pinya]] : []),
     ['/notificacions', 'Notificacions', Icons.bell],
@@ -125,7 +127,7 @@ function Layout() {
         <main className="main"><Outlet /></main>
       </div>
       <nav className="bottomnav">
-        {nav.map(([to, l, ic]) => <NavLink key={to} to={to} end={to === '/'}>{ic}<span>{l}</span></NavLink>)}
+        {nav.map(([to, l, ic]) => <NavLink key={to} to={to} end={to === '/'}>{ic}<span>{l}</span>{to === '/notificacions' && pendents > 0 && <span className="badge">{pendents}</span>}</NavLink>)}
       </nav>
     </div>
   );

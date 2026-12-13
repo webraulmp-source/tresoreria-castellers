@@ -75,7 +75,7 @@ test('esdeveniments, assistència i recordatoris', async () => {
   const rec = await call('POST', '/api/esdeveniments/recurrent', { titol: 'Assaig', dies: [2, 5], from: '2030-01-01', to: '2030-01-31', hora_inici: '20:30' });
   assert.equal(rec.body.creats, 9);
   const list = await call('GET', '/api/esdeveniments?from=2030-01-01&to=2030-01-31&tipus=assaig'); assert.equal(list.body.length, 9);
-  const inbox = await call('GET', '/api/notificacions'); assert.ok(inbox.body.notificacions.some((n) => n.titol.includes('Nova activitat')));
+  const inbox = await call('GET', '/api/notificacions'); assert.ok(inbox.body.notificacions.some((n) => n.titol === 'Diada: Diada' && n.event?.tipus === 'diada' && n.event?.data === '2030-05-01'));
 });
 
 test('castells i pinyes', async () => {

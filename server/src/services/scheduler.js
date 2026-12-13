@@ -23,11 +23,12 @@ export async function runReminders(now = new Date()) {
       const noVenen = new Set((await attendanceByEvent(ev.id)).filter((r) => r.resposta === 'no').map((r) => r.member_id));
       const ids = (await activeMemberIds({ withAccount: true })).filter((id) => !noVenen.has(id));
       const quan = [fmtDataLlarga(ev.data), ev.convocatoria_hora ? `convocatòria a les ${ev.convocatoria_hora}` : ev.hora_inici ? `a les ${ev.hora_inici}` : ''].filter(Boolean).join(', ');
+      const etiq = ev.tipus === 'altres' ? 'Activitat' : TIPUS_LABEL[ev.tipus] || 'Activitat';
       await notify({
         memberIds: ids, tipus: 'recordatori',
-        titol: `Demà: ${ev.titol}`,
-        cos: `${TIPUS_LABEL[ev.tipus] || 'Activitat'} ${quan}${ev.lloc ? ` · ${ev.lloc}` : ''}${ev.convocatoria_lloc ? ` (punt de trobada: ${ev.convocatoria_lloc})` : ''}.`,
-        url: `/esdeveniments/${ev.id}`,
+        titol: `Demà ${etiq.toLowerCase()}: ${ev.titol}`,
+        cos: `${etiq} ${quan}${ev.lloc ? ` · ${ev.lloc}` : ''}${ev.convocatoria_lloc ? ` (punt de trobada: ${ev.convocatoria_lloc})` : ''}.`,
+        url: `/esdeveniments/${ev.id}`, event: ev,
       });
       await mark(ev.id, 'dema');
       sent.push({ event: ev.id, kind: 'dema', n: ids.length });
@@ -48,7 +49,7 @@ export async function runReminders(now = new Date()) {
         memberIds: ids, tipus: 'recordatori',
         titol: `Encara no has dit si vens: ${ev.titol}`,
         cos: `El termini per confirmar l'assistència a «${ev.titol}» (${fmtDataLlarga(ev.data)}) acaba aviat. Digues-nos si vindràs!`,
-        url: `/esdeveniments/${ev.id}`,
+        url: `/esdeveniments/${ev.id}`, event: ev,
       });
     }
     await mark(ev.id, 'limit');

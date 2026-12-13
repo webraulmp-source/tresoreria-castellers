@@ -33,6 +33,10 @@ function sanitize(body) {
   if (out.data && !out.temporada) out.temporada = out.data.slice(0, 4);
   return out;
 }
+/** «Assaig», «Actuació»… o «Activitat» per al tipus «altres» (per a textos d'avisos) */
+export const etiqueta = (ev) => (ev.tipus === 'altres' ? 'Activitat' : TIPUS_LABEL[ev.tipus] || 'Activitat');
+/** «dilluns 14 de desembre de 2026 a les 19:30 · Espai Tolrà» */
+export const quan = (ev) => `${fmtDataLlarga(ev.data)}${ev.hora_inici ? ` a les ${ev.hora_inici}` : ''}${ev.lloc ? ` · ${ev.lloc}` : ''}`;
 const horaOrThrow = (v) => { const h = str(v); if (h && !/^\d{2}:\d{2}$/.test(h)) throw new Error('Hora no vàlida'); return h; };
 const ara = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
@@ -104,8 +108,8 @@ eventsRouter.post('/', requireRole('admin', 'junta', 'tecnica'), wrap(async (req
   if (!data.titol || !data.data) return res.status(400).json({ error: 'El títol i la data són obligatoris' });
   const ev = await createEvent({ tipus: 'assaig', ...data, created_by: req.user.id });
   if (req.body.notificar && ev.visible) {
-    await notify({ memberIds: await activeMemberIds({ withAccount: true }), tipus: 'nou_esdeveniment', titol: `Nova activitat: ${ev.titol}`,
-      cos: `${TIPUS_LABEL[ev.tipus]} el ${fmtDataLlarga(ev.data)}${ev.hora_inici ? ` a les ${ev.hora_inici}` : ''}${ev.lloc ? ` · ${ev.lloc}` : ''}. Confirma si vindràs!`, url: `/esdeveniments/${ev.id}` });
+    await notify({ memberIds: await activeMemberIds({ withAccount: true }), tipus: 'nou_esdeveniment', titol: `${etiqueta(ev)}: ${ev.titol}`,
+      cos: `Nova activitat al calendari: ${quan(ev)}. Confirma si vindràs!`, url: `/esdeveniments/${ev.id}`, event: ev });
   }
   res.status(201).json(await withSummary(ev, req.user.id));
 }));
@@ -138,9 +142,9 @@ eventsRouter.put('/:id', requireRole('admin', 'junta', 'tecnica'), wrap(async (r
     const ids = (await attendanceByEvent(ev.id)).filter((a) => a.resposta !== 'no').map((a) => a.member_id);
     const dest = req.body.notificar === 'tots' ? await activeMemberIds({ withAccount: true }) : ids;
     await notify({ memberIds: dest, tipus: 'canvi_esdeveniment',
-      titol: cancelat ? `Cancel·lat: ${fresh.titol}` : `Canvis a: ${fresh.titol}`,
-      cos: cancelat ? `L'activitat «${fresh.titol}» del ${fmtDataLlarga(fresh.data)} s'ha cancel·lat.` : `${str(req.body.missatge) || 'S\'han actualitzat les dades de l\'activitat'} · ${fmtDataLlarga(fresh.data)}${fresh.hora_inici ? ` a les ${fresh.hora_inici}` : ''}${fresh.lloc ? ` · ${fresh.lloc}` : ''}.`,
-      url: `/esdeveniments/${fresh.id}` });
+      titol: cancelat ? `Cancel·lat: ${etiqueta(fresh).toLowerCase()} ${fresh.titol}` : `Canvis: ${etiqueta(fresh).toLowerCase()} ${fresh.titol}`,
+      cos: cancelat ? `${etiqueta(fresh)} «${fresh.titol}» del ${fmtDataLlarga(fresh.data)}: s'ha cancel·lat.` : `${str(req.body.missatge) || 'S\'han actualitzat les dades'} · ${quan(fresh)}.`,
+      url: `/esdeveniments/${fresh.id}`, event: fresh });
   }
   res.json(await withSummary(fresh, req.user.id));
 }));
@@ -174,7 +178,7 @@ eventsRouter.post('/:id/missatge', requireRole('admin', 'junta', 'tecnica'), wra
   else if (destinataris === 'potser') ids = att.filter((a) => a.resposta === 'potser').map((a) => a.member_id);
   else if (destinataris === 'sense_resposta') { const done = new Set(att.map((a) => a.member_id)); ids = (await activeMemberIds({ withAccount: true })).filter((id) => !done.has(id)); }
   else ids = await activeMemberIds({ withAccount: true });
-  res.json(await notify({ memberIds: ids, tipus: 'missatge', titol: str(titol) || ev.titol, cos: str(cos), url: `/esdeveniments/${ev.id}` }));
+  res.json(await notify({ memberIds: ids, tipus: 'missatge', titol: str(titol) && str(titol) !== ev.titol ? str(titol) : `Missatge de ${req.user.nom} sobre ${etiqueta(ev).toLowerCase() === 'activitat' ? 'l\'activitat' : `${etiqueta(ev).match(/^[aeiou]/i) ? 'l\'' : 'la '}${etiqueta(ev).toLowerCase()}`}`, cos: str(cos), url: `/esdeveniments/${ev.id}`, event: ev }));
 }));
 
 // ── Assistència ────────────────────────────────────────────
@@ -322,7 +326,7 @@ eventsRouter.put('/:id/castells/:cid/posicions', requireRole('admin', 'tecnica')
     for (const mid of changed) {
       const p = saved.posicions.find((q) => q.member_id === mid);
       await notify({ memberIds: [mid], tipus: 'pinya', titol: `Tens posició al ${c.nom}: ${p?.nom || ''}`,
-        cos: `A «${ev.titol}» (${fmtDataLlarga(ev.data)}) vas de ${p?.nom || 'posició assignada'} al ${descripcioCastell(c.nom)}.`, url: `/esdeveniments/${c.event_id}/pinyes/${c.id}` });
+        cos: `${etiqueta(ev)} «${ev.titol}» del ${fmtDataLlarga(ev.data)}: vas de ${p?.nom || 'posició assignada'} al ${descripcioCastell(c.nom)}.`, url: `/esdeveniments/${c.event_id}/pinyes/${c.id}`, event: ev });
     }
   }
   res.json(await outCastell(saved));
@@ -336,7 +340,7 @@ eventsRouter.post('/:id/castells/:cid/notificar', requireRole('admin', 'tecnica'
   let n = 0;
   for (const p of c.posicions.filter((q) => q.member_id)) {
     await notify({ memberIds: [p.member_id], tipus: 'pinya', titol: `La teva posició al ${c.nom}: ${p.nom}`,
-      cos: `A «${ev.titol}» (${fmtDataLlarga(ev.data)}) vas de ${p.nom} al ${descripcioCastell(c.nom)}.`, url: `/esdeveniments/${c.event_id}/pinyes/${c.id}` });
+      cos: `${etiqueta(ev)} «${ev.titol}» del ${fmtDataLlarga(ev.data)}: vas de ${p.nom} al ${descripcioCastell(c.nom)}.`, url: `/esdeveniments/${c.event_id}/pinyes/${c.id}`, event: ev });
     n++;
   }
   res.json({ notificats: n });

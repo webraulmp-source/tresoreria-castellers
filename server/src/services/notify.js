@@ -42,18 +42,20 @@ const insertLog = (row) => addNotification(row);
  * @param {string} [o.url]  ruta relativa dins l'app (p. ex. /esdeveniments/12)
  * @param {boolean} [o.force]  ignora les preferències de tipus (p. ex. invitacions)
  */
-export async function notify({ memberIds, tipus, titol, cos, url = '', force = false }) {
+export async function notify({ memberIds, tipus, titol, cos, url = '', force = false, event = null }) {
   const ids = [...new Set(memberIds)].filter(Boolean).map(String);
   if (!ids.length) return { total: 0 };
   const members = [...(await membersMap(ids)).values()].filter((m) => m.actiu);
   const colla = await getSetting('nom_colla', 'La colla');
   const fullUrl = url ? `${config.appUrl}${url.startsWith('/') ? '' : '/'}${url}` : config.appUrl;
   const results = { total: members.length, email: 0, push: 0, whatsapp: 0, errors: 0 };
+  // Resum de l'activitat relacionada, desat amb la notificació perquè la safata el mostri sense consultes
+  const ev = event ? { event_id: event.id, event_titol: event.titol, event_tipus: event.tipus, event_data: event.data, event_hora: event.hora_inici || '', event_lloc: event.lloc || '' } : {};
 
   for (const m of members) {
     const prefs = prefsOf(m);
     // Safata d'entrada dins l'app: sempre
-    await insertLog({ member_id: m.id, canal: 'app', tipus, titol, cos, url, estat: 'enviat', error: '' });
+    await insertLog({ member_id: m.id, canal: 'app', tipus, titol, cos, url, estat: 'enviat', error: '', ...ev });
     if (!force && tipus in NOTIF_TYPES && !prefs.tipus[tipus]) continue;
 
     const tasks = [];

@@ -239,7 +239,12 @@ export function addNotification(n) { return store.add('notifications', { llegit:
 export async function inboxOf(memberId, limit = 100) {
   const rows = (await store.query('notifications', { where: [['member_id', '==', String(memberId)]] })).filter((n) => n.canal === 'app');
   rows.sort((a, b) => b.created_at.localeCompare(a.created_at));
-  return { notificacions: rows.slice(0, limit), pendents: rows.filter((n) => !n.llegit).length };
+  const out = rows.slice(0, limit).map((n) => {
+    const { event_id, event_titol, event_tipus, event_data, event_hora, event_lloc, ...rest } = n;
+    const idFromUrl = (n.url || '').match(/^\/esdeveniments\/([^/]+)/)?.[1] || null;
+    return { ...rest, event: event_id || idFromUrl ? { id: event_id || idFromUrl, titol: event_titol || null, tipus: event_tipus || null, data: event_data || null, hora_inici: event_hora || '', lloc: event_lloc || '' } : null };
+  });
+  return { notificacions: out, pendents: rows.filter((n) => !n.llegit).length };
 }
 export async function markInboxRead(memberId) {
   const rows = (await store.query('notifications', { where: [['member_id', '==', String(memberId)]] })).filter((n) => n.canal === 'app' && !n.llegit);

@@ -143,7 +143,7 @@ export default function EventPage() {
       {staff && (
         <div className="row">
           <Link className="btn sm secondary" to={`/esdeveniments/${e.id}/edita`}>Edita</Link>
-          <button className="btn sm secondary" onClick={() => setMsg({ destinataris: 'tots', titol: e.titol, cos: '' })}>Missatge</button>
+          <button className="btn sm secondary" onClick={() => setMsg({ destinataris: 'tots', titol: '', cos: '' })}>Missatge</button>
           <button className="btn sm ghost" onClick={cancel}>{e.cancelat ? 'Reactiva' : 'Cancel·la'}</button>
           <button className="btn sm ghost" style={{ color: 'var(--bad)' }} onClick={del}>Elimina</button>
         </div>
@@ -213,7 +213,7 @@ export default function EventPage() {
       {msg && (
         <Modal title="Envia un missatge" onClose={() => setMsg(null)}>
           <Select label="Destinataris" value={msg.destinataris} onChange={(ev2) => setMsg({ ...msg, destinataris: ev2.target.value })} options={[['tots', 'Tota la colla'], ['confirmats', 'Només qui ha dit que ve'], ['potser', 'Els «potser»'], ['sense_resposta', 'Qui encara no ha respost'], ...(grups.data || []).map((g) => [`grup:${g.id}`, `Grup: ${g.nom} (${g.n})`])]} />
-          <Input label="Títol" value={msg.titol} onChange={(ev2) => setMsg({ ...msg, titol: ev2.target.value })} />
+          <Input label="Títol (opcional)" value={msg.titol} onChange={(ev2) => setMsg({ ...msg, titol: ev2.target.value })} placeholder={`Missatge de ${user.nom} sobre l'activitat`} />
           <Textarea label="Missatge" value={msg.cos} onChange={(ev2) => setMsg({ ...msg, cos: ev2.target.value })} autoFocus />
           <button className="btn block" onClick={sendMsg} disabled={!msg.cos.trim()}>Envia (app, correu, push i WhatsApp segons preferències)</button>
         </Modal>

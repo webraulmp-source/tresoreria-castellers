@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, fmtDateTime } from '../api.js';
+import { api, fmtDateTime, TIPUS, fmtLong, cap } from '../api.js';
+import { DateBox } from '../components/EventCard.jsx';
 import { useAuth } from '../App.jsx';
 import { Spinner, Alert, useLoad, Switch, Tabs, useToast } from '../components/ui.jsx';
 
@@ -61,12 +62,21 @@ export default function NotificationsPage() {
         <div className="card list">
           {inbox.loading && <Spinner />}
           {(inbox.data?.notificacions || []).length === 0 && !inbox.loading && <div className="empty">Encara no tens cap notificació.</div>}
-          {(inbox.data?.notificacions || []).map((n) => (
-            <Link key={n.id} to={n.url || '/'} className="list-item" style={{ alignItems: 'flex-start' }}>
-              <div className="grow"><div className="title" style={{ fontWeight: n.llegit ? 500 : 700 }}>{n.titol}</div><div className="small muted">{n.cos}</div></div>
-              <div className="tiny muted" style={{ whiteSpace: 'nowrap' }}>{fmtDateTime(n.created_at)}</div>
-            </Link>
-          ))}
+          {(inbox.data?.notificacions || []).map((n) => {
+            const e = n.event; const t = e?.tipus ? (TIPUS[e.tipus] || TIPUS.altres) : null;
+            return (
+              <Link key={n.id} to={n.url || (e ? `/esdeveniments/${e.id}` : '/')} className={`notif ${n.llegit ? '' : 'unread'}`}>
+                {e?.data ? <DateBox date={e.data} /> : <span className="avatar">🔔</span>}
+                <div className="body">
+                  {e && (t || e.titol) && <div className="ev-line">{t && <><span className="typedot" style={{ background: t.color }} /><span className="tipus" style={{ color: t.color }}>{t.label}</span></>}{e.titol && <span>· <b>{e.titol}</b></span>}</div>}
+                  {e?.data && <div className="quan muted">{cap(fmtLong(e.data))}{e.hora_inici ? ` · ${e.hora_inici}` : ''}{e.lloc ? ` · ${e.lloc}` : ''}</div>}
+                  <div className="titol">{n.titol}</div>
+                  <div className="cos">{n.cos}</div>
+                </div>
+                <div className="when">{fmtDateTime(n.created_at)}</div>
+              </Link>
+            );
+          })}
         </div>
       )}
 
