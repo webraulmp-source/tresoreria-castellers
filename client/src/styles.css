@@ -268,6 +268,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .bar.stack-bar { display: flex; gap: 1px; }
 .bar.stack-bar > div { height: 100%; }
 .tiles .stat { padding: .4rem .25rem; }
+.save-bar { position: sticky; bottom: calc(var(--nav-h) + .5rem + env(safe-area-inset-bottom)); display: flex; justify-content: space-between; align-items: center; gap: .75rem; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: .6rem .9rem; box-shadow: var(--shadow); z-index: 5; }
+@media (min-width: 900px) { .save-bar { bottom: 1rem; } }
 .paleta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: .3rem; }
 .paleta button { width: 20px; height: 20px; border-radius: 5px; border: 2px solid transparent; cursor: pointer; padding: 0; }
 .paleta button.sel { border-color: var(--text); box-shadow: 0 0 0 1px #fff inset; }

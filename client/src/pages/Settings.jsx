@@ -40,53 +40,69 @@ export default function SettingsPage() {
       <Tabs tabs={[['colla', 'La colla'], ['rols', 'Rols i permisos'], ['canals', 'Canals d\'avís'], ['plantilles', 'Plantilles de pinya'], ['registre', 'Enviaments'], ['canvis', 'Registre de canvis']]} value={tab} onChange={setTab} />
 
       {tab === 'colla' && (
-        <div className="card">
-          <div className="grid2">
-            <Input label="Nom de la colla" value={s.nom_colla} onChange={set('nom_colla')} />
-            <Input label="Nom curt" value={s.nom_curt} onChange={set('nom_curt')} />
+        <div className="stack">
+          <div className="card">
+            <h3>La colla</h3>
+            <p className="tiny muted">Dades bàsiques que surten a l'app, als correus i al calendari.</p>
+            <div className="grid2">
+              <Input label="Nom de la colla" value={s.nom_colla} onChange={set('nom_colla')} />
+              <Input label="Nom curt" value={s.nom_curt} onChange={set('nom_curt')} hint="Per a la barra superior i els avisos" />
+              <Input label="Població" value={s.poblacio} onChange={set('poblacio')} />
+              <Input label="Temporada actual" value={s.temporada_actual} onChange={set('temporada_actual')} hint="Any que es fa servir a l'inici, l'assistència i l'analítica" />
+            </div>
+          </div>
+
+          <div className="card">
+            <h3>Assajos i castells</h3>
+            <p className="tiny muted">Valors per defecte en crear els assajos de la temporada i per quadrar el tronc.</p>
+            <Input label="Local d'assaig" value={s.local_assaig} onChange={set('local_assaig')} />
+            <div className="field"><label>Dies d'assaig habituals</label><div className="row">{DIES.map(([v, l]) => <button key={v} type="button" className={`chip ${(s.assaig_dies || []).map(String).includes(v) ? 'active' : ''}`} onClick={() => { const cur = (s.assaig_dies || []).map(String); setS({ ...s, assaig_dies: (cur.includes(v) ? cur.filter((d) => d !== v) : [...cur, v]).map(Number) }); }}>{l}</button>)}</div></div>
+            <div className="grid2">
+              <Input label="Hora d'inici" type="time" value={s.assaig_hora_inici} onChange={set('assaig_hora_inici')} />
+              <Input label="Hora de final" type="time" value={s.assaig_hora_fi} onChange={set('assaig_hora_fi')} />
+            </div>
+            <Input label="Mides de les falques (cm)" value={Array.isArray(s.falques_cm) ? s.falques_cm.join(', ') : (s.falques_cm || '')} onChange={set('falques_cm')} hint="Separades per comes, p. ex. 2, 4, 6. Es fan servir a la taula del tronc per quadrar les rengles." />
+          </div>
+
+          <div className="card">
+            <h3>Aparença de l'aplicació</h3>
+            <p className="tiny muted">El color principal és el de les barres, els botons i els correus. Els colors dels tipus d'activitat són els del calendari, les targetes i els avisos. Escriu un codi hexadecimal o tria'n un de la paleta.</p>
             <div className="field">
               <label>Color principal</label>
               <div className="row" style={{ flexWrap: 'nowrap' }}>
                 <span style={{ width: 38, height: 38, borderRadius: 10, background: /^#[0-9a-f]{6}$/i.test(s.color_primari || '') ? s.color_primari : '#ccc', border: '1px solid var(--line)', flexShrink: 0 }} />
-                <input value={s.color_primari || ''} onChange={set('color_primari')} placeholder="#881719" style={{ flex: 1, padding: '.55rem .7rem', border: '1px solid var(--line)', borderRadius: 10, fontFamily: 'monospace' }} />
+                <input value={s.color_primari || ''} onChange={set('color_primari')} placeholder="#881719" style={{ flex: 1, minWidth: 0, padding: '.55rem .7rem', border: '1px solid var(--line)', borderRadius: 10, fontFamily: 'monospace' }} />
                 <button type="button" className="btn sm secondary" onClick={() => setS({ ...s, color_primari: '#881719' })}>Bordeus del logo</button>
               </div>
-              <div className="hint">Codi hexadecimal de sis xifres (p. ex. #881719). És el color de les barres, els botons i els correus.</div>
             </div>
-            <Input label="Temporada actual" value={s.temporada_actual} onChange={set('temporada_actual')} />
-            <Input label="Població" value={s.poblacio} onChange={set('poblacio')} />
-            <Input label="Local d'assaig" value={s.local_assaig} onChange={set('local_assaig')} />
+            <h4 className="mt" style={{ margin: '0 0 .4rem' }}>Colors dels tipus d'activitat</h4>
+            <div className="grid2">
+              {Object.entries(TIPUS).map(([k, t]) => { const v = (s.colors_tipus || {})[k] || TIPUS_DEFECTE[k]; const ok = /^#[0-9a-f]{6}$/i.test(v); return (
+                <div className="field" key={k}>
+                  <label>{t.label}</label>
+                  <div className="row" style={{ flexWrap: 'nowrap' }}>
+                    <span style={{ width: 34, height: 34, borderRadius: 8, background: ok ? v : '#ccc', border: '1px solid var(--line)', flexShrink: 0 }} />
+                    <input value={v} onChange={(e) => setS({ ...s, colors_tipus: { ...(s.colors_tipus || {}), [k]: e.target.value } })} style={{ flex: 1, minWidth: 0, padding: '.45rem .6rem', border: '1px solid var(--line)', borderRadius: 10, fontFamily: 'monospace' }} />
+                    <button type="button" className="chip" title="Color de sèrie" onClick={() => setS({ ...s, colors_tipus: { ...(s.colors_tipus || {}), [k]: TIPUS_DEFECTE[k] } })}>↺</button>
+                  </div>
+                  <div className="paleta">{PALETA.map((c) => <button type="button" key={c} style={{ background: c }} className={v.toLowerCase() === c ? 'sel' : ''} onClick={() => setS({ ...s, colors_tipus: { ...(s.colors_tipus || {}), [k]: c } })} title={c} />)}</div>
+                </div>); })}
+            </div>
           </div>
-          <h3 className="mt">Colors dels tipus d'activitat</h3>
-          <p className="tiny muted">Són els colors del calendari, de les targetes i dels avisos. Escriu un codi hexadecimal o tria'n un de la paleta.</p>
-          <div className="grid2">
-            {Object.entries(TIPUS).map(([k, t]) => { const v = (s.colors_tipus || {})[k] || TIPUS_DEFECTE[k]; const ok = /^#[0-9a-f]{6}$/i.test(v); return (
-              <div className="field" key={k}>
-                <label>{t.label}</label>
-                <div className="row" style={{ flexWrap: 'nowrap' }}>
-                  <span style={{ width: 34, height: 34, borderRadius: 8, background: ok ? v : '#ccc', border: '1px solid var(--line)', flexShrink: 0 }} />
-                  <input value={v} onChange={(e) => setS({ ...s, colors_tipus: { ...(s.colors_tipus || {}), [k]: e.target.value } })} style={{ flex: 1, minWidth: 0, padding: '.45rem .6rem', border: '1px solid var(--line)', borderRadius: 10, fontFamily: 'monospace' }} />
-                  <button type="button" className="chip" title="Color de sèrie" onClick={() => setS({ ...s, colors_tipus: { ...(s.colors_tipus || {}), [k]: TIPUS_DEFECTE[k] } })}>↺</button>
-                </div>
-                <div className="paleta">{PALETA.map((c) => <button type="button" key={c} style={{ background: c }} className={v.toLowerCase() === c ? 'sel' : ''} onClick={() => setS({ ...s, colors_tipus: { ...(s.colors_tipus || {}), [k]: c } })} title={c} />)}</div>
-              </div>); })}
+
+          <div className="card">
+            <h3>Web i xarxes socials</h3>
+            <p className="tiny muted">Enllaços que surten al menú, a la pantalla d'entrada i al perfil. Deixa en blanc els que no feu servir.</p>
+            <div className="grid2">
+              <Input label="Web" value={s.web_url || ''} onChange={set('web_url')} placeholder="https://" />
+              <Input label="Instagram" value={s.instagram_url || ''} onChange={set('instagram_url')} placeholder="https://instagram.com/…" />
+              <Input label="X (Twitter)" value={s.x_url || ''} onChange={set('x_url')} placeholder="https://x.com/…" />
+              <Input label="Facebook" value={s.facebook_url || ''} onChange={set('facebook_url')} placeholder="https://facebook.com/…" />
+              <Input label="YouTube" value={s.youtube_url || ''} onChange={set('youtube_url')} placeholder="https://youtube.com/…" />
+            </div>
           </div>
-          <h3 className="mt">Web i xarxes socials</h3>
-          <div className="grid2">
-            <Input label="Web" value={s.web_url || ''} onChange={set('web_url')} placeholder="https://" />
-            <Input label="Instagram" value={s.instagram_url || ''} onChange={set('instagram_url')} placeholder="https://instagram.com/…" />
-            <Input label="X (Twitter)" value={s.x_url || ''} onChange={set('x_url')} placeholder="https://x.com/…" />
-            <Input label="Facebook" value={s.facebook_url || ''} onChange={set('facebook_url')} placeholder="https://facebook.com/…" />
-            <Input label="YouTube" value={s.youtube_url || ''} onChange={set('youtube_url')} placeholder="https://youtube.com/…" />
-          </div>
-          <h3 className="mt">Assaigs habituals</h3>
-          <div className="row mb">{DIES.map(([v, l]) => <button key={v} type="button" className={`chip ${(s.assaig_dies || []).map(String).includes(v) ? 'active' : ''}`} onClick={() => { const cur = (s.assaig_dies || []).map(String); setS({ ...s, assaig_dies: (cur.includes(v) ? cur.filter((d) => d !== v) : [...cur, v]).map(Number) }); }}>{l}</button>)}</div>
-          <div className="grid2">
-            <Input label="Hora d'inici" type="time" value={s.assaig_hora_inici} onChange={set('assaig_hora_inici')} />
-            <Input label="Hora de final" type="time" value={s.assaig_hora_fi} onChange={set('assaig_hora_fi')} />
-          </div>
-          <Input label="Mides de les falques (cm)" value={Array.isArray(s.falques_cm) ? s.falques_cm.join(', ') : (s.falques_cm || '')} onChange={set('falques_cm')} hint="Separades per comes, p. ex. 2, 4, 6. Es fan servir a la taula del tronc per quadrar les rengles." />
-          <button className="btn mt" onClick={save}>Desa</button>
+
+          <div className="save-bar"><span className="small muted">Els canvis de totes les seccions es desen junts.</span><button className="btn" onClick={save}>Desa la configuració</button></div>
         </div>
       )}
 
