@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../App.jsx';
-import { Alert, Input } from '../components/ui.jsx';
+import { Alert, Input, SocialLinks } from '../components/ui.jsx';
 
 function Shell({ title, subtitle, children }) {
   const { status } = useAuth() || {};
@@ -13,6 +13,7 @@ function Shell({ title, subtitle, children }) {
         {title && <h2 className="center" style={{ fontWeight: 500 }}>{title}</h2>}
         {subtitle && <p className="center muted small">{subtitle}</p>}
         {children}
+        <SocialLinks links={status?.links} />
       </div>
     </div>
   );

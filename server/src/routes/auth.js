@@ -8,11 +8,15 @@ import { sendMail, textToHtml } from '../services/mail.js';
 import { channelStatus } from '../services/notify.js';
 
 export const authRouter = Router();
+async function enllacos() {
+  const s = await (await import('../data.js')).allSettings();
+  return Object.fromEntries(['web_url', 'instagram_url', 'x_url', 'facebook_url', 'youtube_url'].map((k) => [k.replace('_url', ''), String(s[k] || '').trim()]).filter(([, v]) => /^https?:\/\//.test(v)));
+}
 const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 
 /** Estat inicial: cal crear el primer administrador? */
 authRouter.get('/status', wrap(async (req, res) => {
-  res.json({ needsSetup: (await countAdmins()) === 0, colla: await getSetting('nom_colla'), color: await getSetting('color_primari'), channels: channelStatus(), vapidPublicKey: config.vapid.publicKey, googleClientId: config.googleClientId });
+  res.json({ needsSetup: (await countAdmins()) === 0, colla: await getSetting('nom_colla'), color: await getSetting('color_primari'), channels: channelStatus(), vapidPublicKey: config.vapid.publicKey, googleClientId: config.googleClientId, links: await enllacos() });
 }));
 
 /** Primer administrador (només si no n'hi ha cap) */

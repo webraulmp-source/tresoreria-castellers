@@ -21,6 +21,11 @@ export const DEFAULT_SETTINGS = {
   assaig_hora_fi: '22:30',
   llista_assistents_visible: true, // els castellers poden veure qui ha confirmat
   falques_cm: [2, 4, 6],           // mides (cm) de les falques que té la colla
+  web_url: 'https://capgirats.cat',
+  instagram_url: 'https://instagram.com/castellerscastellar/',
+  x_url: 'https://x.com/capgiratscdv',
+  facebook_url: 'https://www.facebook.com/CollaCastelleraDeCastellarDelValles',
+  youtube_url: 'https://www.youtube.com/user/CapgiratsdeCastellar',
   temporada_actual: String(new Date().getFullYear()),
 };
 let settingsCache = null;

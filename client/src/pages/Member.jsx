@@ -2,13 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, ROLS, POSICIONS_TRONC, POSICIONS_PINYA, TALLES, TIPUS, fmtShort } from '../api.js';
 import { useAuth, canManageMembers } from '../App.jsx';
-import { Spinner, Alert, Input, Select, Textarea, Switch, Avatar, Pill, useToast, Modal, useLoad } from '../components/ui.jsx';
+import { Spinner, Alert, Input, Select, Textarea, Switch, Avatar, Pill, useToast, Modal, useLoad, SocialLinks } from '../components/ui.jsx';
 
 const EMPTY = { nom: '', cognoms: '', malnom: '', email: '', telefon: '', data_naixement: '', dni: '', adreca: '', poblacio: '', codi_postal: '', talla_camisa: '', alcada_cm: '', pes_kg: '', alcada_espatlla_cm: '', alcada_mans_cm: '', posicio_tronc: '', posicions_pinya: [], contacte_emergencia_nom: '', contacte_emergencia_tel: '', observacions_mediques: '', observacions: '', rol: 'casteller', actiu: 1, es_canalla: 0, tutor_id: '', tutors: [], data_alta: '' };
 
 export default function MemberPage({ self }) {
   const params = useParams();
-  const { user, setUser } = useAuth();
+  const { user, setUser, status } = useAuth();
   const nav = useNavigate();
   const toast = useToast();
   const id = self ? user.id : params.id;
@@ -112,6 +112,7 @@ export default function MemberPage({ self }) {
               <button className="btn sm ghost" onClick={() => setPw({ current: '', password: '' })}>Canvia la contrasenya</button>
             </div>
           )}
+          {m.id === user.id && status?.links && <div className="card"><h3 className="center">La colla a la xarxa</h3><SocialLinks links={status.links} /></div>}
           {staff && m.id !== user.id && (
             <div className="card">
               <h3>Compte</h3>

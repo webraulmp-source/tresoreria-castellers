@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { Routes, Route, Navigate, NavLink, useLocation, Link, Outlet } from 'react-router-dom';
 import { api } from './api.js';
-import { Icons, Spinner, ToastProvider } from './components/ui.jsx';
+import { Icons, Spinner, ToastProvider, SocialLinks } from './components/ui.jsx';
 import { LoginPage, SetupPage, InvitePage, ForgotPage, ResetPage } from './pages/Auth.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import CalendarPage from './pages/Calendar.jsx';
@@ -115,6 +115,7 @@ function Layout() {
         <div className="brand"><img src="/logo-small.png" alt="" /><span>{status.colla}</span></div>
         {side.map(([to, l, ic]) => <NavLink key={to} to={to} end={to === '/'}>{ic}<span>{l}</span>{to === '/notificacions' && pendents > 0 && <span className="pill warn" style={{ marginLeft: 'auto' }}>{pendents}</span>}</NavLink>)}
         <div className="spacer" />
+        <SocialLinks links={status.links} />
         <a href="#" onClick={(e) => { e.preventDefault(); logout(); }}>{Icons.logout}<span>Surt</span></a>
       </nav>
       <div className="grow" style={{ minWidth: 0 }}>

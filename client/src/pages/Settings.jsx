@@ -37,6 +37,14 @@ export default function SettingsPage() {
             <Input label="Població" value={s.poblacio} onChange={set('poblacio')} />
             <Input label="Local d'assaig" value={s.local_assaig} onChange={set('local_assaig')} />
           </div>
+          <h3 className="mt">Web i xarxes socials</h3>
+          <div className="grid2">
+            <Input label="Web" value={s.web_url || ''} onChange={set('web_url')} placeholder="https://" />
+            <Input label="Instagram" value={s.instagram_url || ''} onChange={set('instagram_url')} placeholder="https://instagram.com/…" />
+            <Input label="X (Twitter)" value={s.x_url || ''} onChange={set('x_url')} placeholder="https://x.com/…" />
+            <Input label="Facebook" value={s.facebook_url || ''} onChange={set('facebook_url')} placeholder="https://facebook.com/…" />
+            <Input label="YouTube" value={s.youtube_url || ''} onChange={set('youtube_url')} placeholder="https://youtube.com/…" />
+          </div>
           <h3 className="mt">Assaigs habituals</h3>
           <div className="row mb">{DIES.map(([v, l]) => <button key={v} type="button" className={`chip ${(s.assaig_dies || []).map(String).includes(v) ? 'active' : ''}`} onClick={() => { const cur = (s.assaig_dies || []).map(String); setS({ ...s, assaig_dies: (cur.includes(v) ? cur.filter((d) => d !== v) : [...cur, v]).map(Number) }); }}>{l}</button>)}</div>
           <div className="grid2">
