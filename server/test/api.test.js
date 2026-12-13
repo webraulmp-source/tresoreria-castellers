@@ -299,3 +299,25 @@ test('rols i permisos configurables', async () => {
   assert.equal((await call('GET', `/api/membres/${pauId}`)).body.rol, 'casteller');
   const rolInvalid = await call('PUT', `/api/membres/${pauId}`, { rol: 'inventat' }); assert.equal(rolInvalid.status, 400);
 });
+
+test('músics a les actuacions i grups dinàmics', async () => {
+  await call('PUT', `/api/membres/${martaId}`, { instruments: ['gralla', 'tabal'] });
+  const ev = await call('POST', '/api/esdeveniments', { titol: 'Actuació amb músics', tipus: 'actuacio', data: '2031-12-12', hora_inici: '12:00' });
+  await call('POST', `/api/esdeveniments/${ev.body.id}/assistencia`, { member_id: martaId, resposta: 'si', hora_arribada_prevista: '12:30' });
+  const r = await call('PUT', `/api/esdeveniments/${ev.body.id}/musics`, { gralla: [martaId], tabal: [pauId], notificar: true });
+  assert.equal(r.status, 200); assert.equal(r.body.musics.gralla[0].nom_mostrar, 'Marta Puig'); assert.equal(r.body.musics.gralla[0].disponibilitat, 'tard'); assert.equal(r.body.musics.tabal.length, 1);
+  const r2 = await call('PUT', `/api/esdeveniments/${ev.body.id}/musics`, { tabal: [] }); assert.equal(r2.body.musics.tabal.length, 0); assert.equal(r2.body.musics.gralla.length, 1);
+  const adminCookie = cookie; cookie = '';
+  await call('POST', '/api/auth/login', { email: 'pau@test.cat', password: 'contrasenya1' });
+  const noPerm = await call('PUT', `/api/esdeveniments/${ev.body.id}/musics`, { gralla: [] }); assert.equal(noPerm.status, 403);
+  const inbox = await call('GET', '/api/notificacions'); assert.ok(inbox.body.notificacions.some((n) => n.titol.startsWith('Toques el tabal')));
+  cookie = adminCookie;
+  const ics = await call('GET', '/api/cal/links'); const txt = await (await fetch(base + new URL(ics.body.ics).pathname)).text(); assert.ok(!txt.includes('Músics: gralla'));
+  // grup dinàmic: tècnica + gralles
+  const g = await call('POST', '/api/grups', { nom: 'Tècnica i gralles', tipus: 'dinamic', rols: ['tecnica'], instruments: ['gralla'] });
+  assert.equal(g.status, 201); assert.equal(g.body.tipus, 'dinamic'); assert.ok(g.body.membres.some((m) => m.id === martaId));
+  const nou = await call('POST', '/api/membres', { nom: 'Nova', rol: 'tecnica' });
+  const g2 = await call('GET', '/api/grups'); assert.ok(g2.body[0].membres.some((m) => m.id === nou.body.id)); // s'hi afegeix sol
+  const sent = await call('POST', '/api/notificacions/enviar', { titol: 'Hola', cos: 'Dinàmic', grup_id: g.body.id }); assert.equal(sent.body.total, g2.body[0].n);
+  const est = await call('PUT', `/api/grups/${g.body.id}`, { tipus: 'estatic', member_ids: [pauId] }); assert.equal(est.body.n, 1);
+});

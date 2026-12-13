@@ -45,7 +45,10 @@ correu electrònic, notificacions push o WhatsApp.
 - Invitacions per correu per crear el compte; recuperació de contrasenya.
 - Crear d'un cop tots els assaigs setmanals de la temporada.
 - **Grups d'avisos** (canalla, baixos, els que porten cotxe…) per enviar missatges només a uns quants; els
-  castellers no veuen de quins grups són.
+  castellers no veuen de quins grups són. Poden ser **estàtics** (es trien els membres a mà) o **dinàmics**
+  (per rol, canalla o instrument: hi entren automàticament els membres actius que compleixin els criteris).
+- **Músics a les actuacions**: cada membre indica al perfil si toca la gralla o el tabal, i a cada actuació
+  s'assignen els músics (amb avís, disponibilitat i posició «Músics» al calendari).
 - Enviar missatges a tota la colla, a un grup o als que no han respost una activitat.
 - Recordatoris automàtics el dia abans de cada activitat i abans del termini de confirmació.
 - Exportació de membres a CSV, configuració de la colla (nom, color, horari d'assaig…).

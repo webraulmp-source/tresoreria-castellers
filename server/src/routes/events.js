@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { getSetting, eventById, listEvents, temporades, createEvent, updateEvent, deleteEvent, deleteSerieFrom, eventExistsOn,
   attendanceOf, attendanceByEvent, upsertAttendance, attendanceSummary, listMembers, membersMap,
   castellsByEvent, castellById, createCastell, updateCastell, deleteCastell, savePositions, newPosition, castellWithMembers,
-  templateById, templateByNom, activeMemberIds, tramById, groupById, canActFor, disponibilitat, TRAM_PREFIX } from '../data.js';
+  templateById, templateByNom, activeMemberIds, tramById, groupById, groupMembers, canActFor, disponibilitat, INSTRUMENTS, TRAM_PREFIX } from '../data.js';
 import { requireAuth, requirePerm, can, canManageEvents, canManagePinyes, canSeeTronc } from '../auth.js';
 import { str, bool, intOrNull, todayStr, addDays, fmtDataLlarga, nomMostrar, token } from '../util.js';
 import { notify } from '../services/notify.js';
@@ -46,6 +46,8 @@ async function withSummary(ev, userId) {
   const mine = att.find((a) => a.member_id === userId) || null;
   const castells = await castellsByEvent(ev.id);
   const myPos = castells.flatMap((c) => c.posicions.filter((p) => p.member_id === userId).map((p) => ({ posicio: p.nom, castell: c.nom, castell_id: c.id })));
+  const musics = ev.musics || {};
+  for (const inst of INSTRUMENTS) if ((musics[inst] || []).includes(userId)) myPos.push({ posicio: inst === 'gralla' ? 'Gralla' : 'Tabal', castell: 'Músics', castell_id: null });
   const vinc = (await import('../data.js')).vinculatsOf;
   const vinculats = (await vinc(userId)).map((m) => { const a = att.find((x) => x.member_id === m.id) || null; return { id: m.id, nom_mostrar: nomMostrar(m), es_canalla: m.es_canalla, resposta: a?.resposta || null, hora_arribada: a?.hora_arribada ?? null, assistencia_real: a?.assistencia_real ?? null }; });
   return {
@@ -53,7 +55,19 @@ async function withSummary(ev, userId) {
     la_meva: mine && { resposta: mine.resposta, comentari: mine.comentari, assistencia_real: mine.assistencia_real ?? null, hora_arribada_prevista: mine.hora_arribada_prevista || '', hora_sortida_prevista: mine.hora_sortida_prevista || '', hora_arribada: mine.hora_arribada ?? null },
     castells: castells.map((c) => ({ id: c.id, nom: c.nom, ordre: c.ordre, estat: c.estat, hora: c.hora || '', neta: c.neta || 0 })),
     les_meves_posicions: myPos,
+    musics: await musicsAmbNoms(ev, att),
   };
+}
+/** Músics de l'activitat amb noms i disponibilitat */
+async function musicsAmbNoms(ev, att) {
+  const m = ev.musics || {};
+  const ids = INSTRUMENTS.flatMap((i) => m[i] || []);
+  const members = await membersMap(ids);
+  const out = {};
+  for (const inst of INSTRUMENTS) {
+    out[inst] = (m[inst] || []).filter((id) => members.has(id)).map((id) => { const a = att.find((x) => x.member_id === id); const d = disponibilitat(a || null, ev.hora_inici || ''); return { id, nom_mostrar: nomMostrar(members.get(id)), disponibilitat: d.estat, disponibilitat_text: d.text }; });
+  }
+  return out;
 }
 async function loadEvent(req, res) {
   const ev = await eventById(req.params.id);
@@ -173,12 +187,29 @@ eventsRouter.post('/:id/missatge', requirePerm('gestionar_activitats'), wrap(asy
   if (!str(cos)) return res.status(400).json({ error: 'El missatge és buit' });
   const att = await attendanceByEvent(ev.id);
   let ids;
-  if (grup_id) { const g = await groupById(grup_id); if (!g) return res.status(404).json({ error: 'Grup no trobat' }); ids = g.member_ids; }
+  if (grup_id) { const g = await groupById(grup_id); if (!g) return res.status(404).json({ error: 'Grup no trobat' }); ids = (await groupMembers(g)).map((m) => m.id); }
   else if (destinataris === 'confirmats') ids = att.filter((a) => a.resposta === 'si').map((a) => a.member_id);
   else if (destinataris === 'potser') ids = att.filter((a) => a.resposta === 'potser').map((a) => a.member_id);
   else if (destinataris === 'sense_resposta') { const done = new Set(att.map((a) => a.member_id)); ids = (await activeMemberIds({ withAccount: true })).filter((id) => !done.has(id)); }
   else ids = await activeMemberIds({ withAccount: true });
   res.json(await notify({ memberIds: ids, tipus: 'missatge', titol: str(titol) && str(titol) !== ev.titol ? str(titol) : `Missatge de ${req.user.nom} sobre ${etiqueta(ev).toLowerCase() === 'activitat' ? 'l\'activitat' : `${etiqueta(ev).match(/^[aeiou]/i) ? 'l\'' : 'la '}${etiqueta(ev).toLowerCase()}`}`, cos: str(cos), url: `/esdeveniments/${ev.id}`, event: ev }));
+}));
+
+/** Músics de l'actuació: { gralla: [ids], tabal: [ids], notificar } */
+eventsRouter.put('/:id/musics', requirePerm('gestionar_activitats', 'gestionar_pinyes'), wrap(async (req, res) => {
+  const ev = await eventById(req.params.id);
+  if (!ev) return res.status(404).json({ error: 'Activitat no trobada' });
+  const abans = ev.musics || {};
+  const musics = {};
+  for (const inst of INSTRUMENTS) musics[inst] = [...new Set((Array.isArray(req.body[inst]) ? req.body[inst] : abans[inst] || []).map(String))];
+  const fresh = await updateEvent(ev.id, { musics });
+  if (req.body.notificar) {
+    for (const inst of INSTRUMENTS) {
+      const nous = musics[inst].filter((id) => !(abans[inst] || []).includes(id));
+      if (nous.length) await notify({ memberIds: nous, tipus: 'pinya', titol: `Toques ${inst === 'gralla' ? 'la gralla' : 'el tabal'}: ${ev.titol}`, cos: `${etiqueta(ev)} «${ev.titol}» del ${fmtDataLlarga(ev.data)}: ets dels músics (${inst}).`, url: `/esdeveniments/${ev.id}`, event: ev });
+    }
+  }
+  res.json(await withSummary(fresh, req.user.id));
 }));
 
 // ── Assistència ────────────────────────────────────────────

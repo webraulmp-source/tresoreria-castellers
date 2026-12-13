@@ -33,6 +33,7 @@ calendarRouter.get('/:token/colla.ics', wrap(async (req, res) => {
   for (const c of await castellsOfMember(m.id)) {
     for (const p of c.posicions) if (p.member_id === m.id) { if (!posByEv.has(c.event_id)) posByEv.set(c.event_id, []); posByEv.get(c.event_id).push(`${c.nom}: ${p.nom}`); }
   }
+  for (const ev of events) for (const [inst, ids] of Object.entries(ev.musics || {})) if ((ids || []).includes(m.id)) { if (!posByEv.has(ev.id)) posByEv.set(ev.id, []); posByEv.get(ev.id).push(`Músics: ${inst}`); }
   const ics = await buildCalendar(events, { extraFor: (ev) => ({ estat: att.get(ev.id), posicions: posByEv.get(ev.id) || [] }) });
   res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache');

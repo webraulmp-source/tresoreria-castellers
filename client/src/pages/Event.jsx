@@ -22,6 +22,8 @@ export default function EventPage() {
   const grups = useLoad(() => (canSend(user) || canManageEvents(user) ? api.get('/grups').catch(() => []) : Promise.resolve([])), []);
   const [copia, setCopia] = useState('');
   const [newHora, setNewHora] = useState('');
+  const [picker, setPicker] = useState(null); // instrument per afegir músic
+  const members = useLoad(() => api.get('/membres'));
   const pissarra = useLoad(() => (tab === 'castells' ? api.get(`/esdeveniments/${id}/pissarra`) : Promise.resolve(null)), [tab, id, ev.data?.castells?.length]);
 
   if (ev.loading) return <Spinner />;
@@ -72,12 +74,15 @@ export default function EventPage() {
   const arribadaFor = async (mid, desfer) => {
     try { const r = await api.post(`/esdeveniments/${e.id}/arribada`, { member_id: mid, desfer }); ev.setData({ ...e, ...r }); } catch (er) { toast(er.message); }
   };
+  const setMusics = async (inst, ids, notificar = true) => {
+    try { const r = await api.put(`/esdeveniments/${e.id}/musics`, { [inst]: ids, notificar }); ev.setData({ ...e, ...r }); setPicker(null); } catch (er) { toast(er.message); }
+  };
   const copiaOficial = async () => {
     if (!copia) return;
     try { const c = await api.post(`/esdeveniments/${e.id}/castells`, { copia_de: copia }); setCopia(''); ev.reload(); nav(`/esdeveniments/${e.id}/pinyes/${c.id}`); } catch (er) { toast(er.message); }
   };
 
-  const tabs = [['info', 'Informació'], ['assistencia', `Assistència (${e.assistencia.si})`], ['castells', `Castells${e.castells.length ? ` (${e.castells.length})` : ''}`]];
+  const tabs = [['info', 'Informació'], ['assistencia', `Assistència (${e.assistencia.si})`], ['castells', e.tipus === 'assaig' ? `Pissarra${e.castells.length ? ` (${e.castells.length})` : ''}` : `Castells i músics${e.castells.length ? ` (${e.castells.length})` : ''}`]];
 
   return (
     <div className="stack">
@@ -177,6 +182,30 @@ export default function EventPage() {
 
       {tab === 'castells' && (
         <div className="stack">
+          {(e.tipus !== 'assaig' || Object.values(e.musics || {}).some((l) => l.length)) && (
+            <div className="card">
+              <div className="row between"><h3>Músics</h3>{canManagePinyes(user) || staff ? <span className="tiny muted">Toca un nom per treure'l</span> : null}</div>
+              {[['gralla', '🎺 Gralles'], ['tabal', '🥁 Tabals']].map(([inst, label]) => (
+                <div key={inst} className="row" style={{ padding: '.35rem 0', borderBottom: '1px solid var(--line)' }}>
+                  <b style={{ width: 90 }}>{label}</b>
+                  {(e.musics?.[inst] || []).map((m) => <span key={m.id} className={`pill ${m.disponibilitat === 'no' ? 'bad' : m.disponibilitat && m.disponibilitat !== 'ok' && m.disponibilitat !== 'sense' ? 'warn' : 'primary'}`} style={{ cursor: canManagePinyes(user) || staff ? 'pointer' : 'default' }} title={m.disponibilitat_text} onClick={() => (canManagePinyes(user) || staff) && confirm(`Treure ${m.nom_mostrar} de ${inst === 'gralla' ? 'les gralles' : 'els tabals'}?`) && setMusics(inst, e.musics[inst].filter((x) => x.id !== m.id).map((x) => x.id), false)}>{m.nom_mostrar}{m.disponibilitat_text && m.disponibilitat !== 'ok' ? ` · ${m.disponibilitat_text}` : ''}</span>)}
+                  {(e.musics?.[inst] || []).length === 0 && <span className="small muted">—</span>}
+                  {(canManagePinyes(user) || staff) && <button className="chip" onClick={() => setPicker(inst)}>+ Afegeix</button>}
+                </div>
+              ))}
+            </div>
+          )}
+          {picker && (
+            <Modal title={picker === 'gralla' ? 'Afegeix una gralla' : 'Afegeix un tabal'} onClose={() => setPicker(null)}>
+              <div className="picker list">
+                {(members.data || []).filter((m) => !(e.musics?.[picker] || []).some((x) => x.id === m.id)).sort((a, b) => ((b.instruments || []).includes(picker) ? 1 : 0) - ((a.instruments || []).includes(picker) ? 1 : 0) || a.nom_mostrar.localeCompare(b.nom_mostrar)).map((m) => {
+                  const r = (e.respostes || []).find((x) => x.member_id === m.id);
+                  return <div key={m.id} className="list-item" onClick={() => setMusics(picker, [...(e.musics?.[picker] || []).map((x) => x.id), m.id])}><Avatar name={m.nom_mostrar} /><div className="grow"><div className="title">{m.nom_mostrar}</div><div className="tiny muted">{(m.instruments || []).length ? m.instruments.join(', ') : 'sense instrument a la fitxa'}</div></div>{r && <Pill type={r.resposta === 'si' ? 'ok' : r.resposta === 'no' ? 'bad' : 'warn'}>{{ si: 've', no: 'no ve', potser: 'potser' }[r.resposta]}</Pill>}</div>;
+                })}
+              </div>
+              <div className="tiny muted mt">Primer surten els que tenen l'instrument a la fitxa. El músic rep un avís.</div>
+            </Modal>
+          )}
           {e.castells.length === 0 && <div className="card empty">Encara no hi ha cap prova a la pissarra.</div>}
           {e.castells.length > 0 && (
             <div className="card">

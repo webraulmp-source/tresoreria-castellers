@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { config } from '../config.js';
-import { memberById, updateMember, inboxOf, markInboxRead, upsertPushSub, deletePushSub, notificationLog, activeMemberIds, groupById } from '../data.js';
+import { memberById, updateMember, inboxOf, markInboxRead, upsertPushSub, deletePushSub, notificationLog, activeMemberIds, groupById, groupMembers } from '../data.js';
 import { requireAuth, requirePerm, requireAdmin, safeJson } from '../auth.js';
 import { notify, channelStatus } from '../services/notify.js';
 import { runReminders } from '../services/scheduler.js';
@@ -40,7 +40,7 @@ notificationsRouter.post('/enviar', requirePerm('enviar_missatges'), wrap(async 
   const { titol, cos, member_ids, url, grup_id } = req.body || {};
   if (!str(titol) || !str(cos)) return res.status(400).json({ error: 'Cal títol i missatge' });
   let ids;
-  if (grup_id) { const g = await groupById(grup_id); if (!g) return res.status(404).json({ error: 'Grup no trobat' }); ids = g.member_ids; }
+  if (grup_id) { const g = await groupById(grup_id); if (!g) return res.status(404).json({ error: 'Grup no trobat' }); ids = (await groupMembers(g)).map((m) => m.id); }
   else ids = Array.isArray(member_ids) && member_ids.length ? member_ids.map(String) : await activeMemberIds({ withAccount: true });
   res.json(await notify({ memberIds: ids, tipus: 'missatge', titol: str(titol), cos: str(cos), url: str(url) || '/' }));
 }));

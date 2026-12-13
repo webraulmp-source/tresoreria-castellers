@@ -223,9 +223,27 @@ export async function deleteTram(id) {
 // ── Grups d'avisos ────────────────────────────────────────
 export async function listGroups() { const rows = await store.query('grups'); return rows.sort((a, b) => a.nom.localeCompare(b.nom, 'ca')); }
 export const groupById = (id) => store.get('grups', String(id));
-export async function createGroup({ nom, member_ids = [], descripcio = '' }) { const id = await store.add('grups', { nom, descripcio, member_ids: member_ids.map(String), created_at: now() }); return groupById(id); }
-export async function updateGroup(id, patch) { if (patch.member_ids) patch.member_ids = patch.member_ids.map(String); await store.update('grups', String(id), patch); return groupById(id); }
+export const INSTRUMENTS = ['gralla', 'tabal'];
+export async function createGroup({ nom, member_ids = [], descripcio = '', tipus = 'estatic', rols = [], canalla = false, instruments = [] }) {
+  const id = await store.add('grups', { nom, descripcio, tipus: tipus === 'dinamic' ? 'dinamic' : 'estatic', member_ids: member_ids.map(String), rols: rols.map(String), canalla: !!canalla, instruments: instruments.filter((i) => INSTRUMENTS.includes(i)), created_at: now() });
+  return groupById(id);
+}
+export async function updateGroup(id, patch) {
+  if (patch.member_ids) patch.member_ids = patch.member_ids.map(String);
+  if (patch.rols) patch.rols = patch.rols.map(String);
+  if (patch.instruments) patch.instruments = patch.instruments.filter((i) => INSTRUMENTS.includes(i));
+  if (patch.tipus) patch.tipus = patch.tipus === 'dinamic' ? 'dinamic' : 'estatic';
+  await store.update('grups', String(id), patch); return groupById(id);
+}
 export const deleteGroup = (id) => store.delete('grups', String(id));
+/** Membres d'un grup: els triats a mà (estàtic) o els que compleixen els criteris (dinàmic: rols, canalla, instruments) */
+export async function groupMembers(g) {
+  const actius = await listMembers();
+  if (g.tipus !== 'dinamic') { const ids = new Set(g.member_ids || []); return actius.filter((m) => ids.has(m.id)); }
+  const rols = new Set(g.rols || []); const inst = new Set(g.instruments || []);
+  return actius.filter((m) => rols.has(m.rol) || (g.canalla && m.es_canalla) || (inst.size && (safeArr(m.instruments)).some((i) => inst.has(i))));
+}
+const safeArr = (v) => (Array.isArray(v) ? v : []);
 
 // ── Comptes vinculats (canalla) ───────────────────────────
 /** Membres pels quals aquest membre pot respondre (els que el tenen com a tutor/a) */
