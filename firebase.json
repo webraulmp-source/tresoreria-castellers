@@ -69,7 +69,8 @@
       "ignore": [
         "data/**",
         "test/**",
-        ".env.example"
+        ".env.example",
+        ".env.firebase.example"
       ]
     }
   ],

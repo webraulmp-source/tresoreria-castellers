@@ -122,7 +122,9 @@ cp .firebaserc.example .firebaserc                # i posa-hi l'id del projecte
 
 A la consola de Firebase, activa **Firestore** (mode producció, regió `eur3` o `europe-west1`).
 
-Configuració del servidor (es llegeix en desplegar):
+Configuració del servidor (es llegeix en desplegar). Crea el fitxer a partir de la plantilla per a Firebase:
+`cp server/.env.firebase.example server/.env`. No hi posis `PORT` (Firebase la reserva i el desplegament
+falla) ni cap secret: els secrets van al Secret Manager amb les ordres de sota.
 
 ```bash
 # server/.env  → variables NO secretes
