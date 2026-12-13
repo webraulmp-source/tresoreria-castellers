@@ -36,6 +36,8 @@ export default function PinyaPage() {
   const [showNames, setShowNames] = useState(true);
   const [addPos, setAddPos] = useState(null);
   const [moveMode, setMoveMode] = useState(false);
+  const [mode, setMode] = useState('complet');
+  const settings = useLoad(() => api.get('/admin/settings').then((r) => r.settings).catch(() => ({})));
 
   const confirmed = useMemo(() => new Set((ev.data?.respostes || []).filter((r) => r.resposta === 'si').map((r) => r.member_id)), [ev.data]);
   const assignedIds = useMemo(() => new Set((c.data?.posicions || []).map((p) => p.member_id).filter(Boolean)), [c.data]);
@@ -64,6 +66,12 @@ export default function PinyaPage() {
     try { c.setData(await api.post(`/esdeveniments/${id}/castells/${cid}/posicions`, addPos)); setAddPos(null); } catch (e) { toast(e.message); }
   };
   const notifyAll = async () => { try { const r = await api.post(`/esdeveniments/${id}/castells/${cid}/notificar`); toast(`Avisats ${r.notificats} castellers`); } catch (e) { toast(e.message); } };
+  const falques = (castell.falques && castell.falques[mode]) || {};
+  const setFalques = async (rengla, sizes) => {
+    const next = { ...(castell.falques || { complet: {}, neta: {} }), [mode]: { ...falques, [rengla]: sizes } };
+    c.setData({ ...castell, falques: next });
+    try { c.setData(await api.put(`/esdeveniments/${id}/castells/${cid}`, { falques: next })); } catch (e) { toast(e.message); }
+  };
   const onMove = (pid, x, y) => c.setData((d) => ({ ...d, posicions: d.posicions.map((p) => (p.id === pid ? { ...p, x, y } : p)) }));
   const onMoveEnd = async (pid) => { const p = c.data.posicions.find((q) => q.id === pid); try { await put([{ position_id: p.id, member_id: p.member_id, x: p.x, y: p.y }]); } catch (e) { toast(e.message); } };
 
@@ -98,7 +106,11 @@ export default function PinyaPage() {
           hint={`${moveMode ? 'Arrossega les posicions per reorganitzar la pinya' : editable ? 'Toca una posició per assignar-hi un casteller' : 'Toca una posició per veure qui hi va'} · el número és l'alçada fins a l'espatlla en cm (* = aproximada)`} />
       </div>
 
-      <TroncTable posicions={posicions} sel={sel} setSel={setSel} userId={user.id} />
+      <div className="row" style={{ marginBottom: '-.25rem' }}>
+        <button className={`chip ${mode === 'complet' ? 'active' : ''}`} onClick={() => setMode('complet')}>Castell complet</button>
+        <button className={`chip ${mode === 'neta' ? 'active' : ''}`} onClick={() => setMode('neta')}>Prova neta (de segons amunt)</button>
+      </div>
+      <TroncTable posicions={posicions} sel={sel} setSel={setSel} userId={user.id} mode={mode} falques={falques} falquesCm={settings.data?.falques_cm || [2, 4, 6]} onFalques={editable ? setFalques : null} />
 
       {sel && (
         <Modal title={sel.nom} onClose={() => setSel(null)}>
@@ -138,17 +150,22 @@ export default function PinyaPage() {
   );
 }
 
-/** Taula del tronc: un pis per fila, una rengla per columna, amb l'alçada acumulada fins a l'espatlla de cada pis */
-export function TroncTable({ posicions, sel, setSel, userId }) {
+/**
+ * Taula del tronc: un pis per fila, una rengla per columna, amb l'alçada acumulada fins a l'espatlla de cada pis.
+ * mode 'complet' compta des dels baixos; 'neta' (prova neta) comença als segons, que van a terra.
+ * falques: { rengla: [cm, cm] } sota la primera persona de cada rengla; falquesCm: mides disponibles.
+ */
+export function TroncTable({ posicions, sel, setSel, userId, mode = 'complet', falques = {}, falquesCm = [], onFalques }) {
   const raw = posicions.filter((p) => ['baixos', 'tronc', 'canalla'].includes(p.grup));
   if (!raw.length) return null;
   const maxTronc = Math.max(0, ...raw.filter((p) => p.grup !== 'canalla').map((p) => nivellDe(p, 0)));
   const tronc = raw.map((p) => ({ ...p, nivell: nivellDe(p, maxTronc) }));
   const rengles = [...new Set(tronc.filter((p) => p.grup !== 'canalla').map((p) => p.rengla))];
-  const nivells = [...new Set(tronc.map((p) => p.nivell || 0))].sort((a, b) => a - b);
+  const nivells = [...new Set(tronc.map((p) => p.nivell || 0))].sort((a, b) => a - b).filter((n) => mode !== 'neta' || n !== 1);
+  const falcaTotal = (r) => (falques[r] || []).reduce((a, b) => a + b, 0);
   const acum = {};
   for (const r of rengles) {
-    let sum = 0, complet = true;
+    let sum = falcaTotal(r), complet = true;
     acum[r] = {};
     for (const n of nivells) {
       const p = tronc.find((q) => q.rengla === r && (q.nivell || 0) === n && q.grup !== 'canalla');
@@ -158,6 +175,10 @@ export function TroncTable({ posicions, sel, setSel, userId }) {
       acum[r][n] = { sum, complet, h };
     }
   }
+  // Suggeriment: quantes falques caldrien perquè totes les rengles arribin a la més alta (al pis més alt complet)
+  const topLevel = [...nivells].reverse().find((n) => rengles.every((r) => acum[r][n]?.complet));
+  const tops = topLevel ? Object.fromEntries(rengles.map((r) => [r, acum[r][topLevel].sum])) : null;
+  const maxTop = tops ? Math.max(...Object.values(tops)) : 0;
   const Cell = ({ p, extra }) => {
     const h = alcadaUtil(p);
     return (
@@ -190,14 +211,31 @@ export function TroncTable({ posicions, sel, setSel, userId }) {
       </tr>
     );
   });
+  const falcaRow = (onFalques || Object.keys(falques).length > 0) && (
+    <tr className="falques-row">
+      <td className="lvl">Falques</td>
+      {rengles.map((r) => (
+        <td key={r}>
+          <div className="row" style={{ justifyContent: 'center', gap: '.25rem' }}>
+            {(falques[r] || []).map((cm, i) => <span key={i} className="pill warn" style={{ cursor: onFalques ? 'pointer' : 'default' }} title={onFalques ? 'Treu la falca' : ''} onClick={() => onFalques?.(r, (falques[r] || []).filter((_, j) => j !== i))}>{cm} cm{onFalques ? ' ✕' : ''}</span>)}
+            {onFalques && falquesCm.length > 0 && <select value="" onChange={(e) => e.target.value && onFalques(r, [...(falques[r] || []), Number(e.target.value)])} style={{ padding: '.15rem', borderRadius: 6, border: '1px solid var(--line)', fontSize: '.75rem' }}><option value="">+ falca</option>{falquesCm.map((cm) => <option key={cm} value={cm}>{cm} cm</option>)}</select>}
+          </div>
+          {falcaTotal(r) > 0 && <div className="acum">total {falcaTotal(r)} cm</div>}
+          {tops && maxTop - tops[r] > 0 && <div className="tiny" style={{ color: 'var(--warn)' }}>falten {maxTop - tops[r]} cm</div>}
+        </td>
+      ))}
+      <td />
+    </tr>
+  );
   return (
     <div className="card tbl-wrap">
-      <h3>Tronc i pom de dalt</h3>
-      <p className="tiny muted">Cada cel·la mostra l'alçada fins a l'espatlla del casteller i l'acumulada des del terra fins a l'espatlla d'aquell pis. L'última columna és la diferència entre rengles en aquell pis (taronja a partir de 5 cm, vermell a partir de 10). * = alçada aproximada.</p>
+      <h3>Tronc i pom de dalt{mode === 'neta' ? ' · prova neta' : ''}</h3>
+      <p className="tiny muted">Cada cel·la mostra l'alçada fins a l'espatlla del casteller i l'acumulada des del terra{mode === 'neta' ? ' (els segons van a terra; els baixos no compten)' : ''}, falques incloses. L'última columna és la diferència entre rengles en aquell pis (taronja a partir de 5 cm, vermell a partir de 10). * = alçada aproximada.</p>
       <table className="tronc-tbl">
         <thead><tr><th>Pis</th>{rengles.map((r) => <th key={r}>{r === 'única' ? 'Pilar' : r === 'pilar' ? 'Pilar central' : r === 'agulla' ? 'Agulla' : `Rengla ${r}`}</th>)}<th>Dif.</th></tr></thead>
-        <tbody>{rows}</tbody>
+        <tbody>{rows}{falcaRow}</tbody>
       </table>
+      {onFalques && <div className="tiny muted mt">Les falques van sota {mode === 'neta' ? 'els segons' : 'els baixos'} de la rengla. «Falten X cm» indica quant li falta a la rengla per igualar la més alta al pis més alt complet. Les mides es defineixen a Configuració.</div>}
     </div>
   );
 }

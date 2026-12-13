@@ -263,7 +263,21 @@ eventsRouter.put('/:id/castells/:cid', requireRole('admin', 'tecnica'), wrap(asy
   const c = await loadCastell(req, res); if (!c) return;
   const estat = str(req.body.estat) || c.estat;
   if (!['previst', 'descarregat', 'carregat', 'intent', 'intent_desmuntat'].includes(estat)) return res.status(400).json({ error: 'Estat no vàlid' });
-  res.json(await outCastell(await updateCastell(c.id, { nom: str(req.body.nom) || c.nom, estat, notes: 'notes' in req.body ? str(req.body.notes) : c.notes, ordre: intOrNull(req.body.ordre) ?? c.ordre })));
+  const patch = { nom: str(req.body.nom) || c.nom, estat, notes: 'notes' in req.body ? str(req.body.notes) : c.notes, ordre: intOrNull(req.body.ordre) ?? c.ordre };
+  // Falques: { complet: { rengla: [cm, cm] }, neta: { rengla: [cm] } }
+  if (req.body.falques !== undefined) {
+    const f = req.body.falques && typeof req.body.falques === 'object' ? req.body.falques : {};
+    const clean = {};
+    for (const mode of ['complet', 'neta']) {
+      clean[mode] = {};
+      for (const [rengla, arr] of Object.entries(f[mode] || {})) {
+        const sizes = (Array.isArray(arr) ? arr : []).map(Number).filter((n) => n > 0 && n <= 50);
+        if (sizes.length) clean[mode][String(rengla).slice(0, 20)] = sizes;
+      }
+    }
+    patch.falques = clean;
+  }
+  res.json(await outCastell(await updateCastell(c.id, patch)));
 }));
 
 eventsRouter.delete('/:id/castells/:cid', requireRole('admin', 'tecnica'), wrap(async (req, res) => {

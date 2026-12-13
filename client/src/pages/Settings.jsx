@@ -43,6 +43,7 @@ export default function SettingsPage() {
             <Input label="Hora d'inici" type="time" value={s.assaig_hora_inici} onChange={set('assaig_hora_inici')} />
             <Input label="Hora de final" type="time" value={s.assaig_hora_fi} onChange={set('assaig_hora_fi')} />
           </div>
+          <Input label="Mides de les falques (cm)" value={Array.isArray(s.falques_cm) ? s.falques_cm.join(', ') : (s.falques_cm || '')} onChange={set('falques_cm')} hint="Separades per comes, p. ex. 2, 4, 6. Es fan servir a la taula del tronc per quadrar les rengles." />
           <Switch label="Els castellers poden veure qui ha confirmat" desc="Si ho desactives, només la junta i la tècnica veuen la llista de noms" checked={s.llista_assistents_visible} onChange={(v) => setS({ ...s, llista_assistents_visible: v })} />
           <button className="btn mt" onClick={save}>Desa</button>
         </div>

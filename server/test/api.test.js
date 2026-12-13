@@ -216,3 +216,12 @@ test('grups d\'avisos', async () => {
 test('entrar amb Google no configurat', async () => {
   const r = await call('POST', '/api/auth/google', { credential: 'x' }); assert.equal(r.status, 400);
 });
+
+test('falques per rengla i mides configurables', async () => {
+  const cfg = await call('PUT', '/api/admin/settings', { falques_cm: '6, 2, 4, abc' }); assert.deepEqual(cfg.body.settings.falques_cm, [2, 4, 6]);
+  const ev = await call('POST', '/api/esdeveniments', { titol: 'Prova neta', data: '2031-08-08' });
+  const c = await call('POST', `/api/esdeveniments/${ev.body.id}/castells`, { nom: '3d7' });
+  const upd = await call('PUT', `/api/esdeveniments/${ev.body.id}/castells/${c.body.id}`, { falques: { neta: { 1: [4, 2], 2: [], 3: ['x', 99] }, complet: { 2: [6] } } });
+  assert.deepEqual(upd.body.falques, { complet: { 2: [6] }, neta: { 1: [4, 2] } });
+  const again = await call('GET', `/api/esdeveniments/${ev.body.id}/castells`); assert.deepEqual(again.body[0].falques.neta, { 1: [4, 2] });
+});

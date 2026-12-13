@@ -20,6 +20,7 @@ export const DEFAULT_SETTINGS = {
   assaig_hora_inici: '20:30',
   assaig_hora_fi: '22:30',
   llista_assistents_visible: true, // els castellers poden veure qui ha confirmat
+  falques_cm: [2, 4, 6],           // mides (cm) de les falques que té la colla
   temporada_actual: String(new Date().getFullYear()),
 };
 let settingsCache = null;

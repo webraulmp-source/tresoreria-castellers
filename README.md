@@ -32,7 +32,8 @@ correu electrònic, notificacions push o WhatsApp.
 - Crear castells per a cada activitat (3d7, 4d7a, p5, 2d8f…) a partir de la plantilla o d'un castell oficial.
 - Assignar castellers a les posicions (preferentment entre els que han confirmat), moure posicions al diagrama,
   afegir-ne de noves i avisar cada casteller de la seva posició.
-- Taula del tronc amb l'alçada fins a l'espatlla de cada casteller, l'acumulada per pis i la diferència entre rengles.
+- Taula del tronc amb l'alçada fins a l'espatlla de cada casteller, l'acumulada per pis i la diferència entre rengles,
+  amb mode **prova neta** (de segons amunt) i **falques** de mida fixa per rengla per quadrar les alçades.
 - Passar llista (amb hora d'arribada) i consultar estadístiques d'assistència per membre i temporada.
 - Registrar el resultat de cada castell (descarregat, carregat, intent…).
 
