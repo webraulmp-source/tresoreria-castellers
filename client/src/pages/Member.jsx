@@ -2,13 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, nomRol, POSICIONS_TRONC, POSICIONS_PINYA, TALLES, TIPUS, fmtShort } from '../api.js';
 import { useAuth, canManageMembers, can } from '../App.jsx';
-import { Spinner, Alert, Input, Select, Textarea, Switch, Avatar, Pill, useToast, Modal, useLoad, SocialLinks } from '../components/ui.jsx';
+import { Spinner, Alert, Input, Select, Textarea, Switch, Avatar, Pill, useToast, Modal, useLoad, SocialLinks, Tabs } from '../components/ui.jsx';
 
 const EMPTY = { nom: '', cognoms: '', malnom: '', email: '', telefon: '', data_naixement: '', dni: '', adreca: '', poblacio: '', codi_postal: '', talla_camisa: '', alcada_cm: '', pes_kg: '', alcada_espatlla_cm: '', alcada_mans_cm: '', posicio_tronc: '', posicions_pinya: [], contacte_emergencia_nom: '', contacte_emergencia_tel: '', observacions_mediques: '', observacions: '', rol: 'casteller', actiu: 1, es_canalla: 0, tutor_id: '', tutors: [], instruments: [], data_alta: '' };
 
 export default function MemberPage({ self }) {
   const params = useParams();
-  const { user, setUser, status, veureComA } = useAuth();
+  const { user, setUser, status, veureComA, tema, setTema } = useAuth();
   const nav = useNavigate();
   const toast = useToast();
   const id = self ? user.id : params.id;
@@ -18,6 +18,8 @@ export default function MemberPage({ self }) {
   const [edit, setEdit] = useState(isNew);
   const [error, setError] = useState('');
   const [pw, setPw] = useState(null);
+  const [ftab, setFtab] = useState('dades');
+  const grupsMeus = useLoad(() => api.get('/grups/meus').catch(() => []));
   const members = useLoad(() => api.get('/membres'));
 
   const load = () => api.get(`/membres/${id}`).then((d) => { setM(d); setF({ ...EMPTY, ...Object.fromEntries(Object.keys(EMPTY).map((k) => [k, d[k] ?? (k === 'posicions_pinya' || k === 'tutors' || k === 'instruments' ? [] : '')])) }); }).catch((e) => setError(e.message));
@@ -28,6 +30,8 @@ export default function MemberPage({ self }) {
   const canEdit = isNew ? staff : (m && (m.id === user.id || staff || assigna));
   // qui només té el permís d'assignar posicions (i no gestiona membres) només edita això dels altres
   const nomesPosicions = !isNew && m && m.id !== user.id && !staff && assigna;
+  const esJo = !isNew && m && m.id === user.id;
+  const ftabReal = nomesPosicions ? 'tecnica' : ftab;
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const submit = async (e) => {
     e.preventDefault(); setError('');
@@ -78,7 +82,7 @@ export default function MemberPage({ self }) {
             {!m.telefon && !m.email && <div className="muted small">Sense dades de contacte.</div>}
           </div>
           <div className="card stack">
-            <h3>Castells</h3>
+            <h3>Dades de la tècnica</h3>
             <div><b>Posició al tronc:</b> {m.posicio_tronc || '—'}</div>
             <div><b>Posicions a la pinya:</b> {(m.posicions_pinya || []).join(', ') || '—'}</div>
             {(m.instruments || []).length > 0 && <div><b>Músic:</b> {m.instruments.map((i) => (i === 'gralla' ? '🎺 gralla' : '🥁 tabal')).join(', ')}</div>}
@@ -112,6 +116,28 @@ export default function MemberPage({ self }) {
             </div>
           )}
           {m.id === user.id && (
+            <div className="card">
+              <h3>Els meus grups d'avisos</h3>
+              {(grupsMeus.data || []).length === 0 && <div className="muted small">No ets de cap grup d'avisos.</div>}
+              <div className="list">
+                {(grupsMeus.data || []).map((g) => (
+                  <div key={g.id} className="list-item">
+                    <div className="grow"><b>{g.nom}</b>{g.descripcio && <div className="tiny muted">{g.descripcio}</div>}<div className="tiny muted">{g.n} membres{g.tipus === 'dinamic' ? ' · pel teu rol o instrument' : ''}</div></div>
+                    <button className="btn sm ghost" onClick={async () => { if (!confirm(`Donar-te de baixa del grup «${g.nom}»? Deixaràs de rebre els seus missatges.`)) return; try { await api.post(`/grups/${g.id}/surt`); toast('Fet'); grupsMeus.reload(); } catch (e) { toast(e.message); } }}>Surt</button>
+                  </div>
+                ))}
+              </div>
+              <div className="tiny muted mt">Només veus els grups on ets. Qui envia missatges t'hi pot tornar a afegir.</div>
+            </div>
+          )}
+          {m.id === user.id && (
+            <div className="card">
+              <h3>Aparença</h3>
+              <div className="row">{[['clar', '☀️ Clar'], ['fosc', '🌙 Fosc'], ['auto', 'Automàtic']].map(([k, l]) => <button key={k} className={`chip ${tema === k ? 'active' : ''}`} onClick={() => setTema(k)}>{l}</button>)}</div>
+              <div className="tiny muted mt">Automàtic segueix l'ajust del telèfon o de l'ordinador.</div>
+            </div>
+          )}
+          {m.id === user.id && (
             <div className="card row">
               <Link className="btn sm secondary" to="/notificacions">Notificacions i calendari</Link>
               <Link className="btn sm secondary" to="/suggeriments">💬 Suggeriments sobre l'app</Link>
@@ -136,14 +162,8 @@ export default function MemberPage({ self }) {
 
       {edit && (
         <form onSubmit={submit} className="card">
-          {nomesPosicions ? (
-            <>
-              <h3>Posició habitual</h3>
-              <Select label="Posició al tronc" value={f.posicio_tronc} onChange={set('posicio_tronc')} options={POSICIONS_TRONC} />
-              <div className="field"><label>Posicions habituals a la pinya</label><div className="row">{POSICIONS_PINYA.map((p) => <button type="button" key={p} className={`chip ${f.posicions_pinya.includes(p) ? 'active' : ''}`} onClick={() => setF({ ...f, posicions_pinya: f.posicions_pinya.includes(p) ? f.posicions_pinya.filter((x) => x !== p) : [...f.posicions_pinya, p] })}>{p}</button>)}</div></div>
-              <div className="hint">La resta de dades les edita el mateix membre o qui gestiona membres.</div>
-            </>
-          ) : (<>
+          {!isNew && (() => { const tabs = []; if (!nomesPosicions) tabs.push(['dades', esJo ? 'Les meves dades' : 'Dades personals']); tabs.push(['tecnica', 'Dades de la tècnica']); if (staff && !esJo) tabs.push(['gestio', 'Gestió']); return tabs.length > 1 ? <Tabs tabs={tabs} value={ftabReal} onChange={setFtab} /> : null; })()}
+          {(isNew || (ftabReal === 'dades' && !nomesPosicions)) && (<>
           <h3>Dades bàsiques</h3>
           <div className="grid2">
             <Input label="Nom" value={f.nom} onChange={set('nom')} required autoFocus />
@@ -152,25 +172,6 @@ export default function MemberPage({ self }) {
             <Input label="Telèfon" type="tel" value={f.telefon} onChange={set('telefon')} />
           </div>
           <Input label="Correu electrònic" type="email" value={f.email || ''} onChange={set('email')} hint="S'usa per entrar a l'app i rebre avisos" />
-          {assigna && (
-            <>
-              <h3 className="mt">Posició habitual</h3>
-              <Select label="Posició al tronc" value={f.posicio_tronc} onChange={set('posicio_tronc')} options={POSICIONS_TRONC} />
-              <div className="field"><label>Posicions habituals a la pinya</label><div className="row">{POSICIONS_PINYA.map((p) => <button type="button" key={p} className={`chip ${f.posicions_pinya.includes(p) ? 'active' : ''}`} onClick={() => setF({ ...f, posicions_pinya: f.posicions_pinya.includes(p) ? f.posicions_pinya.filter((x) => x !== p) : [...f.posicions_pinya, p] })}>{p}</button>)}</div><div className="hint">Només ho pot canviar qui té el permís d'assignar posicions.</div></div>
-            </>
-          )}
-          {!assigna && m && (m.posicio_tronc || (m.posicions_pinya || []).length > 0) && (
-            <div className="field"><label>Posició habitual</label><div className="muted small">{[m.posicio_tronc && `tronc: ${m.posicio_tronc}`, (m.posicions_pinya || []).length && `pinya: ${m.posicions_pinya.join(', ')}`].filter(Boolean).join(' · ')} — ho assigna la tècnica.</div></div>
-          )}
-          <h3 className="mt">Castells</h3>
-          <Select label="Talla de camisa" value={f.talla_camisa} onChange={set('talla_camisa')} options={TALLES} />
-          <h3 className="mt">Mides</h3>
-          <div className="grid3">
-            <Input label="Alçada completa (cm)" type="number" value={f.alcada_cm ?? ''} onChange={set('alcada_cm')} />
-            <Input label="Fins a l'espatlla (cm)" type="number" value={f.alcada_espatlla_cm ?? ''} onChange={set('alcada_espatlla_cm')} hint="Del terra a l'espatlla: és la que s'apila al tronc" />
-            <Input label="Mans alçades (cm)" type="number" value={f.alcada_mans_cm ?? ''} onChange={set('alcada_mans_cm')} hint="Del terra a la punta dels dits" />
-          </div>
-          <div className="field"><label>Músic</label><div className="row">{[['gralla', '🎺 Gralla'], ['tabal', '🥁 Tabal']].map(([k, l]) => <button type="button" key={k} className={`chip ${(f.instruments || []).includes(k) ? 'active' : ''}`} onClick={() => setF({ ...f, instruments: (f.instruments || []).includes(k) ? f.instruments.filter((x) => x !== k) : [...(f.instruments || []), k] })}>{l}</button>)}</div><div className="hint">Per poder-te assignar com a músic a les actuacions.</div></div>
           <h3 className="mt">Dades personals</h3>
           <div className="grid2">
             <Input label="Data de naixement" type="date" value={f.data_naixement || ''} onChange={set('data_naixement')} />
@@ -182,11 +183,34 @@ export default function MemberPage({ self }) {
             <Input label="Codi postal" value={f.codi_postal} onChange={set('codi_postal')} />
             <Input label="Contacte d'emergència" value={f.contacte_emergencia_nom} onChange={set('contacte_emergencia_nom')} />
             <Input label="Telèfon d'emergència" type="tel" value={f.contacte_emergencia_tel} onChange={set('contacte_emergencia_tel')} />
+            <Select label="Talla de camisa" value={f.talla_camisa} onChange={set('talla_camisa')} options={TALLES} />
           </div>
           <Textarea label="Observacions mèdiques" value={f.observacions_mediques} onChange={set('observacions_mediques')} hint="Al·lèrgies, lesions… només ho veu la junta i la tècnica" />
-          {staff && (
+          </>)}
+          {!isNew && ftabReal === 'tecnica' && (assigna ? (<>
+            <p className="small muted">Posició habitual, mides i instruments: ho gestiona la tècnica (permís «Gestionar les dades de tècnica»).</p>
+            <h3>Posició habitual</h3>
+            <Select label="Posició al tronc" value={f.posicio_tronc} onChange={set('posicio_tronc')} options={POSICIONS_TRONC} />
+            <div className="field"><label>Posicions habituals a la pinya</label><div className="row">{POSICIONS_PINYA.map((p) => <button type="button" key={p} className={`chip ${f.posicions_pinya.includes(p) ? 'active' : ''}`} onClick={() => setF({ ...f, posicions_pinya: f.posicions_pinya.includes(p) ? f.posicions_pinya.filter((x) => x !== p) : [...f.posicions_pinya, p] })}>{p}</button>)}</div></div>
+            <h3 className="mt">Mides</h3>
+            <div className="grid3">
+              <Input label="Alçada completa (cm)" type="number" value={f.alcada_cm ?? ''} onChange={set('alcada_cm')} />
+              <Input label="Fins a l'espatlla (cm)" type="number" value={f.alcada_espatlla_cm ?? ''} onChange={set('alcada_espatlla_cm')} hint="Del terra a l'espatlla: és la que s'apila al tronc" />
+              <Input label="Mans alçades (cm)" type="number" value={f.alcada_mans_cm ?? ''} onChange={set('alcada_mans_cm')} hint="Del terra a la punta dels dits" />
+            </div>
+            <div className="field"><label>Músic</label><div className="row">{[['gralla', '🎺 Gralla'], ['tabal', '🥁 Tabal']].map(([k, l]) => <button type="button" key={k} className={`chip ${(f.instruments || []).includes(k) ? 'active' : ''}`} onClick={() => setF({ ...f, instruments: (f.instruments || []).includes(k) ? f.instruments.filter((x) => x !== k) : [...(f.instruments || []), k] })}>{l}</button>)}</div><div className="hint">Per poder-lo assignar com a músic a les actuacions.</div></div>
+          </>) : (
+            <div className="stack small">
+              <p className="muted">Aquestes dades les manté la tècnica. Si alguna no és correcta, digues-l'hi.</p>
+              <div><b>Posició al tronc:</b> {m?.posicio_tronc || '—'}</div>
+              <div><b>Posicions a la pinya:</b> {(m?.posicions_pinya || []).join(', ') || '—'}</div>
+              <div><b>Mides:</b> {[m?.alcada_cm && `alçada ${m.alcada_cm} cm`, m?.alcada_espatlla_cm && `fins a l'espatlla ${m.alcada_espatlla_cm} cm`, m?.alcada_mans_cm && `mans alçades ${m.alcada_mans_cm} cm`].filter(Boolean).join(' · ') || '—'}</div>
+              <div><b>Músic:</b> {(m?.instruments || []).map((i) => (i === 'gralla' ? '🎺 gralla' : '🥁 tabal')).join(', ') || '—'}</div>
+            </div>
+          ))}
+          {staff && !esJo && (isNew || ftabReal === 'gestio') && (
             <>
-              <h3 className="mt">Gestió (junta)</h3>
+              <h3 className={isNew ? 'mt' : ''}>Gestió (junta)</h3>
               <div className="grid2">
                 <Select label="Rol" value={f.rol} onChange={set('rol')} options={(status?.rols || []).filter((r) => r.id !== 'admin' || user.rol === 'admin' || f.rol === 'admin').map((r) => [r.id, r.nom])} hint={user.rol === 'admin' ? 'Els permisos de cada rol es configuren a Configuració → Rols i permisos' : ''} />
                 <Input label="Data d'alta" type="date" value={f.data_alta || ''} onChange={set('data_alta')} />
@@ -200,7 +224,6 @@ export default function MemberPage({ self }) {
               <Textarea label="Observacions internes" value={f.observacions} onChange={set('observacions')} />
             </>
           )}
-          </>)}
           <div className="row mt"><button className="btn">Desa</button>{!isNew && <button type="button" className="btn ghost" onClick={() => { setEdit(false); load(); }}>Cancel·la</button>}</div>
         </form>
       )}

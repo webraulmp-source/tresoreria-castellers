@@ -11,14 +11,13 @@ export const membersRouter = Router();
 membersRouter.use(requireAuth);
 const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 
-/** Camps que un membre pot editar del seu propi perfil */
+/** Camps que un membre pot editar del seu propi perfil (les seves dades) */
 const SELF_FIELDS = ['nom', 'cognoms', 'malnom', 'email', 'telefon', 'data_naixement', 'dni', 'adreca', 'poblacio', 'codi_postal',
-  'talla_camisa', 'alcada_cm', 'pes_kg', 'alcada_espatlla_cm', 'alcada_mans_cm', 'instruments',
-  'contacte_emergencia_nom', 'contacte_emergencia_tel', 'observacions_mediques'];
+  'talla_camisa', 'contacte_emergencia_nom', 'contacte_emergencia_tel', 'observacions_mediques'];
 /** Camps addicionals que pot editar qui gestiona membres */
 const STAFF_FIELDS = [...SELF_FIELDS, 'rol', 'actiu', 'es_canalla', 'tutor_id', 'tutors', 'observacions', 'data_alta', 'data_baixa'];
-/** Posició habitual: només qui té el permís «assignar_posicions» (tècnica per defecte), mai el mateix membre */
-const POSICIONS_FIELDS = ['posicio_tronc', 'posicions_pinya'];
+/** Dades de la tècnica: posició habitual, mides i instruments. Només qui té el permís «assignar_posicions», mai el mateix membre */
+const POSICIONS_FIELDS = ['posicio_tronc', 'posicions_pinya', 'alcada_cm', 'pes_kg', 'alcada_espatlla_cm', 'alcada_mans_cm', 'instruments'];
 const INT_FIELDS = new Set(['alcada_cm', 'pes_kg', 'alcada_espatlla_cm', 'alcada_mans_cm']);
 const BOOL_FIELDS = new Set(['actiu', 'es_canalla']);
 

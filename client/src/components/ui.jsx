@@ -39,7 +39,7 @@ export function ToastProvider({ children }) {
 export const useToast = () => useContext(ToastCtx);
 
 export function Tabs({ tabs, value, onChange }) {
-  return <div className="tabs">{tabs.map(([k, l]) => <button key={k} className={value === k ? 'active' : ''} onClick={() => onChange(k)}>{l}</button>)}</div>;
+  return <div className="tabs">{tabs.map(([k, l]) => <button type="button" key={k} className={value === k ? 'active' : ''} onClick={() => onChange(k)}>{l}</button>)}</div>;
 }
 
 /** Hook senzill per carregar dades */

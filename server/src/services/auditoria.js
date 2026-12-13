@@ -49,6 +49,7 @@ const GENERIQUES = [
   ['POST', /^\/suggeriments$/, 'Ha enviat un suggeriment sobre l\'app'],
   ['PUT', /^\/suggeriments\/[^/]+$/, 'Ha gestionat un suggeriment sobre l\'app'],
   ['DELETE', /^\/suggeriments\/[^/]+$/, 'Ha eliminat un suggeriment sobre l\'app'],
+  ['POST', /^\/grups\/[^/]+\/surt$/, 'S\'ha donat de baixa d\'un grup d\'avisos'],
   ['POST', /^\/grups$/, 'Ha creat un grup d\'avisos'],
   ['PUT', /^\/grups\/[^/]+$/, 'Ha editat un grup d\'avisos'],
   ['DELETE', /^\/grups\/[^/]+$/, 'Ha eliminat un grup d\'avisos'],

@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { useAuth, canSend } from '../App.jsx';
 import { Spinner, Alert, useLoad, Modal, Input, useToast, Avatar, Pill } from '../components/ui.jsx';
 
-/** Grups d'avisos: per enviar missatges només a uns quants. Els castellers no veuen de quins grups són. */
+/** Grups d'avisos: per enviar missatges només a uns quants. Cada membre veu al seu perfil els grups on és i se'n pot donar de baixa; no veu els altres grups. */
 export default function GrupsPage() {
   const { user, status } = useAuth();
   const toast = useToast();
@@ -25,7 +25,7 @@ export default function GrupsPage() {
   const list = (members.data || []).filter((m) => !q || m.nom_mostrar.toLowerCase().includes(q.toLowerCase()));
   return (
     <div className="stack" style={{ maxWidth: 760 }}>
-      <div className="row between"><div><h1>Grups d'avisos</h1><p className="muted small" style={{ margin: 0 }}>Per enviar missatges només a uns quants: la canalla, els baixos, els que porten cotxe… Els castellers no veuen de quins grups són.</p></div>
+      <div className="row between"><div><h1>Grups d'avisos</h1><p className="muted small" style={{ margin: 0 }}>Per enviar missatges només a uns quants: la canalla, els baixos, els que porten cotxe… Cada membre veu al seu perfil els grups on és i se'n pot donar de baixa; no veu els altres grups.</p></div>
         <button className="btn sm" onClick={() => setEdit({ nom: '', descripcio: '', tipus: 'estatic', ids: new Set(), rols: new Set(), canalla: false, instruments: new Set() })}>+ Nou grup</button></div>
       {(grups.data || []).length === 0 && <div className="card empty">Encara no hi ha cap grup.</div>}
       <div className="card list">

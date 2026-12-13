@@ -36,6 +36,13 @@ export default function App() {
   const [user, setUser] = useState(undefined);
   const [status, setStatus] = useState(null);
   const [pendents, setPendents] = useState(0);
+  const [tema, setTemaState] = useState(() => { try { return localStorage.getItem('tema') || 'auto'; } catch { return 'auto'; } });
+  const setTema = (t) => { setTemaState(t); try { localStorage.setItem('tema', t); } catch {} };
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => { const fosc = tema === 'fosc' || (tema === 'auto' && mq.matches); document.documentElement.setAttribute('data-theme', fosc ? 'dark' : 'light'); document.querySelector('meta[name=theme-color]')?.setAttribute('content', fosc ? '#1c1a19' : (status?.color || '#881719')); };
+    apply(); mq.addEventListener('change', apply); return () => mq.removeEventListener('change', apply);
+  }, [tema, status]);
 
   const refreshStatus = () => api.get('/auth/status').then(setStatus).catch(() => setStatus({}));
   useEffect(() => {
@@ -55,7 +62,7 @@ export default function App() {
     return () => clearInterval(t);
   }, [user]);
 
-  const ctx = { user, setUser, status, refreshStatus, pendents, setPendents, logout: async () => { await api.post('/auth/logout'); setUser(null); },
+  const ctx = { user, setUser, status, refreshStatus, pendents, setPendents, tema, setTema, logout: async () => { await api.post('/auth/logout'); setUser(null); },
     veureComA: async (id) => { const r = await api.post(`/auth/suplanta/${id}`); setUser(r.user); },
     tornarASerJo: async () => { const r = await api.post('/auth/suplanta/fi'); setUser(r.user); } };
 

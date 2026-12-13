@@ -235,6 +235,7 @@ export async function updateGroup(id, patch) {
   if (patch.rols) patch.rols = patch.rols.map(String);
   if (patch.instruments) patch.instruments = patch.instruments.filter((i) => INSTRUMENTS.includes(i));
   if (patch.tipus) patch.tipus = patch.tipus === 'dinamic' ? 'dinamic' : 'estatic';
+  if (patch.exclosos) patch.exclosos = patch.exclosos.map(String);
   await store.update('grups', String(id), patch); return groupById(id);
 }
 export const deleteGroup = (id) => store.delete('grups', String(id));
@@ -242,8 +243,8 @@ export const deleteGroup = (id) => store.delete('grups', String(id));
 export async function groupMembers(g) {
   const actius = await listMembers();
   if (g.tipus !== 'dinamic') { const ids = new Set(g.member_ids || []); return actius.filter((m) => ids.has(m.id)); }
-  const rols = new Set(g.rols || []); const inst = new Set(g.instruments || []);
-  return actius.filter((m) => rols.has(m.rol) || (g.canalla && m.es_canalla) || (inst.size && (safeArr(m.instruments)).some((i) => inst.has(i))));
+  const rols = new Set(g.rols || []); const inst = new Set(g.instruments || []); const exclosos = new Set(g.exclosos || []);
+  return actius.filter((m) => !exclosos.has(m.id) && (rols.has(m.rol) || (g.canalla && m.es_canalla) || (inst.size && (safeArr(m.instruments)).some((i) => inst.has(i)))));
 }
 const safeArr = (v) => (Array.isArray(v) ? v : []);
 

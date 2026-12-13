@@ -64,8 +64,12 @@ test('un casteller només pot editar el seu perfil', async () => {
   const pauCookie = cookie; cookie = '';
   await call('POST', `/api/membres/${martaId}/set-password`, { password: 'contrasenya2' }, { cookie: adminCookie, keep: false });
   await call('POST', '/api/auth/login', { email: 'marta@test.cat', password: 'contrasenya2' });
-  const tec = await call('PUT', `/api/membres/${m.body.id}`, { posicio_tronc: 'segon', posicions_pinya: ['mans'], malnom: 'NoCanvia' });
-  assert.equal(tec.status, 200); assert.equal(tec.body.posicio_tronc, 'segon'); assert.deepEqual(tec.body.posicions_pinya, ['mans']); assert.equal(tec.body.malnom, 'Pauet');
+  const tec = await call('PUT', `/api/membres/${m.body.id}`, { posicio_tronc: 'segon', posicions_pinya: ['mans'], alcada_cm: 180, instruments: ['tabal'], malnom: 'NoCanvia' });
+  assert.equal(tec.status, 200); assert.equal(tec.body.posicio_tronc, 'segon'); assert.deepEqual(tec.body.posicions_pinya, ['mans']); assert.equal(tec.body.alcada_cm, 180); assert.deepEqual(tec.body.instruments, ['tabal']); assert.equal(tec.body.malnom, 'Pauet');
+  // i en Pau no es pot canviar les mides ni els instruments: són dades de la tècnica
+  cookie = pauCookie;
+  const noMides = await call('PUT', `/api/membres/${m.body.id}`, { alcada_cm: 150, instruments: [] });
+  assert.equal(noMides.body.alcada_cm, 180); assert.deepEqual(noMides.body.instruments, ['tabal']);
   cookie = pauCookie;
   const create = await call('POST', '/api/esdeveniments', { titol: 'X', data: '2030-01-01' }); assert.equal(create.status, 403);
   cookie = adminCookie;
@@ -429,4 +433,25 @@ test('suggeriments sobre l\'app i neteja de l\'auditoria', async () => {
   assert.ok(n >= 1);
   const despres = (await call('GET', '/api/admin/auditoria')).body;
   assert.equal(despres.length, abans - n); assert.ok(!despres.some((x) => x.accio === 'antiga'));
+});
+
+test('cada membre veu els seus grups d\'avisos i se\'n pot donar de baixa', async () => {
+  const adminCookie = cookie;
+  const est = await call('POST', '/api/grups', { nom: 'Cotxes', member_ids: [pauId, martaId] });
+  const din = await call('POST', '/api/grups', { nom: 'Tots els castellers', tipus: 'dinamic', rols: ['casteller'] });
+  assert.equal(est.status, 201); assert.equal(din.status, 201);
+  cookie = '';
+  await call('POST', '/api/auth/login', { email: 'pau@test.cat', password: 'contrasenya1' });
+  assert.equal((await call('GET', '/api/grups')).status, 403); // no pot gestionar grups
+  assert.equal((await call('POST', '/api/grups', { nom: 'X' })).status, 403);
+  let meus = (await call('GET', '/api/grups/meus')).body;
+  assert.ok(meus.some((g) => g.nom === 'Cotxes') && meus.some((g) => g.nom === 'Tots els castellers'));
+  assert.ok(!meus.some((g) => g.membres)); // sense la llista d'altres membres
+  assert.equal((await call('POST', `/api/grups/${est.body.id}/surt`)).status, 200);
+  assert.equal((await call('POST', `/api/grups/${din.body.id}/surt`)).status, 200);
+  meus = (await call('GET', '/api/grups/meus')).body;
+  assert.ok(!meus.some((g) => g.nom === 'Cotxes') && !meus.some((g) => g.nom === 'Tots els castellers'));
+  cookie = adminCookie;
+  const g = (await call('GET', '/api/grups')).body.find((x) => x.id === din.body.id);
+  assert.ok(!g.membres.some((m) => m.id === pauId)); assert.ok(g.exclosos.includes(pauId));
 });

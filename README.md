@@ -15,8 +15,9 @@ correu electrònic, notificacions push o WhatsApp.
   prevista, i comentari opcional. El dia de l'activitat, cadascú confirma l'arribada amb «He arribat».
 - **Pinyes**: veure la pròpia posició al tronc o a la pinya de cada castell, amb diagrama de rectangles de colors
   per tipus de posició i l'alçada de cada casteller.
-- **Perfil**: dades de contacte, dades personals, talla de camisa, mides (alçada completa, fins a l'espatlla i amb
-  les mans alçades), posicions habituals, contacte d'emergència.
+- **Perfil** en dues pestanyes: les dades que manté cada membre (contacte, dades personals, adreça, contacte
+  d'emergència, observacions mèdiques, talla de camisa) i les **dades de la tècnica** (posicions habituals, mides
+  i instruments), que només canvia qui té el permís. Tema clar, fosc o automàtic.
 - **Mapa**: cada activitat pot tenir un enllaç de Google Maps, amb mapa incrustat i botó «Com arribar-hi».
 - **Entrar amb Google** (opcional) i **comptes vinculats**: el pare, la mare o el tutor responen l'assistència i
   confirmen l'arribada de la canalla des del seu propi compte.
@@ -46,10 +47,10 @@ correu electrònic, notificacions push o WhatsApp.
 - Alta i baixa de membres, rols (administrador, junta, tècnica, casteller), canalla amb tutor/a.
 - Invitacions per correu per crear el compte; recuperació de contrasenya.
 - Crear d'un cop tots els assaigs setmanals de la temporada.
-- **Grups d'avisos** (canalla, baixos, els que porten cotxe…) per enviar missatges només a uns quants; els
-  castellers no veuen de quins grups són. Poden ser **estàtics** (es trien els membres a mà) o **dinàmics**
+- **Grups d'avisos** (canalla, baixos, els que porten cotxe…) per enviar missatges només a uns quants; els crea
+  qui pot enviar missatges. Cada membre veu al perfil els grups on és i se'n pot donar de baixa, no els altres. Poden ser **estàtics** (es trien els membres a mà) o **dinàmics**
   (per rol, canalla o instrument: hi entren automàticament els membres actius que compleixin els criteris).
-- **Músics a les actuacions**: cada membre indica al perfil si toca la gralla o el tabal, i a cada actuació
+- **Músics a les actuacions**: la tècnica marca al perfil de cada membre si toca la gralla o el tabal, i a cada actuació
   s'assignen els músics (amb avís, disponibilitat i posició «Músics» al calendari).
 - Enviar missatges a tota la colla, a un grup o als que no han respost una activitat.
 - Recordatoris automàtics el dia abans de cada activitat i abans del termini de confirmació.
@@ -216,7 +217,7 @@ Hi ha quatre rols de sèrie (Administrador/a, Junta, Tècnica, Casteller/a) i l'
 | Veure les dades personals de tothom | junta, tècnica |
 | Gestionar activitats (crear, editar, passar llista, missatges d'activitat) | junta, tècnica |
 | Preparar castells i pinyes (pissarra, plantilles, castells objectiu) | tècnica |
-| Assignar la posició habitual de cada membre (tronc i pinya; el membre no s'ho pot canviar) | tècnica |
+| Gestionar les dades de tècnica de cada membre (posicions, mides, instruments; el membre no s'ho pot canviar) | tècnica |
 | Gestionar membres (altes, rols, invitacions, exportació) | junta |
 | Enviar missatges a la colla i grups d'avisos | junta, tècnica |
 | Veure estadístiques | junta, tècnica |
