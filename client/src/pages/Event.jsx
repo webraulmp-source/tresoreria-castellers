@@ -55,6 +55,10 @@ export default function EventPage() {
   const addDescans = async () => { try { await api.post(`/esdeveniments/${e.id}/castells`, { nom: 'Descans', hora: newHora }); setNewHora(''); ev.reload(); pissarra.reload(); } catch (er) { toast(er.message); } };
   const setCastell = async (c, patch) => { try { await api.put(`/esdeveniments/${e.id}/castells/${c.id}`, patch); pissarra.reload(); if (patch.estat) ev.reload(); } catch (er) { toast(er.message); } };
   const setEstat = (c, estat) => setCastell(c, { estat });
+  const publica = async (c) => {
+    const notificar = c.assignats > 0 && confirm(`Publicar la pinya del ${c.nom} i avisar ${c.assignats === 1 ? 'la persona col·locada' : `les ${c.assignats} persones col·locades`} de la seva posició?\n\n(Cancel·la per publicar-la sense avisar.)`);
+    try { const r = await api.put(`/esdeveniments/${e.id}/castells/${c.id}`, { publicat: true, notificar }); toast(r.avisats ? `Publicada · ${r.avisats} avisats` : 'Pinya publicada'); pissarra.reload(); ev.reload(); } catch (er) { toast(er.message); }
+  };
   const delCastell = async (c) => { if (!confirm(`Eliminar «${c.nom}» de la pissarra?`)) return; await api.del(`/esdeveniments/${e.id}/castells/${c.id}`); ev.reload(); pissarra.reload(); };
   const del = async () => {
     const serie = e.serie_id && confirm('Aquesta activitat forma part d\'una sèrie. Vols eliminar també totes les següents de la sèrie?\n\nAccepta = tota la sèrie des d\'avui · Cancel·la = només aquesta');
@@ -224,6 +228,7 @@ export default function EventPage() {
                           {te ? <Link to={`/esdeveniments/${e.id}/pinyes/${c.id}`}><b style={{ fontSize: '1.05rem' }}>{c.nom}</b></Link> : <b style={{ fontSize: '1.05rem' }}>{c.nom}</b>}
                           {c.descripcio && c.descripcio !== c.nom && <span className="small muted">{c.descripcio}</span>}
                           {c.neta ? <Pill>prova neta</Pill> : null}
+                          {te && c.publicat === 0 && <Pill type="warn" title="Els castellers encara no la veuen">esborrany</Pill>}
                           {te && <Pill type={c.assignats === c.total ? 'ok' : 'warn'}>{c.assignats}/{c.total}</Pill>}
                           {c.hora && c.presents_a_lhora !== undefined && <span className="tiny muted" title="Gent que ha dit que ve i hi és a aquesta hora">{c.presents_a_lhora} a l'hora</span>}
                         </div>
@@ -235,12 +240,16 @@ export default function EventPage() {
                           ? <select value={c.estat} onChange={(ev2) => setEstat(c, ev2.target.value)} style={{ padding: '.3rem', borderRadius: 8, border: '1px solid var(--line)' }}>{Object.entries(ESTAT).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select>
                           : <Pill type={ESTAT[c.estat]?.[1]}>{ESTAT[c.estat]?.[0]}</Pill>)}
                         {te && <Link className="btn sm secondary" to={`/esdeveniments/${e.id}/pinyes/${c.id}`}>Pinya</Link>}
+                        {te && canManagePinyes(user) && (c.publicat === 0
+                          ? <button className="btn sm" title="Fer visible la pinya als castellers" onClick={() => publica(c)}>Publica</button>
+                          : <button className="btn sm ghost" title="Tornar-la a amagar als castellers" onClick={() => setCastell(c, { publicat: false })}>Amaga</button>)}
                         {canManagePinyes(user) && <button className="btn sm ghost" onClick={() => delCastell(c)}>✕</button>}
                       </div>
                     </div>
                   );
                 })}
               </div>
+              {canManagePinyes(user) && (pissarra.data || []).some((c) => c.publicat === 0 && c.total > 0) && <div className="tiny mt" style={{ color: 'var(--warn)' }}>Les pinyes en esborrany només les veu la tècnica. Quan estiguin a punt, prem «Publica» perquè els castellers les vegin (i rebin l'avís de la seva posició).</div>}
               <div className="tiny muted mt">Els avisos surten de les respostes d'assistència: qui no ve, qui arriba després de l'hora de la prova o qui marxa abans. «N a l'hora» és la gent que hi serà a aquella hora.</div>
             </div>
           )}

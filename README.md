@@ -31,6 +31,10 @@ correu electrònic, notificacions push o WhatsApp.
   retocar o crear de nou: caselles amb etiqueta curta (B, CR, CF, AG, M 1a, L, V, T…), tipus amb color, mida i gir,
   selecció múltiple arrossegant, copiar i enganxar entre plantilles, pestanyes de folre, manilles i puntals,
   **referències** (escenari, església…) perquè la gent se situï, i **qui canta** el castell sense ocupar lloc a la pinya.
+- **Pinyes en esborrany**: cada pinya d'una activitat només la veu la tècnica fins que la publica; en publicar-la
+  s'avisa qui hi és col·locat. Els castellers no veuen castells en preparació.
+- **Analítica** (tècnica i junta): assistència per membre i temporada, i castells per gamma i resultat
+  (descarregat, carregat, intent, intent desmuntat), per actuacions o assajos, per castell i per activitat.
 - **Castells objectiu per tram**: els castells que la colla es proposa, amb la gent col·locada, que es copien a qualsevol activitat amb un clic.
 - **Pissarra de l'assaig**: cada prova amb la seva hora (castells, proves netes «2d5n», pilars + pom, descans…),
   ordenada per hora, i avisos de qui no hi serà a cada prova segons les respostes d'assistència (no ve, arriba
@@ -198,7 +202,7 @@ server/src/
   seed.js                 dades de demostració
 client/src/
   App.jsx                 rutes i disposició (barra inferior al mòbil, lateral a l'ordinador)
-  pages/                  Inici, Calendari, Activitat, Formulari, Pinya, Plantilles (llista i editor), Castells objectiu, Grups, Membres, Membre/Perfil, Notificacions, Assistència, Missatge, Configuració
+  pages/                  Inici, Calendari, Activitat, Formulari, Pinya, Plantilles (llista i editor), Castells objectiu, Grups, Membres, Membre/Perfil, Notificacions, Analítica (assistència i castells), Missatge, Suggeriments, Configuració
   components/             targeta d'activitat amb «Vinc/Potser/No», elements d'interfície
 client/public/            manifest PWA, service worker, icones
 firebase.json             Hosting (client/dist + rewrite /api → funció), Functions (server/), Firestore

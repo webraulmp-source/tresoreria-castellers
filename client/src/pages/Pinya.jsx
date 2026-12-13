@@ -81,6 +81,11 @@ export default function PinyaPage() {
     const body = { ...addPos, grup: GRUP_DEL_TIPUS[addPos.tipus] || 'pinya', etiqueta: addPos.tipus === 'referencia' ? addPos.nom : (t?.[3] || ''), y: addPos.tipus === 'referencia' ? 6 : addPos.y };
     try { c.setData(await api.post(`/esdeveniments/${id}/castells/${cid}/posicions`, body)); setAddPos(null); } catch (e) { toast(e.message); }
   };
+  const publica = async () => {
+    const n = posicions.filter((p) => p.member_id).length;
+    const notificar = n > 0 && confirm(`Publicar la pinya i avisar ${n === 1 ? 'la persona col·locada' : `les ${n} persones col·locades`} de la seva posició?\n\n(Cancel·la per publicar-la sense avisar.)`);
+    try { const r = await api.put(`/esdeveniments/${id}/castells/${cid}`, { publicat: true, notificar }); c.setData({ ...castell, publicat: 1 }); toast(r.avisats ? `Publicada · ${r.avisats} avisats` : 'Pinya publicada'); } catch (e) { toast(e.message); }
+  };
   const notifyAll = async () => { try { const r = await api.post(`/esdeveniments/${id}/castells/${cid}/notificar`); toast(`Avisats ${r.notificats} castellers`); } catch (e) { toast(e.message); } };
   const falques = (castell.falques && castell.falques[mode]) || {};
   const setFalques = async (rengla, sizes) => {
@@ -103,6 +108,12 @@ export default function PinyaPage() {
           <Pill type={nAssigned === ocupables.length ? 'ok' : 'warn'}>{nAssigned}/{ocupables.length} posicions</Pill>
         </div>
         {castell.hora && <div className="small muted">⏰ Prova a les <b>{castell.hora}</b>{castell.neta ? ' · prova neta (de segons amunt)' : ''}</div>}
+        {castell.publicat === 0 && !isTram && (
+          <div className="alert warn row between" style={{ marginTop: '.5rem' }}>
+            <span><b>Esborrany:</b> els castellers encara no veuen aquesta pinya. En publicar-la s'avisa qui hi és col·locat.</span>
+            {editable && <button className="btn sm" onClick={publica}>Publica la pinya</button>}
+          </div>
+        )}
         {mine && <div className="alert ok">📍 La teva posició: <b>{mine.nom}</b></div>}
         {conflictes.length > 0 && <div className="alert warn"><b>{conflictes.length} {conflictes.length === 1 ? 'persona col·locada no hi serà' : 'persones col·locades no hi seran'}{castell.hora ? ` a les ${castell.hora}` : ''}:</b> {conflictes.map((k) => `${k.nom} (${k.posicio}: ${k.text})`).join(' · ')}</div>}
       </div>
@@ -157,7 +168,8 @@ export default function PinyaPage() {
                 <input placeholder="Cerca casteller…" value={filter} onChange={(e) => setFilter(e.target.value)} autoFocus style={{ flex: 1, padding: '.5rem', border: '1px solid var(--line)', borderRadius: 10 }} />
               </div>
               {!isTram && <label className="check"><input type="checkbox" checked={onlyConfirmed} onChange={(e) => setOnlyConfirmed(e.target.checked)} /> Només qui ha confirmat ({confirmed.size})</label>}
-              {!isTram && <label className="check"><input type="checkbox" checked={notificar} onChange={(e) => setNotificar(e.target.checked)} /> Avisar el casteller de la seva posició</label>}
+              {!isTram && castell.publicat !== 0 && <label className="check"><input type="checkbox" checked={notificar} onChange={(e) => setNotificar(e.target.checked)} /> Avisar el casteller de la seva posició</label>}
+              {!isTram && castell.publicat === 0 && <div className="tiny muted">Pinya en esborrany: els avisos s'enviaran quan la publiquis.</div>}
               <div className="picker list">
                 {list.map((m) => (
                   <div key={m.id} className="list-item" onClick={() => assign(sel.id, m.id)}>

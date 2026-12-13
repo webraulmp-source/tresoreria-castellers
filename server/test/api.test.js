@@ -294,9 +294,19 @@ test('els castellers veuen la pinya però no el tronc', async () => {
   const c = await call('POST', `/api/esdeveniments/${ev.body.id}/castells`, { nom: '3d6', hora: '20:30' });
   const seg = c.body.posicions.find((p) => p.nom === 'Segon 1'); const seg2 = c.body.posicions.find((p) => p.nom === 'Segon 2'); const cr = c.body.posicions.find((p) => p.nom === 'Crossa dreta 1');
   const adminId = (await call('GET', '/api/auth/me')).body.user.id;
-  await call('PUT', `/api/esdeveniments/${ev.body.id}/castells/${c.body.id}/posicions`, { assignacions: [{ position_id: seg.id, member_id: martaId }, { position_id: seg2.id, member_id: pauId }, { position_id: cr.id, member_id: adminId }] });
+  await call('PUT', `/api/esdeveniments/${ev.body.id}/castells/${c.body.id}/posicions`, { assignacions: [{ position_id: seg.id, member_id: martaId }, { position_id: seg2.id, member_id: pauId }, { position_id: cr.id, member_id: adminId }], notificar: true });
   const adminCookie = cookie; cookie = '';
   await call('POST', '/api/auth/login', { email: 'pau@test.cat', password: 'contrasenya1' });
+  // mentre la pinya és un esborrany, en Pau no la veu (ni a la pissarra ni a la seva posició) i no ha rebut cap avís
+  assert.equal((await call('GET', `/api/esdeveniments/${ev.body.id}/castells`)).body.length, 0);
+  assert.equal((await call('GET', `/api/esdeveniments/${ev.body.id}/pissarra`)).body.length, 0);
+  assert.equal((await call('GET', `/api/esdeveniments/${ev.body.id}`)).body.les_meves_posicions.length, 0);
+  assert.ok(!(await call('GET', '/api/notificacions')).body.notificacions.some((n) => n.titol.includes('3d6')));
+  // la tècnica la publica amb avís: ara sí
+  const pub = await call('PUT', `/api/esdeveniments/${ev.body.id}/castells/${c.body.id}`, { publicat: true, notificar: true }, { cookie: adminCookie, keep: false });
+  assert.equal(pub.status, 200); assert.equal(pub.body.publicat, 1); assert.equal(pub.body.avisats, 3);
+  assert.ok((await call('GET', '/api/notificacions')).body.notificacions.some((n) => n.titol.includes('3d6')));
+  assert.equal((await call('GET', `/api/esdeveniments/${ev.body.id}`)).body.les_meves_posicions.length, 1);
   const list = await call('GET', `/api/esdeveniments/${ev.body.id}/castells`);
   const k = list.body[0];
   assert.equal(k.tronc_ocult, true);
@@ -320,6 +330,7 @@ test('rols i permisos configurables', async () => {
   const c = await call('POST', `/api/esdeveniments/${ev.body.id}/castells`, { nom: '3d6' });
   const seg = c.body.posicions.find((p) => p.nom === 'Segon 1');
   await call('PUT', `/api/esdeveniments/${ev.body.id}/castells/${c.body.id}/posicions`, { assignacions: [{ position_id: seg.id, member_id: martaId }] });
+  await call('PUT', `/api/esdeveniments/${ev.body.id}/castells/${c.body.id}`, { publicat: true });
   const adminCookie = cookie; cookie = '';
   await call('POST', '/api/auth/login', { email: 'pau@test.cat', password: 'contrasenya1' });
   const me = await call('GET', '/api/auth/me'); assert.ok(me.body.user.permisos.includes('veure_tronc'));
@@ -454,4 +465,18 @@ test('cada membre veu els seus grups d\'avisos i se\'n pot donar de baixa', asyn
   cookie = adminCookie;
   const g = (await call('GET', '/api/grups')).body.find((x) => x.id === din.body.id);
   assert.ok(!g.membres.some((m) => m.id === pauId)); assert.ok(g.exclosos.includes(pauId));
+});
+
+test('analítica de castells per gamma i estat', async () => {
+  const ev = await call('POST', '/api/esdeveniments', { titol: 'Diada analítica', tipus: 'diada', data: '2026-11-11' });
+  const c1 = await call('POST', `/api/esdeveniments/${ev.body.id}/castells`, { nom: '3d7' });
+  const c2 = await call('POST', `/api/esdeveniments/${ev.body.id}/castells`, { nom: '4d7' });
+  await call('POST', `/api/esdeveniments/${ev.body.id}/castells`, { nom: 'Descans' });
+  await call('PUT', `/api/esdeveniments/${ev.body.id}/castells/${c1.body.id}`, { estat: 'descarregat' });
+  await call('PUT', `/api/esdeveniments/${ev.body.id}/castells/${c2.body.id}`, { estat: 'intent' });
+  const r = await call('GET', '/api/admin/analitica/castells?temporada=2026');
+  assert.equal(r.status, 200);
+  const meus = r.body.items.filter((i) => i.event_id === ev.body.id);
+  assert.equal(meus.length, 2); // el descans no compta
+  assert.equal(meus.find((i) => i.nom === '3d7').estat, 'descarregat'); assert.equal(meus.find((i) => i.nom === '3d7').gamma, 7); assert.equal(meus.find((i) => i.nom === '4d7').estructura, 4);
 });

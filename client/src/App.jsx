@@ -12,6 +12,7 @@ import MembersPage from './pages/Members.jsx';
 import MemberPage from './pages/Member.jsx';
 import NotificationsPage from './pages/Notifications.jsx';
 import AttendancePage from './pages/Attendance.jsx';
+import AnaliticaPage from './pages/Analitica.jsx';
 import SettingsPage from './pages/Settings.jsx';
 import MessagePage from './pages/Message.jsx';
 import { TemplatesPage, TemplateEditorPage } from './pages/Templates.jsx';
@@ -90,7 +91,8 @@ export default function App() {
               <Route path="/membres/:id" element={<MemberPage />} />
               <Route path="/perfil" element={<MemberPage self />} />
               <Route path="/notificacions" element={<NotificationsPage />} />
-              <Route path="/assistencia" element={<AttendancePage />} />
+              <Route path="/analitica" element={<AnaliticaPage />} />
+              <Route path="/assistencia" element={<Navigate to="/analitica" replace />} />
               <Route path="/missatge" element={<MessagePage />} />
               <Route path="/configuracio" element={<SettingsPage />} />
               <Route path="/plantilles" element={<TemplatesPage />} />
@@ -119,23 +121,37 @@ function Layout() {
     ...(canSeeMembers(user) ? [['/membres', 'Membres', Icons.people]] : []),
     ['/perfil', 'Perfil', Icons.user],
   ];
-  const side = [
-    ['/', 'Inici', Icons.home],
-    ['/calendari', 'Calendari', Icons.calendar],
-    ...(canSeeMembers(user) ? [['/membres', 'Membres', Icons.people]] : []),
-    ...(canSeeStats(user) ? [['/assistencia', 'Assistència', Icons.chart]] : []),
-    ...(canSend(user) ? [['/missatge', 'Enviar missatge', Icons.send], ['/grups', 'Grups d\'avisos', Icons.people]] : []),
-    ...(canManagePinyes(user) ? [['/plantilles', 'Plantilles', Icons.pinya], ['/castells-objectiu', 'Castells objectiu', Icons.pinya]] : []),
-    ['/notificacions', 'Notificacions', Icons.bell],
-    ['/perfil', 'El meu perfil', Icons.user],
-    ['/suggeriments', 'Suggeriments', Icons.chat],
-    ...(user.rol === 'admin' ? [['/configuracio', 'Configuració', Icons.settings]] : []),
-  ];
+  // Menú lateral per seccions: el que veu tothom, la colla (junta), la tècnica i l'administració
+  const seccions = [
+    ['', [
+      ['/', 'Inici', Icons.home],
+      ['/calendari', 'Calendari', Icons.calendar],
+      ['/notificacions', 'Notificacions', Icons.bell],
+      ...(canSeeMembers(user) ? [['/membres', 'Membres', Icons.people]] : []),
+      ['/perfil', 'El meu perfil', Icons.user],
+      ['/suggeriments', 'Suggeriments', Icons.chat],
+    ]],
+    ['Gestió de la colla', [
+      ...(canSeeStats(user) ? [['/analitica', 'Analítica', Icons.chart]] : []),
+      ...(canSend(user) ? [['/missatge', 'Enviar missatge', Icons.send], ['/grups', 'Grups d\'avisos', Icons.people]] : []),
+    ]],
+    ['Tècnica', [
+      ...(canManagePinyes(user) ? [['/plantilles', 'Plantilles', Icons.pinya], ['/castells-objectiu', 'Castells objectiu', Icons.pinya]] : []),
+    ]],
+    ['Administració', [
+      ...(user.rol === 'admin' ? [['/configuracio', 'Configuració', Icons.settings]] : []),
+    ]],
+  ].filter(([, items]) => items.length);
   return (
     <div className="app">
       <nav className="sidenav">
         <div className="brand"><img src="/logo-small.png" alt="" /><span>{status.colla}</span></div>
-        {side.map(([to, l, ic]) => <NavLink key={to} to={to} end={to === '/'}>{ic}<span>{l}</span>{to === '/notificacions' && pendents > 0 && <span className="pill warn" style={{ marginLeft: 'auto' }}>{pendents}</span>}</NavLink>)}
+        {seccions.map(([titol, items]) => (
+          <div key={titol || 'general'} className="sec">
+            {titol && <div className="sec-title">{titol}</div>}
+            {items.map(([to, l, ic]) => <NavLink key={to} to={to} end={to === '/'}>{ic}<span>{l}</span>{to === '/notificacions' && pendents > 0 && <span className="pill warn" style={{ marginLeft: 'auto' }}>{pendents}</span>}</NavLink>)}
+          </div>
+        ))}
         <div className="spacer" />
         <SocialLinks links={status.links} />
         <a href="#" onClick={(e) => { e.preventDefault(); logout(); }}>{Icons.logout}<span>Surt</span></a>

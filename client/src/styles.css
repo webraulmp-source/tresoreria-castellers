@@ -103,6 +103,10 @@ p { margin: 0 0 .75rem; }
   .sidenav .brand img { width: 100%; border-radius: 10px; display: block; background: #fff; padding: 4px; }
   .sidenav a { color: rgba(255,255,255,.85); padding: .6rem .75rem; border-radius: 10px; display: flex; align-items: center; gap: .6rem; font-weight: 500; }
   .sidenav a.active, .sidenav a:hover { background: rgba(255,255,255,.14); color: #fff; }
+  .sidenav .sec { display: flex; flex-direction: column; gap: .1rem; }
+  .sidenav .sec + .sec { margin-top: .6rem; padding-top: .5rem; border-top: 1px solid rgba(255,255,255,.14); }
+  .sidenav .sec-title { font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; color: rgba(255,255,255,.55); padding: .15rem .75rem .3rem; font-weight: 700; }
+  .sidenav .sec a { padding: .45rem .75rem; }
   .sidenav svg { width: 20px; height: 20px; }
   .sidenav .spacer { flex: 1; }
   .main { padding: 1.5rem 2rem; padding-bottom: 2rem; }
@@ -258,6 +262,9 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .picker .list-item { cursor: pointer; }
 .picker .list-item:hover { background: var(--hover); }
 
+.bar.stack-bar { display: flex; gap: 1px; }
+.bar.stack-bar > div { height: 100%; }
+.tiles .stat { padding: .4rem .25rem; }
 .paleta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: .3rem; }
 .paleta button { width: 20px; height: 20px; border-radius: 5px; border: 2px solid transparent; cursor: pointer; padding: 0; }
 .paleta button.sel { border-color: var(--text); box-shadow: 0 0 0 1px #fff inset; }

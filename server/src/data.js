@@ -168,7 +168,8 @@ export async function createCastell(ev, { nom, notes = '', template_id = null, p
     const src = await castellById(copia_de);
     if (src) { const byNom = new Map(src.posicions.filter((p) => p.member_id).map((p) => [p.nom, p.member_id])); pos = pos.map((p) => ({ ...p, member_id: byNom.get(p.nom) || null })); }
   }
-  const id = await store.add('castells', { event_id: String(ev.id), temporada: ev.temporada, event_data: ev.data, nom, ordre, estat: 'previst', notes, template_id, hora, durada, neta: neta ? 1 : 0, posicions: pos, member_ids: [...new Set(pos.map((p) => p.member_id).filter(Boolean))], created_at: now() });
+  const publicat = String(ev.id).startsWith(TRAM_PREFIX) ? 1 : 0; // a les activitats, la pinya és un esborrany fins que la tècnica la publica
+  const id = await store.add('castells', { event_id: String(ev.id), temporada: ev.temporada, event_data: ev.data, nom, ordre, estat: 'previst', notes, template_id, hora, durada, neta: neta ? 1 : 0, publicat, posicions: pos, member_ids: [...new Set(pos.map((p) => p.member_id).filter(Boolean))], created_at: now() });
   return castellById(id);
 }
 export async function updateCastell(id, patch) { await store.update('castells', String(id), patch); return castellById(id); }

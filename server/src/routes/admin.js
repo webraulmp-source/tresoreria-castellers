@@ -134,6 +134,22 @@ adminRouter.get('/assistencia', requirePerm('veure_estadistiques'), wrap(async (
   res.json(rows);
 }));
 
+/** Analítica de castells: cada castell de la temporada amb el seu estat, gamma i activitat (per a tècnica i junta) */
+adminRouter.get('/analitica/castells', requirePerm('veure_estadistiques'), wrap(async (req, res) => {
+  const temporada = String(req.query.temporada || await getSetting('temporada_actual'));
+  const events = new Map((await listEvents({ temporada })).map((e) => [e.id, e]));
+  const items = [];
+  for (const c of await castellsByTemporada(temporada)) {
+    if (String(c.event_id).startsWith('tram:')) continue;
+    const ev = events.get(c.event_id); if (!ev || ev.cancelat) continue;
+    const spec = parseCastell(c.nom); if (!spec) continue; // descansos, «pilars + pom»… no compten
+    items.push({ id: c.id, nom: c.nom, estat: c.estat || 'previst', neta: c.neta || 0, gamma: spec.pisos, estructura: spec.estructura, agulla: spec.agulla, folre: spec.folre, manilles: spec.manilles,
+      event_id: ev.id, event_titol: ev.titol, event_tipus: ev.tipus, event_data: ev.data, event_lloc: ev.lloc || '' });
+  }
+  items.sort((a, b) => a.event_data.localeCompare(b.event_data) || a.nom.localeCompare(b.nom));
+  res.json({ temporada, items });
+}));
+
 // ── Rols i permisos (administració) ───────────────────────
 adminRouter.get('/rols', wrap(async (req, res) => res.json({ rols: await getRols(), permisos: await getPermisos(), cataleg: PERMISOS.map(([id, nom, desc]) => ({ id, nom, desc })) })));
 adminRouter.put('/rols', requireAdmin, wrap(async (req, res) => {

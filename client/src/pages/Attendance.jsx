@@ -3,7 +3,10 @@ import { Link } from 'react-router-dom';
 import { api, TIPUS } from '../api.js';
 import { Spinner, Alert, useLoad, Avatar } from '../components/ui.jsx';
 
-export default function AttendancePage() {
+export default function AttendancePage() { return <div className="stack"><h1>Assistència</h1><AttendanceStats /></div>; }
+
+/** Taula d'assistència per membre i temporada (es fa servir a Analítica) */
+export function AttendanceStats() {
   const temporades = useLoad(() => api.get('/esdeveniments/temporades'));
   const [temporada, setTemporada] = useState('');
   const [tipus, setTipus] = useState('tots');
@@ -13,7 +16,6 @@ export default function AttendancePage() {
   const total = rows[0]?.total || 0;
   return (
     <div className="stack">
-      <h1>Assistència</h1>
       <p className="small muted">Activitats ja fetes de la temporada. «Presents» surt de passar llista; «Confirmats» de les respostes a l'app.</p>
       <div className="row">
         <select value={temporada} onChange={(e) => setTemporada(e.target.value)} style={{ padding: '.4rem', borderRadius: 8, border: '1px solid var(--line)' }}><option value="">Temporada actual</option>{(temporades.data || []).map((t) => <option key={t} value={t}>{t}</option>)}</select>

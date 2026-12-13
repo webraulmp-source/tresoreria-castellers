@@ -30,7 +30,7 @@ calendarRouter.get('/:token/colla.ics', wrap(async (req, res) => {
   const events = await listEvents({ from: addDays(todayStr(), -60), visibleOnly: true });
   const att = new Map((await attendanceByMember(m.id)).map((r) => [r.event_id, r.resposta]));
   const posByEv = new Map();
-  for (const c of await castellsOfMember(m.id)) {
+  for (const c of (await castellsOfMember(m.id)).filter((c) => c.publicat !== 0)) {
     for (const p of c.posicions) if (p.member_id === m.id) { if (!posByEv.has(c.event_id)) posByEv.set(c.event_id, []); posByEv.get(c.event_id).push(`${c.nom}: ${p.nom}`); }
   }
   for (const ev of events) for (const [inst, ids] of Object.entries(ev.musics || {})) if ((ids || []).includes(m.id)) { if (!posByEv.has(ev.id)) posByEv.set(ev.id, []); posByEv.get(ev.id).push(`Músics: ${inst}`); }

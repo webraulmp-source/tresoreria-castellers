@@ -40,11 +40,15 @@ export const quan = (ev) => `${fmtDataLlarga(ev.data)}${ev.hora_inici ? ` a les 
 const horaOrThrow = (v) => { const h = str(v); if (h && !/^\d{2}:\d{2}$/.test(h)) throw new Error('Hora no vàlida'); return h; };
 const ara = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
+/** Una pinya en esborrany (publicat = 0) només la veu qui gestiona pinyes; les antigues sense el camp es consideren publicades */
+export const esPublicat = (c) => c.publicat !== 0;
+const castellsVisibles = (castells, user) => (canManagePinyes(user) ? castells : castells.filter(esPublicat));
+
 /** Esdeveniment + resum d'assistència + castells + la resposta i posicions de l'usuari */
-async function withSummary(ev, userId) {
+async function withSummary(ev, userId, user = null) {
   const att = await attendanceByEvent(ev.id);
   const mine = att.find((a) => a.member_id === userId) || null;
-  const castells = await castellsByEvent(ev.id);
+  const castells = castellsVisibles(await castellsByEvent(ev.id), user || { id: userId, permisos: new Set() });
   const myPos = castells.flatMap((c) => c.posicions.filter((p) => p.member_id === userId).map((p) => ({ posicio: p.nom, castell: c.nom, castell_id: c.id })));
   const musics = ev.musics || {};
   for (const inst of INSTRUMENTS) if ((musics[inst] || []).includes(userId)) myPos.push({ posicio: inst === 'gralla' ? 'Gralla' : 'Tabal', castell: 'Músics', castell_id: null });
@@ -53,7 +57,7 @@ async function withSummary(ev, userId) {
   return {
     ...ev, tipus_label: TIPUS_LABEL[ev.tipus], assistencia: attendanceSummary(att), vinculats,
     la_meva: mine && { resposta: mine.resposta, comentari: mine.comentari, assistencia_real: mine.assistencia_real ?? null, hora_arribada_prevista: mine.hora_arribada_prevista || '', hora_sortida_prevista: mine.hora_sortida_prevista || '', hora_arribada: mine.hora_arribada ?? null },
-    castells: castells.map((c) => ({ id: c.id, nom: c.nom, ordre: c.ordre, estat: c.estat, hora: c.hora || '', neta: c.neta || 0 })),
+    castells: castells.map((c) => ({ id: c.id, nom: c.nom, ordre: c.ordre, estat: c.estat, hora: c.hora || '', neta: c.neta || 0, publicat: esPublicat(c) ? 1 : 0 })),
     les_meves_posicions: myPos,
     musics: await musicsAmbNoms(ev, att),
   };
@@ -90,14 +94,14 @@ async function loadOwner(req, res) {
 /** Llista d'esdeveniments. ?from=YYYY-MM-DD&to=YYYY-MM-DD&tipus=assaig&temporada=2026&upcoming=1 */
 eventsRouter.get('/', wrap(async (req, res) => {
   const rows = await listEvents({ from: req.query.from, to: req.query.to, tipus: TIPUS.includes(req.query.tipus) ? req.query.tipus : null, temporada: req.query.temporada, upcoming: req.query.upcoming === '1', visibleOnly: !canManageEvents(req.user), limit: Math.min(500, Number(req.query.limit) || 500) });
-  res.json(await Promise.all(rows.map((ev) => withSummary(ev, req.user.id))));
+  res.json(await Promise.all(rows.map((ev) => withSummary(ev, req.user.id, req.user))));
 }));
 
 eventsRouter.get('/temporades', wrap(async (req, res) => res.json(await temporades())));
 
 eventsRouter.get('/:id', wrap(async (req, res) => {
   const ev = await loadEvent(req, res); if (!ev) return;
-  const out = await withSummary(ev, req.user.id);
+  const out = await withSummary(ev, req.user.id, req.user);
   const staff = canManageEvents(req.user);
   if (staff || can(req.user, 'veure_llista_assistents')) {
     const att = await attendanceByEvent(ev.id);
@@ -125,7 +129,7 @@ eventsRouter.post('/', requirePerm('gestionar_activitats'), wrap(async (req, res
     await notify({ memberIds: await activeMemberIds({ withAccount: true }), tipus: 'nou_esdeveniment', titol: `${etiqueta(ev)}: ${ev.titol}`,
       cos: `Nova activitat al calendari: ${quan(ev)}. Confirma si vindràs!`, url: `/esdeveniments/${ev.id}`, event: ev });
   }
-  res.status(201).json(await withSummary(ev, req.user.id));
+  res.status(201).json(await withSummary(ev, req.user.id, req.user));
 }));
 
 /** Crea assaigs recurrents: { titol, dies:[2,5], hora_inici, hora_fi, lloc, from, to } */
@@ -160,7 +164,7 @@ eventsRouter.put('/:id', requirePerm('gestionar_activitats'), wrap(async (req, r
       cos: cancelat ? `${etiqueta(fresh)} «${fresh.titol}» del ${fmtDataLlarga(fresh.data)}: s'ha cancel·lat.` : `${str(req.body.missatge) || 'S\'han actualitzat les dades'} · ${quan(fresh)}.`,
       url: `/esdeveniments/${fresh.id}`, event: fresh });
   }
-  res.json(await withSummary(fresh, req.user.id));
+  res.json(await withSummary(fresh, req.user.id, req.user));
 }));
 
 eventsRouter.delete('/:id', requirePerm('gestionar_activitats'), wrap(async (req, res) => {
@@ -210,7 +214,7 @@ eventsRouter.put('/:id/musics', requirePerm('gestionar_activitats', 'gestionar_p
       if (nous.length) await notify({ memberIds: nous, tipus: 'pinya', titol: `Toques ${inst === 'gralla' ? 'la gralla' : 'el tabal'}: ${ev.titol}`, cos: `${etiqueta(ev)} «${ev.titol}» del ${fmtDataLlarga(ev.data)}: ets dels músics (${inst}).`, url: `/esdeveniments/${ev.id}`, event: ev });
     }
   }
-  res.json(await withSummary(fresh, req.user.id));
+  res.json(await withSummary(fresh, req.user.id, req.user));
 }));
 
 // ── Assistència ────────────────────────────────────────────
@@ -232,7 +236,7 @@ eventsRouter.post('/:id/assistencia', wrap(async (req, res) => {
   await upsertAttendance(ev, memberId, { resposta, comentari: str(req.body.comentari), hora_arribada_prevista: tard, hora_sortida_prevista: abans, respost_per: memberId === req.user.id ? null : req.user.id });
   const RESP = { si: 'Vinc', no: 'No vinc', potser: 'Potser' };
   res.locals.audit = { accio: memberId === req.user.id ? `Ha respost «${RESP[resposta]}»` : `Ha respost «${RESP[resposta]}» per un altre membre`, detall: [tard && `arriba a les ${tard}`, abans && `marxa a les ${abans}`, str(req.body.comentari)].filter(Boolean).join(' · '), event: ev, target_id: memberId === req.user.id ? '' : memberId };
-  res.json(await withSummary(ev, req.user.id));
+  res.json(await withSummary(ev, req.user.id, req.user));
 }));
 
 /** Confirmació d'arribada («he arribat») pel propi membre, el mateix dia de l'activitat */
@@ -247,7 +251,7 @@ eventsRouter.post('/:id/arribada', wrap(async (req, res) => {
   const cur = await attendanceOf(ev.id, memberId);
   await upsertAttendance(ev, memberId, { resposta: cur?.resposta || 'si', assistencia_real: hora ? 1 : null, hora_arribada: hora });
   res.locals.audit = { accio: hora ? 'Ha confirmat l\'arribada' : 'Ha desfet la confirmació d\'arribada', detall: hora || '', event: ev, target_id: memberId === req.user.id ? '' : memberId };
-  res.json(await withSummary(ev, req.user.id));
+  res.json(await withSummary(ev, req.user.id, req.user));
 }));
 
 /** Passar llista: { member_id, present: true|false|null, hora? } o { llista: [{member_id, present}] } */
@@ -263,7 +267,7 @@ eventsRouter.post('/:id/passar-llista', requirePerm('gestionar_activitats'), wra
   }
   const un = items.length === 1 ? items[0] : null;
   res.locals.audit = { accio: 'Ha passat llista', detall: un ? (un.present === null || un.present === undefined ? 'sense marcar' : bool(un.present) ? `present${str(un.hora) ? ` a les ${str(un.hora)}` : ''}` : 'absent') : `${items.length} membres`, event: ev, target_id: un ? String(un.member_id) : '' };
-  res.json({ ok: true, ...(await withSummary(ev, req.user.id)) });
+  res.json({ ok: true, ...(await withSummary(ev, req.user.id, req.user)) });
 }));
 
 // ── Castells i pinyes ──────────────────────────────────────
@@ -299,15 +303,15 @@ async function loadCastell(req, res) {
 
 eventsRouter.get('/:id/castells', wrap(async (req, res) => {
   const owner = await loadOwner(req, res); if (!owner) return;
-  res.json((await Promise.all((await castellsByEvent(owner.id)).map((c) => outCastell(c, owner.id)))).map((c) => perRol(c, req.user)));
+  res.json((await Promise.all(castellsVisibles(await castellsByEvent(owner.id), req.user).map((c) => outCastell(c, owner.id)))).map((c) => perRol(c, req.user)));
 }));
 
 /** Pissarra de l'assaig: les proves ordenades per hora, amb qui no hi serà a cada una */
 eventsRouter.get('/:id/pissarra', wrap(async (req, res) => {
   const ev = await loadEvent(req, res); if (!ev) return;
-  const castells = await Promise.all((await castellsByEvent(ev.id)).map((c) => outCastell(c, ev.id)));
+  const castells = await Promise.all(castellsVisibles(await castellsByEvent(ev.id), req.user).map((c) => outCastell(c, ev.id)));
   castells.sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99') || a.ordre - b.ordre);
-  res.json(castells.map((c) => ({ id: c.id, nom: c.nom, descripcio: c.descripcio, estat: c.estat, hora: c.hora || '', durada: c.durada || 0, neta: c.neta || 0, notes: c.notes, ordre: c.ordre,
+  res.json(castells.map((c) => ({ id: c.id, nom: c.nom, descripcio: c.descripcio, estat: c.estat, hora: c.hora || '', durada: c.durada || 0, neta: c.neta || 0, publicat: esPublicat(c) ? 1 : 0, notes: c.notes, ordre: c.ordre,
     total: c.posicions.length, assignats: c.posicions.filter((p) => p.member_id).length, conflictes: canSeeTronc(req.user) ? c.conflictes : [], presents_a_lhora: c.presents_a_lhora })));
 }));
 
@@ -342,6 +346,20 @@ eventsRouter.put('/:id/castells/:cid', requirePerm('gestionar_pinyes'), wrap(asy
   if (req.body.hora !== undefined) { const h = str(req.body.hora); if (h && !/^\d{2}:\d{2}$/.test(h)) return res.status(400).json({ error: 'Hora no vàlida' }); patch.hora = h; }
   if (req.body.durada !== undefined) patch.durada = intOrNull(req.body.durada) ?? 5;
   if (req.body.neta !== undefined) patch.neta = bool(req.body.neta);
+  // Publicar la pinya: fins llavors només la veu la tècnica. En publicar es pot avisar tothom que hi és col·locat
+  let avisats = 0;
+  if (req.body.publicat !== undefined) {
+    patch.publicat = bool(req.body.publicat) ? 1 : 0;
+    if (patch.publicat && !esPublicat(c) && req.body.notificar && !c.event_id.startsWith(TRAM_PREFIX)) {
+      const ev = await eventById(c.event_id);
+      const w = await castellWithMembers(c);
+      for (const p of w.posicions.filter((q) => q.member_id)) {
+        await notify({ memberIds: [p.member_id], tipus: 'pinya', titol: `La teva posició al ${c.nom}: ${p.nom}`, cos: `${etiqueta(ev)} «${ev.titol}» del ${fmtDataLlarga(ev.data)}: vas de ${p.nom} al ${descripcioCastell(c.nom)}.`, url: `/esdeveniments/${c.event_id}/pinyes/${c.id}`, event: ev });
+        avisats++;
+      }
+    }
+    res.locals.audit = { accio: patch.publicat ? `Ha publicat la pinya del ${c.nom}` : `Ha despublicat la pinya del ${c.nom}`, detall: avisats ? `${avisats} avisats` : '' };
+  }
   // Falques: { complet: { rengla: [cm, cm] }, neta: { rengla: [cm] } }
   if (req.body.falques !== undefined) {
     const f = req.body.falques && typeof req.body.falques === 'object' ? req.body.falques : {};
@@ -355,7 +373,7 @@ eventsRouter.put('/:id/castells/:cid', requirePerm('gestionar_pinyes'), wrap(asy
     }
     patch.falques = clean;
   }
-  res.json(await outCastell(await updateCastell(c.id, patch), req.params.id));
+  res.json({ ...(await outCastell(await updateCastell(c.id, patch), req.params.id)), avisats });
 }));
 
 eventsRouter.delete('/:id/castells/:cid', requirePerm('gestionar_pinyes'), wrap(async (req, res) => {
@@ -397,7 +415,7 @@ eventsRouter.put('/:id/castells/:cid/posicions', requirePerm('gestionar_pinyes')
   const saved = await savePositions(c, pos);
   const nomsCanviats = [...changed].map((mid) => saved.posicions.find((q) => q.member_id === mid)).filter(Boolean).map((p) => `${p.member_nom || p.member_id} → ${p.nom}`);
   res.locals.audit = { accio: `Ha canviat posicions del ${c.nom}`, detall: nomsCanviats.length ? nomsCanviats.join(' · ') : items.some((i) => i.eliminar) ? 'ha eliminat posicions' : items.some((i) => i.x !== undefined) ? 'ha mogut posicions' : 'ha alliberat posicions', event: c.event_id.startsWith(TRAM_PREFIX) ? null : await eventById(c.event_id) };
-  if (req.body.notificar && changed.size && !c.event_id.startsWith(TRAM_PREFIX)) {
+  if (req.body.notificar && changed.size && !c.event_id.startsWith(TRAM_PREFIX) && esPublicat(c)) {
     const ev = await eventById(c.event_id);
     for (const mid of changed) {
       const p = saved.posicions.find((q) => q.member_id === mid);
@@ -412,6 +430,7 @@ eventsRouter.put('/:id/castells/:cid/posicions', requirePerm('gestionar_pinyes')
 eventsRouter.post('/:id/castells/:cid/notificar', requirePerm('gestionar_pinyes'), wrap(async (req, res) => {
   const c = await loadCastell(req, res); if (!c) return;
   if (c.event_id.startsWith(TRAM_PREFIX)) return res.status(400).json({ error: 'Els castells objectiu no s\'avisen; copia\'l a una activitat' });
+  if (!esPublicat(c)) return res.status(400).json({ error: 'Publica la pinya primer: fins llavors els castellers no la veuen' });
   const ev = await eventById(c.event_id);
   let n = 0;
   for (const p of c.posicions.filter((q) => q.member_id)) {

@@ -61,7 +61,7 @@ export default function Dashboard() {
               <div className="accions">
                 {canManageEvents(user) && <Link className="btn sm" to="/esdeveniments/nou">+ Nova activitat</Link>}
                 {canSend(user) && <Link className="btn sm secondary" to="/missatge">Enviar missatge</Link>}
-                {canSeeStats(user) && <Link className="btn sm secondary" to="/assistencia">Estadístiques</Link>}
+                {canSeeStats(user) && <Link className="btn sm secondary" to="/analitica">Analítica</Link>}
                 {canManageMembers(user) && <Link className="btn sm secondary" to="/membres/nou">+ Nou membre</Link>}
                 {canManageMembers(user) && <Link className="btn sm secondary" to="/membres">Membres</Link>}
               </div>
