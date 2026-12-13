@@ -166,7 +166,13 @@ export function TemplateEditorPage() {
     const dx = x - dragStart.current.from.x, dy = y - dragStart.current.from.y;
     setCells(dragStart.current.cells.map((c) => (ids.has(c.id) ? { ...c, x: +Math.max(0, Math.min(100, c.x + dx)).toFixed(1), y: +Math.max(0, Math.min(100, c.y + dy)).toFixed(1) } : c)));
   };
-  const onMoveEnd = () => { if (dragStart.current) { setHist((h) => [...h.slice(-40), dragStart.current.cells]); setDirty(true); dragStart.current = null; } };
+  const onMoveEnd = () => {
+    if (!dragStart.current) return;
+    // Cal copiar l'estat inicial abans de buidar la referència: React pot executar l'actualitzador més tard
+    const abans = dragStart.current.cells;
+    dragStart.current = null;
+    setHist((h) => [...h.slice(-40), abans]); setDirty(true);
+  };
   const save = async () => {
     try { const r = await api.put(`/admin/plantilles/${tpl.id}`, { estructura: stripIds(cells), nom: tpl.nom, descripcio: tpl.descripcio }); setTpl(r); setDirty(false); toast('Plantilla desada'); } catch (e) { toast(e.message); }
   };
