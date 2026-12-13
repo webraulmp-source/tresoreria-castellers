@@ -1,0 +1,97 @@
+/**
+ * Registre de canvis: qui ha fet què i quan (confirmacions d'assistència, pinyes, activitats, membres…).
+ * S'anota cada petició que modifica dades i que surt bé, només si el rol de qui la fa és dels que
+ * l'administració ha triat (ajust `auditoria_rols`; buit = tots els rols).
+ * Les rutes poden descriure el canvi amb `res.locals.audit = { accio, detall, event, target_id, target_nom }`;
+ * si no ho fan, es descriu a partir de la ruta.
+ */
+import { store } from '../store/index.js';
+import { getSetting, eventById, memberById } from '../data.js';
+import { nowIso, nomMostrar } from '../util.js';
+
+const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+/** Rutes que no cal registrar (sessió, lectures marcades, subscripcions push, previsualitzacions) */
+const IGNORA = [/^\/auth\/(login|logout|setup|google|forgot|reset|invite|suplanta\/fi)/, /^\/notificacions\/(llegides|push|prova)/, /^\/admin\/plantilles\/preview$/, /^\/cal\//];
+
+/** Descripció genèrica d'una ruta quan la pròpia ruta no n'ha donat cap */
+const GENERIQUES = [
+  ['POST', /^\/esdeveniments\/recurrent$/, 'Ha creat els assajos de la temporada'],
+  ['POST', /^\/esdeveniments$/, 'Ha creat una activitat'],
+  ['PUT', /^\/esdeveniments\/[^/]+$/, 'Ha editat l\'activitat'],
+  ['DELETE', /^\/esdeveniments\/[^/]+$/, 'Ha eliminat l\'activitat'],
+  ['POST', /^\/esdeveniments\/[^/]+\/missatge$/, 'Ha enviat un missatge sobre l\'activitat'],
+  ['PUT', /^\/esdeveniments\/[^/]+\/musics$/, 'Ha canviat els músics'],
+  ['POST', /^\/esdeveniments\/[^/]+\/castells$/, 'Ha afegit un castell'],
+  ['PUT', /^\/esdeveniments\/[^/]+\/castells\/[^/]+$/, 'Ha editat un castell'],
+  ['DELETE', /^\/esdeveniments\/[^/]+\/castells\/[^/]+$/, 'Ha eliminat un castell'],
+  ['POST', /^\/esdeveniments\/[^/]+\/castells\/[^/]+\/posicions$/, 'Ha afegit una posició a un castell'],
+  ['PUT', /^\/esdeveniments\/[^/]+\/castells\/[^/]+\/posicions$/, 'Ha canviat posicions d\'un castell'],
+  ['POST', /^\/esdeveniments\/[^/]+\/castells\/[^/]+\/notificar$/, 'Ha avisat tothom de la seva posició'],
+  ['POST', /^\/membres$/, 'Ha donat d\'alta un membre'],
+  ['PUT', /^\/membres\/[^/]+$/, 'Ha editat un membre'],
+  ['DELETE', /^\/membres\/[^/]+$/, 'Ha eliminat un membre'],
+  ['POST', /^\/membres\/[^/]+\/invite$/, 'Ha enviat una invitació'],
+  ['POST', /^\/membres\/[^/]+\/set-password$/, 'Ha canviat la contrasenya d\'un membre'],
+  ['PUT', /^\/membres\/[^/]+\/notificacions$/, 'Ha canviat les preferències d\'avís'],
+  ['POST', /^\/auth\/change-password$/, 'Ha canviat la seva contrasenya'],
+  ['POST', /^\/auth\/suplanta\/[^/]+$/, 'Ha començat a veure l\'app com un altre membre'],
+  ['POST', /^\/notificacions\/enviar$/, 'Ha enviat un missatge a la colla'],
+  ['POST', /^\/notificacions\/recordatoris\/executa$/, 'Ha executat els recordatoris'],
+  ['PUT', /^\/admin\/settings$/, 'Ha canviat la configuració de la colla'],
+  ['PUT', /^\/admin\/rols$/, 'Ha canviat els rols i permisos'],
+  ['POST', /^\/admin\/plantilles\/[^/]+\/restaura$/, 'Ha regenerat una plantilla'],
+  ['POST', /^\/admin\/plantilles$/, 'Ha creat una plantilla de pinya'],
+  ['PUT', /^\/admin\/plantilles\/[^/]+$/, 'Ha editat una plantilla de pinya'],
+  ['DELETE', /^\/admin\/plantilles\/[^/]+$/, 'Ha eliminat una plantilla de pinya'],
+  ['POST', /^\/trams$/, 'Ha creat un tram de castells objectiu'],
+  ['PUT', /^\/trams\/[^/]+$/, 'Ha editat un tram'],
+  ['DELETE', /^\/trams\/[^/]+$/, 'Ha eliminat un tram'],
+  ['POST', /^\/grups$/, 'Ha creat un grup d\'avisos'],
+  ['PUT', /^\/grups\/[^/]+$/, 'Ha editat un grup d\'avisos'],
+  ['DELETE', /^\/grups\/[^/]+$/, 'Ha eliminat un grup d\'avisos'],
+];
+
+/** Rols que s'auditen; una llista buida vol dir tots */
+export async function rolsAuditats() {
+  const v = await getSetting('auditoria_rols');
+  return Array.isArray(v) ? v : [];
+}
+async function calRegistrar(user) {
+  if (!user) return false;
+  const rols = await rolsAuditats();
+  return rols.length === 0 || rols.includes(user.rol);
+}
+
+/** Middleware: en acabar una petició que modifica dades, l'anota */
+export function auditoria(req, res, next) {
+  if (!MUTATING.has(req.method)) return next();
+  res.on('finish', () => { anota(req, res).catch((e) => console.error('auditoria:', e.message)); });
+  next();
+}
+
+async function anota(req, res) {
+  const user = req.user;
+  if (!user || res.statusCode >= 300) return;
+  const ruta = req.originalUrl.replace(/^\/api/, '').split('?')[0];
+  if (IGNORA.some((r) => r.test(ruta))) return;
+  if (!(await calRegistrar(user))) return;
+  const a = res.locals.audit || {};
+  let accio = a.accio;
+  if (!accio) { const g = GENERIQUES.find(([m, r]) => m === req.method && r.test(ruta)); accio = g ? g[2] : `${req.method} ${ruta}`; }
+  let event = a.event || null;
+  if (!event) { const m = ruta.match(/^\/esdeveniments\/([^/]+)/); if (m && !m[1].startsWith('tram:')) event = await eventById(m[1]).catch(() => null); }
+  let targetNom = a.target_nom || '';
+  if (!targetNom && a.target_id) { const t = await memberById(a.target_id).catch(() => null); if (t) targetNom = nomMostrar(t); }
+  await store.add('auditoria', {
+    ts: nowIso(), member_id: user.id, nom: nomMostrar(user), rol: user.rol,
+    suplantat_per: user.suplantat_per ? user.suplantat_per.nom : '',
+    accio, detall: String(a.detall || '').slice(0, 400), metode: req.method, ruta,
+    event_id: event?.id || '', event_titol: event?.titol || '', event_data: event?.data || '', event_tipus: event?.tipus || '',
+    target_id: a.target_id ? String(a.target_id) : '', target_nom: targetNom,
+  });
+}
+
+/** Les últimes entrades, de més nova a més antiga */
+export async function llistaAuditoria(limit = 500) {
+  return store.query('auditoria', { orderBy: ['ts', 'desc'], limit });
+}

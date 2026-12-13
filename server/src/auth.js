@@ -14,6 +14,10 @@ export function checkPassword(pw, hash) { return !!hash && bcrypt.compareSync(pw
 export function signSession(member) {
   return jwt.sign({ sub: member.id, rol: member.rol }, config.jwtSecret, { expiresIn: '90d' });
 }
+/** Sessió de «veure com a»: l'administració veu l'app com un altre membre, només en lectura, 4 hores */
+export function signImpersonation(admin, target) {
+  return jwt.sign({ sub: target.id, rol: target.rol, per: admin.id, lectura: true }, config.jwtSecret, { expiresIn: '4h' });
+}
 
 export function setSessionCookie(res, token) {
   res.cookie(COOKIE, token, {
@@ -42,7 +46,15 @@ export async function attachUser(req, _res, next) {
     try {
       const payload = jwt.verify(token, config.jwtSecret);
       const m = await memberById(payload.sub);
-      if (m && m.actiu) { req.user = m; req.user.permisos = await permisosDe(m.rol); }
+      if (m && m.actiu) {
+        req.user = m; req.user.permisos = await permisosDe(m.rol);
+        if (payload.per) {
+          // Suplantació: cal que qui la fa continuï sent administració activa; si no, la sessió no val
+          const admin = await memberById(payload.per);
+          if (!admin || !admin.actiu || admin.rol !== 'admin') { req.user = null; }
+          else { req.user.suplantat_per = { id: admin.id, nom: `${admin.nom} ${admin.cognoms || ''}`.trim() }; req.nomesLectura = true; }
+        }
+      }
     } catch { /* sessió invàlida */ }
   }
   next();
@@ -52,6 +64,12 @@ function bearer(req) {
   return h.startsWith('Bearer ') ? h.slice(7) : null;
 }
 
+/** En mode «veure com a» no es pot canviar res: només lectures, i sortir-ne */
+export function bloquejaLectura(req, res, next) {
+  if (!req.nomesLectura || ['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+  if (/^\/api\/auth\/(suplanta\/fi|logout)$/.test(req.originalUrl.split('?')[0])) return next();
+  return res.status(403).json({ error: `Mode de prova: estàs veient l'app com a ${req.user.nom} i no es pot canviar res`, nomes_lectura: true });
+}
 export function requireAuth(req, res, next) {
   if (!req.user) return res.status(401).json({ error: 'Cal iniciar sessió' });
   next();

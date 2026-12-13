@@ -366,3 +366,37 @@ test('músics a les actuacions i grups dinàmics', async () => {
   const sent = await call('POST', '/api/notificacions/enviar', { titol: 'Hola', cos: 'Dinàmic', grup_id: g.body.id }); assert.equal(sent.body.total, g2.body[0].n);
   const est = await call('PUT', `/api/grups/${g.body.id}`, { tipus: 'estatic', member_ids: [pauId] }); assert.equal(est.body.n, 1);
 });
+
+test('veure l\'app com un altre membre (només lectura) i registre de canvis', async () => {
+  const adminCookie = cookie;
+  // l'admin veu l'app com en Pau: GET funciona, qualsevol canvi queda bloquejat
+  const sup = await call('POST', `/api/auth/suplanta/${pauId}`);
+  assert.equal(sup.status, 200); assert.equal(sup.body.user.id, pauId); assert.ok(sup.body.user.suplantat_per);
+  const me = await call('GET', '/api/auth/me'); assert.equal(me.body.user.id, pauId); assert.ok(me.body.user.suplantat_per.nom);
+  const ev = (await call('GET', '/api/esdeveniments')).body[0];
+  const blocked = await call('POST', `/api/esdeveniments/${ev.id}/assistencia`, { resposta: 'si' });
+  assert.equal(blocked.status, 403); assert.equal(blocked.body.nomes_lectura, true);
+  assert.equal((await call('PUT', `/api/membres/${pauId}`, { malnom: 'X' })).status, 403);
+  assert.equal((await call('POST', `/api/auth/suplanta/${martaId}`)).status, 403); // no es pot encadenar
+  const fi = await call('POST', '/api/auth/suplanta/fi'); assert.equal(fi.status, 200); assert.equal(fi.body.user.rol, 'admin');
+  // un casteller no pot suplantar
+  const pauSession = cookie; cookie = '';
+  await call('POST', '/api/auth/login', { email: 'pau@test.cat', password: 'contrasenya1' });
+  assert.equal((await call('POST', `/api/auth/suplanta/${martaId}`)).status, 403);
+  // en Pau respon a una activitat: queda al registre de canvis
+  const ev2 = await call('POST', '/api/esdeveniments', { titol: 'Auditada', data: '2032-05-05' }, { cookie: adminCookie, keep: false });
+  const r = await call('POST', `/api/esdeveniments/${ev2.body.id}/assistencia`, { resposta: 'potser', hora_arribada_prevista: '21:00' }); assert.equal(r.status, 200);
+  cookie = adminCookie;
+  let log = (await call('GET', '/api/admin/auditoria')).body;
+  const e1 = log.find((x) => x.event_id === ev2.body.id && x.member_id === pauId);
+  assert.ok(e1, 'hi ha l\'entrada de Pau'); assert.ok(e1.accio.includes('Potser')); assert.ok(e1.detall.includes('21:00')); assert.equal(e1.event_titol, 'Auditada');
+  assert.ok(log.some((x) => x.accio.includes('veure l\'app com un altre membre')));
+  // només s'auditen els rols triats: si només s'audita la junta, els castellers no hi surten
+  await call('PUT', '/api/admin/settings', { auditoria_rols: ['junta'] });
+  cookie = pauSession;
+  await call('POST', `/api/esdeveniments/${ev2.body.id}/assistencia`, { resposta: 'no' });
+  cookie = adminCookie;
+  log = (await call('GET', '/api/admin/auditoria')).body;
+  assert.ok(!log.some((x) => x.event_id === ev2.body.id && x.member_id === pauId && x.accio.includes('No vinc')));
+  await call('PUT', '/api/admin/settings', { auditoria_rols: [] });
+});

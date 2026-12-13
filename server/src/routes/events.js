@@ -203,6 +203,7 @@ eventsRouter.put('/:id/musics', requirePerm('gestionar_activitats', 'gestionar_p
   const musics = {};
   for (const inst of INSTRUMENTS) musics[inst] = [...new Set((Array.isArray(req.body[inst]) ? req.body[inst] : abans[inst] || []).map(String))];
   const fresh = await updateEvent(ev.id, { musics });
+  res.locals.audit = { accio: 'Ha canviat els músics', detall: INSTRUMENTS.map((i) => `${i}: ${musics[i].length}`).join(' · '), event: ev };
   if (req.body.notificar) {
     for (const inst of INSTRUMENTS) {
       const nous = musics[inst].filter((id) => !(abans[inst] || []).includes(id));
@@ -229,6 +230,8 @@ eventsRouter.post('/:id/assistencia', wrap(async (req, res) => {
   try { tard = resposta === 'no' ? '' : horaOrThrow(req.body.hora_arribada_prevista); abans = resposta === 'no' ? '' : horaOrThrow(req.body.hora_sortida_prevista); }
   catch (e) { return res.status(400).json({ error: e.message }); }
   await upsertAttendance(ev, memberId, { resposta, comentari: str(req.body.comentari), hora_arribada_prevista: tard, hora_sortida_prevista: abans, respost_per: memberId === req.user.id ? null : req.user.id });
+  const RESP = { si: 'Vinc', no: 'No vinc', potser: 'Potser' };
+  res.locals.audit = { accio: memberId === req.user.id ? `Ha respost «${RESP[resposta]}»` : `Ha respost «${RESP[resposta]}» per un altre membre`, detall: [tard && `arriba a les ${tard}`, abans && `marxa a les ${abans}`, str(req.body.comentari)].filter(Boolean).join(' · '), event: ev, target_id: memberId === req.user.id ? '' : memberId };
   res.json(await withSummary(ev, req.user.id));
 }));
 
@@ -243,6 +246,7 @@ eventsRouter.post('/:id/arribada', wrap(async (req, res) => {
   const hora = req.body.desfer ? null : ara();
   const cur = await attendanceOf(ev.id, memberId);
   await upsertAttendance(ev, memberId, { resposta: cur?.resposta || 'si', assistencia_real: hora ? 1 : null, hora_arribada: hora });
+  res.locals.audit = { accio: hora ? 'Ha confirmat l\'arribada' : 'Ha desfet la confirmació d\'arribada', detall: hora || '', event: ev, target_id: memberId === req.user.id ? '' : memberId };
   res.json(await withSummary(ev, req.user.id));
 }));
 
@@ -257,6 +261,8 @@ eventsRouter.post('/:id/passar-llista', requirePerm('gestionar_activitats'), wra
     // Si no havia respost, la resposta queda coherent amb la presència
     await upsertAttendance(ev, it.member_id, { resposta: cur?.resposta || (present === 1 ? 'si' : 'no'), assistencia_real: present, hora_arribada: present === 1 ? (cur?.hora_arribada || str(it.hora) || ara()) : null });
   }
+  const un = items.length === 1 ? items[0] : null;
+  res.locals.audit = { accio: 'Ha passat llista', detall: un ? (un.present === null || un.present === undefined ? 'sense marcar' : bool(un.present) ? `present${str(un.hora) ? ` a les ${str(un.hora)}` : ''}` : 'absent') : `${items.length} membres`, event: ev, target_id: un ? String(un.member_id) : '' };
   res.json({ ok: true, ...(await withSummary(ev, req.user.id)) });
 }));
 
@@ -389,6 +395,8 @@ eventsRouter.put('/:id/castells/:cid/posicions', requirePerm('gestionar_pinyes')
     if (it.nom !== undefined && str(it.nom)) p.nom = str(it.nom);
   }
   const saved = await savePositions(c, pos);
+  const nomsCanviats = [...changed].map((mid) => saved.posicions.find((q) => q.member_id === mid)).filter(Boolean).map((p) => `${p.member_nom || p.member_id} → ${p.nom}`);
+  res.locals.audit = { accio: `Ha canviat posicions del ${c.nom}`, detall: nomsCanviats.length ? nomsCanviats.join(' · ') : items.some((i) => i.eliminar) ? 'ha eliminat posicions' : items.some((i) => i.x !== undefined) ? 'ha mogut posicions' : 'ha alliberat posicions', event: c.event_id.startsWith(TRAM_PREFIX) ? null : await eventById(c.event_id) };
   if (req.body.notificar && changed.size && !c.event_id.startsWith(TRAM_PREFIX)) {
     const ev = await eventById(c.event_id);
     for (const mid of changed) {

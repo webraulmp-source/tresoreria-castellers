@@ -53,7 +53,9 @@ export default function App() {
     return () => clearInterval(t);
   }, [user]);
 
-  const ctx = { user, setUser, status, refreshStatus, pendents, setPendents, logout: async () => { await api.post('/auth/logout'); setUser(null); } };
+  const ctx = { user, setUser, status, refreshStatus, pendents, setPendents, logout: async () => { await api.post('/auth/logout'); setUser(null); },
+    veureComA: async (id) => { const r = await api.post(`/auth/suplanta/${id}`); setUser(r.user); },
+    tornarASerJo: async () => { const r = await api.post('/auth/suplanta/fi'); setUser(r.user); } };
 
   if (user === undefined || status === null) return <Spinner />;
 
@@ -97,7 +99,7 @@ export default function App() {
 }
 
 function Layout() {
-  const { user, status, pendents, logout } = useAuth();
+  const { user, status, pendents, logout, tornarASerJo } = useAuth();
   const loc = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
   const nav = [
@@ -128,6 +130,12 @@ function Layout() {
         <a href="#" onClick={(e) => { e.preventDefault(); logout(); }}>{Icons.logout}<span>Surt</span></a>
       </nav>
       <div className="grow" style={{ minWidth: 0 }}>
+        {user.suplantat_per && (
+          <div className="suplanta-bar">
+            <span>👁 Estàs veient l'app com a <b>{user.nom} {user.cognoms}</b> · només lectura: no es pot canviar res</span>
+            <button className="btn sm" onClick={tornarASerJo}>Torna a ser {user.suplantat_per.nom.split(' ')[0]}</button>
+          </div>
+        )}
         <header className="topbar">
           <Link to="/" className="brand"><img src="/logo-small.png" alt="" /><span>{status.colla}</span></Link>
           <Link to="/notificacions" className="iconbtn" aria-label="Notificacions">{Icons.bell}{pendents > 0 && <span className="badge">{pendents}</span>}</Link>

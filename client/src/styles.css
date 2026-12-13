@@ -41,6 +41,8 @@ p { margin: 0 0 .75rem; }
 .hide-mobile { display: none; }
 
 /* ── Layout ── */
+.suplanta-bar { background: #ffb300; color: #222; padding: .45rem 1rem; display: flex; gap: .6rem; align-items: center; justify-content: center; flex-wrap: wrap; font-size: .9rem; position: sticky; top: 0; z-index: 21; }
+.suplanta-bar .btn { background: #222; color: #fff; border-color: #222; }
 .app { min-height: 100vh; display: flex; flex-direction: column; }
 .topbar { background: var(--primary); color: #fff; padding: calc(env(safe-area-inset-top) + .6rem) 1rem .6rem; display: flex; align-items: center; gap: .75rem; position: sticky; top: 0; z-index: 20; }
 .topbar .brand { font-weight: 700; font-size: 1.05rem; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: .6rem; }
@@ -137,6 +139,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .tabs { display: flex; gap: .25rem; border-bottom: 1px solid var(--line); margin-bottom: 1rem; overflow-x: auto; }
 .tabs button { background: none; border: 0; padding: .6rem .9rem; font-weight: 600; color: var(--muted); border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; }
 .tabs button.active { color: var(--primary); border-bottom-color: var(--primary); }
+@media (min-width: 700px) { .tabs { flex-wrap: wrap; overflow: visible; } }
 
 /* Event cards */
 .ev { display: flex; gap: .85rem; align-items: stretch; }

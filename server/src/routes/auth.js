@@ -3,7 +3,7 @@ import { config } from '../config.js';
 import { getSetting, memberBy, memberByEmail, memberById, createMember, updateMember, countAdmins, vinculatsOf } from '../data.js';
 import { nomMostrar } from '../util.js';
 import { getRols, permisosDe } from '../permissions.js';
-import { hashPassword, checkPassword, signSession, setSessionCookie, clearSessionCookie, publicMember, requireAuth } from '../auth.js';
+import { hashPassword, checkPassword, signSession, signImpersonation, setSessionCookie, clearSessionCookie, publicMember, requireAuth } from '../auth.js';
 import { token, isEmail, nowIso } from '../util.js';
 import { sendMail, textToHtml } from '../services/mail.js';
 import { channelStatus } from '../services/notify.js';
@@ -48,9 +48,31 @@ authRouter.post('/logout', (req, res) => { clearSessionCookie(res); res.json({ o
 export async function meWithLinks(user) {
   const vinculats = (await vinculatsOf(user.id)).map((m) => ({ id: m.id, nom: m.nom, cognoms: m.cognoms, malnom: m.malnom, nom_mostrar: nomMostrar(m), es_canalla: m.es_canalla }));
   const { permisos: _p, ...pub } = publicMember(user);
-  return { ...pub, vinculats, permisos: [...(await permisosDe(user.rol))] };
+  return { ...pub, vinculats, permisos: [...(await permisosDe(user.rol))], suplantat_per: user.suplantat_per || null };
 }
 authRouter.get('/me', wrap(async (req, res) => res.json({ user: req.user ? await meWithLinks(req.user) : null })));
+
+/** Tornar a ser l'administració */
+authRouter.post('/suplanta/fi', wrap(async (req, res) => {
+  if (!req.user?.suplantat_per) return res.status(400).json({ error: 'No estàs veient l\'app com ningú' });
+  const admin = await memberById(req.user.suplantat_per.id);
+  if (!admin || !admin.actiu) { clearSessionCookie(res); return res.json({ user: null }); }
+  setSessionCookie(res, signSession(admin));
+  res.json({ user: await meWithLinks(admin) });
+}));
+/** «Veure com a»: l'administració entra com un altre membre, només en lectura, per fer proves */
+authRouter.post('/suplanta/:id', wrap(async (req, res) => {
+  if (!req.user) return res.status(401).json({ error: 'Cal iniciar sessió' });
+  if (req.user.rol !== 'admin' || req.user.suplantat_per) return res.status(403).json({ error: 'Només l\'administració pot veure l\'app com un altre membre' });
+  const target = await memberById(req.params.id);
+  if (!target || !target.actiu) return res.status(404).json({ error: 'Membre no trobat' });
+  if (target.id === req.user.id) return res.status(400).json({ error: 'Ja ets tu' });
+  res.locals.audit = { accio: 'Ha començat a veure l\'app com un altre membre (només lectura)', target_id: target.id };
+  setSessionCookie(res, signImpersonation(req.user, target));
+  const fake = { ...target, suplantat_per: { id: req.user.id, nom: `${req.user.nom} ${req.user.cognoms || ''}`.trim() } };
+  res.json({ user: await meWithLinks(fake) });
+}));
+
 
 /** Entrar amb Google: el client envia l'ID token de Google Identity Services */
 authRouter.post('/google', wrap(async (req, res) => {

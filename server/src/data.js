@@ -27,6 +27,7 @@ export const DEFAULT_SETTINGS = {
   facebook_url: 'https://www.facebook.com/CollaCastelleraDeCastellarDelValles',
   youtube_url: 'https://www.youtube.com/user/CapgiratsdeCastellar',
   temporada_actual: String(new Date().getFullYear()),
+  auditoria_rols: [],              // rols dels quals es registren els canvis (buit = tots)
 };
 let settingsCache = null;
 export async function allSettings() {

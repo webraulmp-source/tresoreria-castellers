@@ -16,7 +16,7 @@ export const PERMISOS = [
   ['gestionar_membres', 'Gestionar membres', 'Alta i baixa de membres, rols, invitacions, comptes vinculats i exportació.'],
   ['enviar_missatges', 'Enviar missatges a la colla', 'Missatges generals i grups d\'avisos.'],
   ['veure_estadistiques', 'Veure estadístiques', 'Assistència per membre i temporada i els comptadors de l\'inici.'],
-  ['veure_registre', 'Veure el registre d\'enviaments', 'Què s\'ha enviat a qui i per quin canal.'],
+  ['veure_registre', 'Veure els registres', 'Què s\'ha enviat a qui i per quin canal, i el registre de canvis (qui ha fet què).'],
 ];
 export const PERMIS_IDS = PERMISOS.map((p) => p[0]);
 

@@ -54,6 +54,10 @@ correu electrònic, notificacions push o WhatsApp.
 - Enviar missatges a tota la colla, a un grup o als que no han respost una activitat.
 - Recordatoris automàtics el dia abans de cada activitat i abans del termini de confirmació.
 - Exportació de membres a CSV, configuració de la colla (nom, color, horari d'assaig…).
+- **Veure l'app com un altre membre**: l'administració pot entrar com qualsevol membre per fer proves, només en
+  lectura (cap canvi es desa), amb una franja ben visible per tornar a ser ella mateixa.
+- **Registre de canvis**: qui ha fet què i quan (respostes d'assistència, arribades, llista, pinyes, activitats,
+  membres, configuració…), filtrable, i només dels rols que l'administració triï.
 
 ## Tecnologia
 
@@ -213,7 +217,7 @@ Hi ha quatre rols de sèrie (Administrador/a, Junta, Tècnica, Casteller/a) i l'
 | Gestionar membres (altes, rols, invitacions, exportació) | junta |
 | Enviar missatges a la colla i grups d'avisos | junta, tècnica |
 | Veure estadístiques | junta, tècnica |
-| Veure el registre d'enviaments | junta |
+| Veure els registres (enviaments i canvis) | junta |
 
 L'administració ho pot fer tot sempre, i és l'única que pot canviar la configuració, els rols i nomenar altres
 administradors. Els permisos es comproven al servidor en cada petició.

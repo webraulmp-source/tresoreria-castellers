@@ -124,6 +124,8 @@ membersRouter.put('/:id', wrap(async (req, res) => {
   if (self && data.rol && data.rol !== m.rol && req.user.rol === 'admin' && (await countAdmins()) <= 1) return res.status(400).json({ error: 'Hi ha d\'haver almenys un administrador' });
   if (data.email && data.email !== m.email) { const o = await memberByEmail(data.email); if (o && o.id !== m.id) return res.status(400).json({ error: 'Ja hi ha un membre amb aquest correu' }); }
   const fresh = Object.keys(data).length ? await updateMember(m.id, data) : m;
+  const canviats = Object.keys(data).filter((k) => JSON.stringify(data[k]) !== JSON.stringify(m[k]));
+  res.locals.audit = { accio: self ? 'Ha editat el seu perfil' : 'Ha editat un membre', detall: canviats.join(', '), target_id: self ? '' : m.id };
   res.json(fullMember(fresh));
 }));
 

@@ -3,7 +3,8 @@ import cookieParser from 'cookie-parser';
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './config.js';
-import { attachUser } from './auth.js';
+import { attachUser, bloquejaLectura } from './auth.js';
+import { auditoria } from './services/auditoria.js';
 import { authRouter } from './routes/auth.js';
 import { membersRouter } from './routes/members.js';
 import { eventsRouter } from './routes/events.js';
@@ -25,6 +26,8 @@ app.use(express.json({ limit: '2mb' }));
 app.use(cookieParser());
 app.use((req, res, next) => { init().then(() => next(), next); });
 app.use(attachUser);
+app.use(bloquejaLectura);
+app.use('/api', auditoria);
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
 app.use('/api/auth', authRouter);

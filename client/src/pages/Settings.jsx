@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { api } from '../api.js';
+import { api, fmtShort, nomRol } from '../api.js';
 import { useAuth } from '../App.jsx';
 import { Spinner, Input, Switch, Tabs, useLoad, useToast, Pill, Modal } from '../components/ui.jsx';
 
+const fmtQuan = (iso) => { const d = new Date(iso); return d.toLocaleString('ca-ES', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }); };
 const DIES = [['1', 'Dl'], ['2', 'Dt'], ['3', 'Dc'], ['4', 'Dj'], ['5', 'Dv'], ['6', 'Ds'], ['0', 'Dg']];
 
 export default function SettingsPage() {
@@ -11,6 +12,9 @@ export default function SettingsPage() {
   const [tab, setTab] = useState('colla');
   const data = useLoad(() => api.get('/admin/settings'));
   const log = useLoad(() => (tab === 'registre' ? api.get('/notificacions/registre') : Promise.resolve(null)), [tab]);
+  const canvis = useLoad(() => (tab === 'canvis' ? api.get('/admin/auditoria') : Promise.resolve(null)), [tab]);
+  const [cq, setCq] = useState('');
+  const [cRol, setCRol] = useState('');
   const tpl = useLoad(() => api.get('/admin/plantilles'));
   const [s, setS] = useState(null);
   const [newTpl, setNewTpl] = useState('');
@@ -32,7 +36,7 @@ export default function SettingsPage() {
   return (
     <div className="stack" style={{ maxWidth: 760 }}>
       <h1>Configuració</h1>
-      <Tabs tabs={[['colla', 'La colla'], ['rols', 'Rols i permisos'], ['canals', 'Canals d\'avís'], ['plantilles', 'Plantilles de pinya'], ['registre', 'Registre d\'enviaments']]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['colla', 'La colla'], ['rols', 'Rols i permisos'], ['canals', 'Canals d\'avís'], ['plantilles', 'Plantilles de pinya'], ['registre', 'Enviaments'], ['canvis', 'Registre de canvis']]} value={tab} onChange={setTab} />
 
       {tab === 'colla' && (
         <div className="card">
@@ -133,6 +137,40 @@ export default function SettingsPage() {
           <p className="small muted">Quan crees un castell en una activitat, es fa servir la plantilla del mateix nom; si no n'hi ha, es genera automàticament. Pots afegir-ne de noves (p. ex. 4d9f, 3d9f, 7d7).</p>
           <div className="row mb"><input value={newTpl} onChange={(e) => setNewTpl(e.target.value)} placeholder="3d8" style={{ padding: '.5rem', border: '1px solid var(--line)', borderRadius: 10 }} /><button className="btn sm" onClick={addTpl} disabled={!newTpl.trim()}>Genera la plantilla</button></div>
           <div className="list">{(tpl.data || []).map((t) => <div key={t.id} className="list-item"><div className="grow"><b>{t.nom}</b> <span className="muted small">{t.descripcio} · {t.n_posicions} posicions</span></div>{!t.builtin && <button className="btn sm ghost" onClick={async () => { await api.del(`/admin/plantilles/${t.id}`); tpl.reload(); }}>✕</button>}</div>)}</div>
+        </div>
+      )}
+
+      {tab === 'canvis' && (
+        <div className="stack">
+          <div className="card">
+            <h3>Rols dels quals es registren els canvis</h3>
+            <p className="small muted">Cada cop que algú amb un d'aquests rols fa un canvi (respon l'assistència, confirma l'arribada, col·loca algú a una pinya, edita una activitat…) queda anotat aquí amb qui, quan i què. Sense cap rol marcat es registra tothom.</p>
+            {s && <div className="row">{(rolsData.data?.rols || []).map((r) => { const on = (s.auditoria_rols || []).includes(r.id); return <button key={r.id} className={`chip ${on ? 'active' : ''}`} onClick={() => setS({ ...s, auditoria_rols: on ? (s.auditoria_rols || []).filter((x) => x !== r.id) : [...(s.auditoria_rols || []), r.id] })}>{r.nom}</button>; })}
+              <span className="small muted">{!(s?.auditoria_rols || []).length ? 'tothom' : ''}</span>
+              <button className="btn sm" onClick={async () => { try { const r = await api.put('/admin/settings', { auditoria_rols: s.auditoria_rols || [] }); setS(r.settings); toast('Desat'); } catch (e) { toast(e.message); } }}>Desa</button></div>}
+          </div>
+          <div className="card tbl-wrap">
+            <div className="row mb">
+              <input placeholder="Cerca per nom, acció o activitat…" value={cq} onChange={(e) => setCq(e.target.value)} style={{ flex: 1, minWidth: 180, padding: '.5rem', border: '1px solid var(--line)', borderRadius: 10 }} />
+              <select value={cRol} onChange={(e) => setCRol(e.target.value)} style={{ padding: '.5rem', border: '1px solid var(--line)', borderRadius: 10 }}><option value="">Tots els rols</option>{(rolsData.data?.rols || []).map((r) => <option key={r.id} value={r.id}>{r.nom}</option>)}</select>
+              <button className="btn sm ghost" onClick={() => canvis.reload()}>Actualitza</button>
+            </div>
+            {canvis.loading && <Spinner />}
+            {canvis.data && (() => {
+              const q = cq.toLowerCase();
+              const rows = canvis.data.filter((r) => (!cRol || r.rol === cRol) && (!q || `${r.nom} ${r.accio} ${r.detall} ${r.event_titol} ${r.target_nom} ${r.suplantat_per}`.toLowerCase().includes(q)));
+              return <table className="tbl"><thead><tr><th>Quan</th><th>Qui</th><th>Què</th><th>Activitat</th></tr></thead><tbody>
+                {rows.map((r) => <tr key={r.id}>
+                  <td className="tiny" style={{ whiteSpace: 'nowrap' }}>{fmtQuan(r.ts)}</td>
+                  <td><b>{r.nom}</b> <span className="tiny muted">{nomRol(rolsData.data?.rols, r.rol)}</span>{r.suplantat_per && <div className="tiny" style={{ color: 'var(--warn)' }}>vist per {r.suplantat_per}</div>}</td>
+                  <td>{r.accio}{r.target_nom && <> · <b>{r.target_nom}</b></>}{r.detall && <div className="tiny muted">{r.detall}</div>}</td>
+                  <td className="small">{r.event_titol && <>{r.event_titol}<div className="tiny muted">{fmtShort(r.event_data)}</div></>}</td>
+                </tr>)}
+                {rows.length === 0 && <tr><td colSpan="4" className="empty">{canvis.data.length ? 'Cap entrada coincideix.' : 'Encara no hi ha cap canvi registrat.'}</td></tr>}
+              </tbody></table>;
+            })()}
+            <div className="tiny muted mt">Es mostren les últimes 500 entrades.</div>
+          </div>
         </div>
       )}
 

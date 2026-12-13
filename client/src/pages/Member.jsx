@@ -8,7 +8,7 @@ const EMPTY = { nom: '', cognoms: '', malnom: '', email: '', telefon: '', data_n
 
 export default function MemberPage({ self }) {
   const params = useParams();
-  const { user, setUser, status } = useAuth();
+  const { user, setUser, status, veureComA } = useAuth();
   const nav = useNavigate();
   const toast = useToast();
   const id = self ? user.id : params.id;
@@ -64,6 +64,7 @@ export default function MemberPage({ self }) {
             <div className="row" style={{ gap: '.3rem' }}>{m && <Pill type="primary">{nomRol(status?.rols, m.rol)}</Pill>}{m && !m.actiu ? <Pill type="bad">Baixa</Pill> : null}{m?.es_canalla ? <Pill>Canalla</Pill> : null}{m?.te_compte === false && <Pill type="warn">Sense compte</Pill>}</div>
           </div>
           {canEdit && !edit && <button className="btn sm" onClick={() => setEdit(true)}>Edita</button>}
+          {!edit && m && user.rol === 'admin' && !user.suplantat_per && m.id !== user.id && m.actiu && m.te_compte !== false && <button className="btn sm ghost" title="Veure l'app tal com la veu aquest membre, sense poder canviar res" onClick={async () => { try { await veureComA(m.id); nav('/'); } catch (e) { setError(e.message); } }}>👁 Veure com a</button>}
         </div>
       </div>
       <Alert type="error">{error}</Alert>
