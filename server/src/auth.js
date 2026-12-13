@@ -77,5 +77,7 @@ export const canManageMembers = (u) => can(u, 'gestionar_membres');
 export const canManageEvents = (u) => can(u, 'gestionar_activitats');
 export const canManagePinyes = (u) => can(u, 'gestionar_pinyes');
 export const canSeeTronc = (u) => can(u, 'veure_tronc');
+/** Pot veure el directori de membres: amb el permís, o perquè ho necessita per gestionar (pinyes, activitats, missatges…) */
+export const canSeeMembers = (u) => ['veure_membres', 'gestionar_membres', 'gestionar_pinyes', 'gestionar_activitats', 'enviar_missatges', 'assignar_posicions'].some((p) => can(u, p));
 /** Gent «de gestió»: qui té algun permís de gestió */
 export const isStaff = (u) => canManageEvents(u) || canManagePinyes(u) || canManageMembers(u);

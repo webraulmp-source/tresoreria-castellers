@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, nomRol } from '../api.js';
-import { useAuth, canManageMembers } from '../App.jsx';
+import { useAuth, canManageMembers, canSeeMembers } from '../App.jsx';
 import { Spinner, Alert, useLoad, Avatar, Pill } from '../components/ui.jsx';
 
 export default function MembersPage() {
@@ -10,6 +10,7 @@ export default function MembersPage() {
   const [inactius, setInactius] = useState(false);
   const m = useLoad(() => api.get(`/membres${inactius ? '?inactius=1' : ''}`), [inactius]);
   if (m.loading) return <Spinner />;
+  if (!canSeeMembers(user)) return <div className="stack"><h1>Membres</h1><div className="card muted">El teu rol no té permís per veure la llista de membres de la colla. Si et cal, demana-ho a l'administració.</div></div>;
   const list = (m.data || []).filter((x) => !q || `${x.nom} ${x.cognoms} ${x.malnom} ${x.posicio_tronc}`.toLowerCase().includes(q.toLowerCase()));
   return (
     <div className="stack">

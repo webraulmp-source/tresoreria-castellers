@@ -201,6 +201,7 @@ Hi ha quatre rols de sèrie (Administrador/a, Junta, Tècnica, Casteller/a) i l'
 
 | Permís | Per defecte |
 |---|---|
+| Veure els membres de la colla (directori i fitxes dels altres) | tothom |
 | Veure qui ha confirmat a cada activitat | tothom |
 | Veure qui va al tronc (noms, alçades, taula del tronc) | junta, tècnica |
 | Veure les dades personals de tothom | junta, tècnica |

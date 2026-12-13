@@ -27,6 +27,8 @@ export const canManageEvents = (u) => can(u, 'gestionar_activitats');
 export const canManagePinyes = (u) => can(u, 'gestionar_pinyes');
 export const canSend = (u) => can(u, 'enviar_missatges');
 export const canSeeStats = (u) => can(u, 'veure_estadistiques');
+/** Directori de membres: amb el permís, o perquè gestiona coses que el necessiten */
+export const canSeeMembers = (u) => ['veure_membres', 'gestionar_membres', 'gestionar_pinyes', 'gestionar_activitats', 'enviar_missatges', 'assignar_posicions'].some((p) => can(u, p));
 export const isStaff = (u) => canManageEvents(u) || canManagePinyes(u) || canManageMembers(u);
 
 export default function App() {
@@ -101,13 +103,13 @@ function Layout() {
     ['/', 'Inici', Icons.home],
     ['/calendari', 'Calendari', Icons.calendar],
     ['/notificacions', 'Avisos', Icons.bell],
-    ['/membres', 'Membres', Icons.people],
+    ...(canSeeMembers(user) ? [['/membres', 'Membres', Icons.people]] : []),
     ['/perfil', 'Perfil', Icons.user],
   ];
   const side = [
     ['/', 'Inici', Icons.home],
     ['/calendari', 'Calendari', Icons.calendar],
-    ['/membres', 'Membres', Icons.people],
+    ...(canSeeMembers(user) ? [['/membres', 'Membres', Icons.people]] : []),
     ...(canSeeStats(user) ? [['/assistencia', 'Assistència', Icons.chart]] : []),
     ...(canSend(user) ? [['/missatge', 'Enviar missatge', Icons.send], ['/grups', 'Grups d\'avisos', Icons.people]] : []),
     ...(canManagePinyes(user) ? [['/plantilles', 'Plantilles', Icons.pinya], ['/castells-oficials', 'Castells oficials', Icons.pinya]] : []),

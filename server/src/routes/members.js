@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { config } from '../config.js';
-import { getSetting, memberById, memberByEmail, listMembers, createMember, updateMember, deleteMember, countAdmins, listEvents, attendanceByMember, pushSubsOf, vinculatsOf } from '../data.js';
-import { requireAuth, requirePerm, requireAdmin, canManageMembers, can, publicMember, hashPassword } from '../auth.js';
+import { getSetting, memberById, memberByEmail, listMembers, createMember, updateMember, deleteMember, countAdmins, listEvents, attendanceByMember, pushSubsOf, vinculatsOf, canActFor } from '../data.js';
+import { requireAuth, requirePerm, requireAdmin, canManageMembers, canSeeMembers, can, publicMember, hashPassword } from '../auth.js';
 import { getRols } from '../permissions.js';
 import { token, str, bool, intOrNull, isEmail, normPhone, nomMostrar, todayStr } from '../util.js';
 import { sendMail, textToHtml } from '../services/mail.js';
@@ -55,7 +55,9 @@ function compactMember(m) {
 const fullMember = (m) => ({ ...publicMember(m), instruments: m.instruments || [], nom_mostrar: nomMostrar(m), te_compte: !!(m.password_hash || m.google_sub), tutors: m.tutors || (m.tutor_id ? [m.tutor_id] : []) });
 
 membersRouter.get('/', wrap(async (req, res) => {
-  const rows = await listMembers({ inactius: req.query.inactius === '1' && canManageMembers(req.user) });
+  let rows = await listMembers({ inactius: req.query.inactius === '1' && canManageMembers(req.user) });
+  // sense permís de veure els membres: només un mateix i els comptes vinculats (per poder respondre per ells)
+  if (!canSeeMembers(req.user)) { const meus = new Set([req.user.id, ...(await vinculatsOf(req.user.id)).map((v) => v.id)]); rows = rows.filter((m) => meus.has(m.id)); }
   res.json(rows.map((m) => (can(req.user, 'veure_dades_personals') ? fullMember(m) : compactMember(m))));
 }));
 
@@ -74,6 +76,7 @@ membersRouter.get('/:id', wrap(async (req, res) => {
   const m = await memberById(req.params.id);
   if (!m) return res.status(404).json({ error: 'Membre no trobat' });
   const self = m.id === req.user.id;
+  if (!self && !canSeeMembers(req.user) && !(await canActFor(req.user.id, m.id))) return res.status(403).json({ error: 'No tens permís per veure els altres membres' });
   if (!self && !can(req.user, 'veure_dades_personals')) return res.json(compactMember(m));
   const out = { ...fullMember(m), pending_invite: !!m.invite_token };
   const tutorIds = [...new Set([...(m.tutors || []), ...(m.tutor_id ? [m.tutor_id] : [])])];

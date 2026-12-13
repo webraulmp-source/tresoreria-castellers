@@ -295,6 +295,14 @@ test('rols i permisos configurables', async () => {
   assert.equal(list.body[0].posicions.find((p) => p.id === seg.id).member_id, martaId); // ara sí que ho veu
   assert.equal((await call('GET', '/api/trams')).status, 403); // però continua sense gestionar pinyes
   const noAdmin = await call('PUT', '/api/admin/rols', { rols: [], permisos: {} }); assert.equal(noAdmin.status, 403);
+  // treu als castellers el permís de veure els membres: Pau només es veu a ell mateix
+  const permsCast = upd.body.permisos.casteller;
+  await call('PUT', '/api/admin/rols', { rols: upd.body.rols, permisos: { ...upd.body.permisos, casteller: permsCast.filter((x) => x !== 'veure_membres') } }, { cookie: adminCookie, keep: false });
+  const sols = await call('GET', '/api/membres'); assert.equal(sols.status, 200); assert.ok(sols.body.some((m) => m.id === pauId)); assert.ok(!sols.body.some((m) => m.id === martaId)); // ell i la canalla vinculada, prou
+  assert.equal((await call('GET', `/api/membres/${martaId}`)).status, 403);
+  assert.equal((await call('GET', `/api/membres/${pauId}`)).status, 200);
+  await call('PUT', '/api/admin/rols', { rols: upd.body.rols, permisos: upd.body.permisos }, { cookie: adminCookie, keep: false });
+  assert.ok((await call('GET', '/api/membres')).body.length > 1);
   cookie = adminCookie;
   // assigna el rol nou a Pau i comprova que pot gestionar pinyes
   await call('PUT', `/api/membres/${pauId}`, { rol: 'cap_de_colla' });

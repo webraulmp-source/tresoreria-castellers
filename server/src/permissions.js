@@ -6,6 +6,7 @@
 import { allSettings } from './data.js';
 
 export const PERMISOS = [
+  ['veure_membres', 'Veure els membres de la colla', 'El directori de membres amb noms i contacte, i les fitxes dels altres. Sense aquest permís només es veu el propi perfil (i els comptes vinculats).'],
   ['veure_llista_assistents', 'Veure qui ha confirmat a cada activitat', 'La llista de noms de «Vinc / Potser / No vinc». Sense aquest permís només es veuen els recomptes.'],
   ['veure_tronc', 'Veure qui va al tronc', 'Les posicions del tronc i del pom de dalt amb els noms, les alçades i la taula del tronc. Sense ell es veu la pinya i només la pròpia posició.'],
   ['veure_dades_personals', 'Veure les dades personals de tothom', 'Adreça, DNI, data de naixement, contacte d\'emergència i observacions mèdiques dels altres membres.'],
@@ -26,9 +27,9 @@ export const ROLS_BASE = [
   { id: 'casteller', nom: 'Casteller/a', fix: true },
 ];
 export const PERMISOS_DEFECTE = {
-  junta: ['veure_llista_assistents', 'veure_tronc', 'veure_dades_personals', 'gestionar_activitats', 'gestionar_membres', 'enviar_missatges', 'veure_estadistiques', 'veure_registre'],
-  tecnica: ['veure_llista_assistents', 'veure_tronc', 'veure_dades_personals', 'gestionar_activitats', 'gestionar_pinyes', 'assignar_posicions', 'enviar_missatges', 'veure_estadistiques'],
-  casteller: ['veure_llista_assistents'],
+  junta: ['veure_membres', 'veure_llista_assistents', 'veure_tronc', 'veure_dades_personals', 'gestionar_activitats', 'gestionar_membres', 'enviar_missatges', 'veure_estadistiques', 'veure_registre'],
+  tecnica: ['veure_membres', 'veure_llista_assistents', 'veure_tronc', 'veure_dades_personals', 'gestionar_activitats', 'gestionar_pinyes', 'assignar_posicions', 'enviar_missatges', 'veure_estadistiques'],
+  casteller: ['veure_membres', 'veure_llista_assistents'],
 };
 
 /** Rols configurats: els de sèrie (amb el nom que els hagin posat) més els propis */
