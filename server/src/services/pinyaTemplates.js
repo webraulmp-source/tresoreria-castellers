@@ -14,18 +14,24 @@ const RENGLA_NOMS = {
  */
 export function parseCastell(nom) {
   const s = String(nom || '').trim().toLowerCase().replace(/\s+/g, '');
-  let m = s.match(/^p(?:d)?(\d+)(f|m|fm)?$/) || s.match(/^pilar(?:de)?(\d+)(f|m|fm)?$/);
-  if (m) return { estructura: 1, pisos: Number(m[1]), agulla: false, folre: /f/.test(m[2] || ''), manilles: /m/.test(m[2] || '') };
-  m = s.match(/^([2-5])(?:d|de)(\d+)(a|f|fm|s|sf|net)?$/);
+  let m = s.match(/^p(?:d)?(\d+)(n|f|m|fm|fn)?$/) || s.match(/^pilar(?:de)?(\d+)(n|f|m|fm)?$/);
+  if (m) { const suf = m[2] || ''; return { estructura: 1, pisos: Number(m[1]), agulla: false, folre: /f/.test(suf), manilles: /m/.test(suf), neta: /n/.test(suf) }; }
+  m = s.match(/^([2-5])(?:d|de)(\d+)(a|n|na|an|f|fm|fa|s|sf|net|neta|anet|aneta)?$/);
   if (m) {
     const suf = m[3] || '';
-    return { estructura: Number(m[1]), pisos: Number(m[2]), agulla: suf === 'a', folre: /f/.test(suf), manilles: suf === 'fm' };
+    return { estructura: Number(m[1]), pisos: Number(m[2]), agulla: /a/.test(suf) && !/^s/.test(suf), folre: /f/.test(suf), manilles: suf === 'fm', neta: /n/.test(suf) };
   }
   return null;
 }
 
 /** Genera la llista de posicions (tronc + pinya) d'un castell. Coordenades 0..100, centre (50,50). */
-export function generatePositions({ estructura, pisos, agulla = false, folre = false, manilles = false }) {
+export function generatePositions({ estructura, pisos, agulla = false, folre = false, manilles = false, neta = false }) {
+  const pos = generateAll({ estructura, pisos, agulla, folre, manilles });
+  // Prova neta: de segons amunt, sense pinya (els segons van a terra)
+  if (neta) return pos.filter((p) => ['tronc', 'canalla'].includes(p.grup)).map((p, i) => ({ ...p, ordre: i }));
+  return pos;
+}
+function generateAll({ estructura, pisos, agulla = false, folre = false, manilles = false }) {
   const pos = [];
   const N = estructura === 5 ? 4 : estructura;         // el 5 és un 4 amb pilar central
   const pomPisos = estructura === 1 ? 2 : estructura === 2 ? 2 : 3;
@@ -144,5 +150,5 @@ export function descripcioCastell(nom) {
   const s = parseCastell(nom);
   if (!s) return nom;
   const base = s.estructura === 1 ? 'Pilar' : s.estructura === 2 ? 'Torre' : `${s.estructura}`;
-  return `${base} de ${s.pisos}${s.agulla ? ' amb l\'agulla' : ''}${s.folre ? ' amb folre' : ''}${s.manilles ? ' i manilles' : ''}`;
+  return `${base} de ${s.pisos}${s.agulla ? ' amb l\'agulla' : ''}${s.folre ? ' amb folre' : ''}${s.manilles ? ' i manilles' : ''}${s.neta ? ' net' : ''}`;
 }

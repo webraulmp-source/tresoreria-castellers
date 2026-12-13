@@ -126,6 +126,18 @@ export async function upsertAttendance(ev, memberId, patch) {
   await store.set('attendance', id, row);
   return { ...row, id };
 }
+/**
+ * Disponibilitat d'un membre a una hora concreta segons la seva resposta:
+ * ok | no | potser | tard (arriba després) | abans (marxa abans) | sense (no ha respost)
+ */
+export function disponibilitat(a, hora) {
+  if (!a) return { estat: 'sense', text: 'sense resposta' };
+  if (a.resposta === 'no') return { estat: 'no', text: 'no ve' };
+  if (hora && a.hora_arribada_prevista && a.hora_arribada_prevista > hora) return { estat: 'tard', text: `arriba a les ${a.hora_arribada_prevista}` };
+  if (hora && a.hora_sortida_prevista && a.hora_sortida_prevista <= hora) return { estat: 'abans', text: `marxa a les ${a.hora_sortida_prevista}` };
+  if (a.resposta === 'potser') return { estat: 'potser', text: 'potser' };
+  return { estat: 'ok', text: '' };
+}
 export function attendanceSummary(rows) {
   const s = { si: 0, no: 0, potser: 0, reals: 0, tard: 0, abans: 0, total: rows.length };
   for (const r of rows) {
@@ -146,7 +158,7 @@ export async function castellsByEvent(eventId) {
 export const castellById = (id) => store.get('castells', String(id));
 export async function castellsOfMember(memberId) { return store.query('castells', { where: [['member_ids', 'array-contains', String(memberId)]] }); }
 export async function castellsByTemporada(temporada) { return store.query('castells', { where: [['temporada', '==', String(temporada)]] }); }
-export async function createCastell(ev, { nom, notes = '', template_id = null, posicions = [], copia_de = null }) {
+export async function createCastell(ev, { nom, notes = '', template_id = null, posicions = [], copia_de = null, hora = '', durada = 5, neta = 0 }) {
   const existing = await castellsByEvent(ev.id);
   const ordre = existing.reduce((m, c) => Math.max(m, c.ordre), 0) + 1;
   let pos = posicions.map((p, i) => ({ id: newPosId(), nom: p.nom, grup: p.grup || 'pinya', rengla: p.rengla || '', ordre: p.ordre ?? i, x: p.x || 0, y: p.y || 0, rot: p.rot || 0, nivell: p.nivell || 0, member_id: p.member_id || null }));
@@ -154,7 +166,7 @@ export async function createCastell(ev, { nom, notes = '', template_id = null, p
     const src = await castellById(copia_de);
     if (src) { const byNom = new Map(src.posicions.filter((p) => p.member_id).map((p) => [p.nom, p.member_id])); pos = pos.map((p) => ({ ...p, member_id: byNom.get(p.nom) || null })); }
   }
-  const id = await store.add('castells', { event_id: String(ev.id), temporada: ev.temporada, event_data: ev.data, nom, ordre, estat: 'previst', notes, template_id, posicions: pos, member_ids: [...new Set(pos.map((p) => p.member_id).filter(Boolean))], created_at: now() });
+  const id = await store.add('castells', { event_id: String(ev.id), temporada: ev.temporada, event_data: ev.data, nom, ordre, estat: 'previst', notes, template_id, hora, durada, neta: neta ? 1 : 0, posicions: pos, member_ids: [...new Set(pos.map((p) => p.member_id).filter(Boolean))], created_at: now() });
   return castellById(id);
 }
 export async function updateCastell(id, patch) { await store.update('castells', String(id), patch); return castellById(id); }

@@ -29,6 +29,9 @@ correu electrònic, notificacions push o WhatsApp.
 - **Editor de plantilles**: 22 plantilles de sèrie (gamma de 4 a 9, amb agulla, folre i manilles) que es poden
   editar casella a casella (moure, girar, duplicar, mirall, pestanyes de pinya, folre, manilles i tronc) o crear de nou.
 - **Castells oficials per tram**: pinyes de referència amb la gent col·locada que es copien a qualsevol activitat amb un clic.
+- **Pissarra de l'assaig**: cada prova amb la seva hora (castells, proves netes «2d5n», pilars + pom, descans…),
+  ordenada per hora, i avisos de qui no hi serà a cada prova segons les respostes d'assistència (no ve, arriba
+  tard, marxa abans), amb el recompte de gent disponible a cada hora.
 - Crear castells per a cada activitat (3d7, 4d7a, p5, 2d8f…) a partir de la plantilla o d'un castell oficial.
 - Assignar castellers a les posicions (preferentment entre els que han confirmat), moure posicions al diagrama,
   afegir-ne de noves i avisar cada casteller de la seva posició.

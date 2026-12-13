@@ -47,9 +47,9 @@ export default function PinyaDiagram({ posicions, tab = 'tot', selectedIds, onSe
           const h = alcadaUtil(p);
           const sel = selectedIds?.has(p.id);
           return (
-            <div key={p.id} className={`pos ${p.grup} ${p.member_id ? 'assigned' : ''} ${sel ? 'sel' : ''} ${userId && p.member_id === userId ? 'me' : ''}`}
+            <div key={p.id} className={`pos ${p.grup} ${p.member_id ? 'assigned' : ''} ${sel ? 'sel' : ''} ${userId && p.member_id === userId ? 'me' : ''} ${p.disponibilitat && p.disponibilitat !== 'ok' ? `conflicte ${p.disponibilitat}` : ''}`}
               style={{ left: `${p.x}%`, top: `${p.y}%`, '--pc': t[2], transform: `translate(-50%, -50%) rotate(${rotText(p.rot)}deg)` }}
-              title={`${p.nom}${p.member_nom ? ` — ${p.member_nom}` : ''}${p.alcada_cm ? ` (${p.alcada_cm} cm)` : ''}`}
+              title={`${p.nom}${p.member_nom ? ` — ${p.member_nom}` : ''}${p.alcada_cm ? ` (${p.alcada_cm} cm)` : ''}${p.disponibilitat_text ? ` · ${p.disponibilitat_text}` : ''}`}
               onClick={(e) => { if (!dragging.current?.moved) onSelect?.(p, e); }} onPointerDown={onPointerDown(p)}>
               {p.member_id && showNames ? <><span>{p.member_nom?.split(' ')[0]}</span>{h && <span className="h">{h.v}{h.aprox ? '*' : ''}</span>}</> : <span>{short(p.nom)}</span>}
             </div>

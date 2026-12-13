@@ -256,3 +256,16 @@ code.inline { background: #f0ecea; padding: .1rem .4rem; border-radius: 5px; fon
 .sidenav .social a { padding: 0; width: 34px; height: 34px; }
 .sidenav .social a:hover { background: rgba(255,255,255,.14); }
 .login-card .social { margin-top: .75rem; color: var(--muted); }
+
+/* Pissarra de l'assaig */
+.pissarra { display: flex; flex-direction: column; }
+.prova { display: flex; gap: .75rem; align-items: center; padding: .6rem 0; border-bottom: 1px solid var(--line); }
+.prova:last-child { border-bottom: 0; }
+.prova.noc { background: #fafafa; }
+.prova .hora { width: 92px; flex-shrink: 0; }
+.prova .hora input { width: 100%; padding: .3rem; border: 1px solid var(--line); border-radius: 8px; font-weight: 700; }
+.prova .conflictes { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .3rem; }
+.pos.conflicte { opacity: .75; }
+.pos.conflicte::after { content: '!'; position: absolute; top: -6px; right: -6px; width: 16px; height: 16px; border-radius: 50%; background: var(--warn); color: #fff; font-size: 11px; line-height: 16px; text-align: center; font-weight: 800; }
+.pos.conflicte.no::after { background: var(--bad); content: '✕'; }
+@media (max-width: 600px) { .prova { flex-wrap: wrap; } .prova .hora { width: 80px; } }

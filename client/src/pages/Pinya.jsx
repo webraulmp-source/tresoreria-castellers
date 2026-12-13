@@ -37,6 +37,7 @@ export default function PinyaPage() {
   const [addPos, setAddPos] = useState(null);
   const [moveMode, setMoveMode] = useState(false);
   const [mode, setMode] = useState('complet');
+  const [modeInit, setModeInit] = useState(false);
   const settings = useLoad(() => api.get('/admin/settings').then((r) => r.settings).catch(() => ({})));
 
   const confirmed = useMemo(() => new Set((ev.data?.respostes || []).filter((r) => r.resposta === 'si').map((r) => r.member_id)), [ev.data]);
@@ -46,6 +47,19 @@ export default function PinyaPage() {
   if (c.error || !c.data) return <Alert type="error">{c.error || 'Castell no trobat'}</Alert>;
   const castell = c.data;
   const posicions = castell.posicions;
+  if (!modeInit) { setModeInit(true); if (castell.neta) setMode('neta'); }
+  const tePinya = posicions.some((p) => !['tronc', 'canalla'].includes(p.grup));
+  const conflictes = castell.conflictes || [];
+  const dispo = new Map((ev.data?.respostes || []).map((r) => [r.member_id, r]));
+  const dispoDe = (mid) => {
+    const a = dispo.get(mid); const h = castell.hora || '';
+    if (!a) return ['sense', 'sense resposta'];
+    if (a.resposta === 'no') return ['no', 'no ve'];
+    if (h && a.hora_arribada_prevista && a.hora_arribada_prevista > h) return ['tard', `arriba ${a.hora_arribada_prevista}`];
+    if (h && a.hora_sortida_prevista && a.hora_sortida_prevista <= h) return ['abans', `marxa ${a.hora_sortida_prevista}`];
+    if (a.resposta === 'potser') return ['potser', 'potser'];
+    return ['ok', a.hora_arribada_prevista ? `arriba ${a.hora_arribada_prevista}` : a.hora_sortida_prevista ? `marxa ${a.hora_sortida_prevista}` : 've'];
+  };
   const nAssigned = posicions.filter((p) => p.member_id).length;
   const teFolre = posicions.some((p) => p.grup === 'folre'), teManilles = posicions.some((p) => p.grup === 'manilles');
   const pestanyes = PESTANYES.filter(([k]) => k === 'tot' || k === 'pinya' || (k === 'folre' && teFolre) || (k === 'manilles' && teManilles));
@@ -86,7 +100,9 @@ export default function PinyaPage() {
           <h1>{castell.nom} <span className="muted" style={{ fontWeight: 400, fontSize: '1rem' }}>{castell.descripcio}</span></h1>
           <Pill type={nAssigned === posicions.length ? 'ok' : 'warn'}>{nAssigned}/{posicions.length} posicions</Pill>
         </div>
+        {castell.hora && <div className="small muted">⏰ Prova a les <b>{castell.hora}</b>{castell.neta ? ' · prova neta (de segons amunt)' : ''}</div>}
         {mine && <div className="alert ok">📍 La teva posició: <b>{mine.nom}</b></div>}
+        {conflictes.length > 0 && <div className="alert warn"><b>{conflictes.length} {conflictes.length === 1 ? 'persona col·locada no hi serà' : 'persones col·locades no hi seran'}{castell.hora ? ` a les ${castell.hora}` : ''}:</b> {conflictes.map((k) => `${k.nom} (${k.posicio}: ${k.text})`).join(' · ')}</div>}
       </div>
 
       {editable && (
@@ -99,12 +115,12 @@ export default function PinyaPage() {
         </div>
       )}
 
-      <div className="card">
+      {tePinya && <div className="card">
         {pestanyes.length > 2 && <div className="row mb" style={{ gap: '.3rem' }}>{pestanyes.map(([k, l]) => <button key={k} className={`chip ${tab === k ? 'active' : ''}`} onClick={() => setTab(k)}>{l}</button>)}</div>}
         <PinyaDiagram posicions={posicions} tab={tab} selectedIds={sel ? new Set([sel.id]) : null} onSelect={(p) => !moveMode && setSel(p)} showNames={showNames} userId={user.id}
           draggable={moveMode && editable} onMove={onMove} onMoveEnd={onMoveEnd}
           hint={`${moveMode ? 'Arrossega les posicions per reorganitzar la pinya' : editable ? 'Toca una posició per assignar-hi un casteller' : 'Toca una posició per veure qui hi va'} · el número és l'alçada fins a l'espatlla en cm (* = aproximada)`} />
-      </div>
+      </div>}
 
       <div className="row" style={{ marginBottom: '-.25rem' }}>
         <button className={`chip ${mode === 'complet' ? 'active' : ''}`} onClick={() => setMode('complet')}>Castell complet</button>
@@ -114,7 +130,7 @@ export default function PinyaPage() {
 
       {sel && (
         <Modal title={sel.nom} onClose={() => setSel(null)}>
-          {sel.member_id && <div className="list-item"><Avatar name={sel.member_nom} /><div className="grow"><b>{sel.member_nom}</b><div className="tiny muted">{mesures(sel) || 'sense mides'}</div></div>{editable && <button className="btn sm ghost" onClick={() => assign(sel.id, null)}>Treure</button>}</div>}
+          {sel.member_id && <div className="list-item"><Avatar name={sel.member_nom} /><div className="grow"><b>{sel.member_nom}</b><div className="tiny muted">{mesures(sel) || 'sense mides'}</div>{sel.disponibilitat && sel.disponibilitat !== 'ok' && <Pill type={sel.disponibilitat === 'no' ? 'bad' : sel.disponibilitat === 'sense' ? '' : 'warn'}>{sel.disponibilitat_text}</Pill>}</div>{editable && <button className="btn sm ghost" onClick={() => assign(sel.id, null)}>Treure</button>}</div>}
           {!sel.member_id && !editable && <p className="muted">Posició lliure.</p>}
           {editable && (
             <div className="mt">
@@ -128,6 +144,7 @@ export default function PinyaPage() {
                   <div key={m.id} className="list-item" onClick={() => assign(sel.id, m.id)}>
                     <Avatar name={m.nom_mostrar} />
                     <div className="grow"><div className="title">{m.nom_mostrar}</div><div className="tiny muted">{[m.posicio_tronc, ...(m.posicions_pinya || [])].filter(Boolean).join(', ')}{mesures(m) ? ` · ${mesures(m)}` : ''}</div></div>
+                    {!isTram && (() => { const [st, tx] = dispoDe(m.id); return st === 'ok' && tx === 've' ? null : <Pill type={st === 'no' ? 'bad' : st === 'sense' ? '' : 'warn'}>{tx}</Pill>; })()}
                     {assignedIds.has(m.id) && <Pill>ja col·locat</Pill>}
                   </div>
                 ))}

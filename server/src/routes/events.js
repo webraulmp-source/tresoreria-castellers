@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { getSetting, eventById, listEvents, temporades, createEvent, updateEvent, deleteEvent, deleteSerieFrom, eventExistsOn,
   attendanceOf, attendanceByEvent, upsertAttendance, attendanceSummary, listMembers, membersMap,
   castellsByEvent, castellById, createCastell, updateCastell, deleteCastell, savePositions, newPosition, castellWithMembers,
-  templateById, templateByNom, activeMemberIds, tramById, groupById, canActFor, TRAM_PREFIX } from '../data.js';
+  templateById, templateByNom, activeMemberIds, tramById, groupById, canActFor, disponibilitat, TRAM_PREFIX } from '../data.js';
 import { requireAuth, requireRole, canManageEvents, isStaff } from '../auth.js';
 import { str, bool, intOrNull, todayStr, addDays, fmtDataLlarga, nomMostrar, token } from '../util.js';
 import { notify } from '../services/notify.js';
@@ -51,7 +51,7 @@ async function withSummary(ev, userId) {
   return {
     ...ev, tipus_label: TIPUS_LABEL[ev.tipus], assistencia: attendanceSummary(att), vinculats,
     la_meva: mine && { resposta: mine.resposta, comentari: mine.comentari, assistencia_real: mine.assistencia_real ?? null, hora_arribada_prevista: mine.hora_arribada_prevista || '', hora_sortida_prevista: mine.hora_sortida_prevista || '', hora_arribada: mine.hora_arribada ?? null },
-    castells: castells.map((c) => ({ id: c.id, nom: c.nom, ordre: c.ordre, estat: c.estat })),
+    castells: castells.map((c) => ({ id: c.id, nom: c.nom, ordre: c.ordre, estat: c.estat, hora: c.hora || '', neta: c.neta || 0 })),
     les_meves_posicions: myPos,
   };
 }
@@ -230,7 +230,22 @@ eventsRouter.post('/:id/passar-llista', requireRole('admin', 'junta', 'tecnica')
 }));
 
 // ── Castells i pinyes ──────────────────────────────────────
-const outCastell = async (c) => { const w = await castellWithMembers(c); return w && { ...w, descripcio: descripcioCastell(w.nom), member_ids: undefined }; };
+/** Afegeix a cada posició assignada l'estat de disponibilitat del membre a l'hora del castell, i un resum de conflictes */
+async function ambDisponibilitat(c, ownerId) {
+  if (ownerId.startsWith(TRAM_PREFIX)) return c;
+  const att = new Map((await attendanceByEvent(ownerId)).map((a) => [a.member_id, a]));
+  const conflictes = [];
+  const posicions = c.posicions.map((p) => {
+    if (!p.member_id) return p;
+    const d = disponibilitat(att.get(p.member_id) || null, c.hora || '');
+    if (d.estat !== 'ok') conflictes.push({ member_id: p.member_id, nom: p.member_nom, posicio: p.nom, estat: d.estat, text: d.text });
+    return { ...p, disponibilitat: d.estat, disponibilitat_text: d.text };
+  });
+  // Quanta gent de la colla hi ha a aquesta hora (ha dit que ve i no arriba tard ni marxa abans)
+  const presents = [...att.values()].filter((a) => disponibilitat(a, c.hora || '').estat === 'ok').length;
+  return { ...c, posicions, conflictes, presents_a_lhora: presents };
+}
+const outCastell = async (c, ownerId = c.event_id) => { const w = await castellWithMembers(c); return w && { ...(await ambDisponibilitat({ ...w, descripcio: descripcioCastell(w.nom) }, ownerId)), member_ids: undefined }; };
 async function loadCastell(req, res) {
   const c = await castellById(req.params.cid);
   if (!c || c.event_id !== req.params.id) { res.status(404).json({ error: 'Castell no trobat' }); return null; }
@@ -239,7 +254,16 @@ async function loadCastell(req, res) {
 
 eventsRouter.get('/:id/castells', wrap(async (req, res) => {
   const owner = await loadOwner(req, res); if (!owner) return;
-  res.json(await Promise.all((await castellsByEvent(owner.id)).map(outCastell)));
+  res.json(await Promise.all((await castellsByEvent(owner.id)).map((c) => outCastell(c, owner.id))));
+}));
+
+/** Pissarra de l'assaig: les proves ordenades per hora, amb qui no hi serà a cada una */
+eventsRouter.get('/:id/pissarra', wrap(async (req, res) => {
+  const ev = await loadEvent(req, res); if (!ev) return;
+  const castells = await Promise.all((await castellsByEvent(ev.id)).map((c) => outCastell(c, ev.id)));
+  castells.sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99') || a.ordre - b.ordre);
+  res.json(castells.map((c) => ({ id: c.id, nom: c.nom, descripcio: c.descripcio, estat: c.estat, hora: c.hora || '', durada: c.durada || 0, neta: c.neta || 0, notes: c.notes, ordre: c.ordre,
+    total: c.posicions.length, assignats: c.posicions.filter((p) => p.member_id).length, conflictes: c.conflictes, presents_a_lhora: c.presents_a_lhora })));
 }));
 
 /** Nou castell: a partir d'una plantilla (pel nom o template_id) o copiant un castell existent (copia_de), p. ex. un d'oficial */
@@ -259,8 +283,10 @@ eventsRouter.post('/:id/castells', requireRole('admin', 'tecnica'), wrap(async (
     positions = tpl ? tpl.estructura : [];
     if (!tpl) { const spec = parseCastell(nom); if (spec) positions = generatePositions(spec); }
   }
-  const c = await createCastell(ev, { nom, notes: str(req.body.notes), template_id: tpl?.id || null, posicions: positions });
-  res.status(201).json(await outCastell(c));
+  const spec = parseCastell(nom);
+  let hora = str(req.body.hora); if (hora && !/^\d{2}:\d{2}$/.test(hora)) return res.status(400).json({ error: 'Hora no vàlida' });
+  const c = await createCastell(ev, { nom, notes: str(req.body.notes), template_id: tpl?.id || null, posicions: positions, hora, durada: intOrNull(req.body.durada) ?? 5, neta: req.body.neta !== undefined ? bool(req.body.neta) : (spec?.neta ? 1 : 0) });
+  res.status(201).json(await outCastell(c, ev.id));
 }));
 
 eventsRouter.put('/:id/castells/:cid', requireRole('admin', 'tecnica'), wrap(async (req, res) => {
@@ -268,6 +294,9 @@ eventsRouter.put('/:id/castells/:cid', requireRole('admin', 'tecnica'), wrap(asy
   const estat = str(req.body.estat) || c.estat;
   if (!['previst', 'descarregat', 'carregat', 'intent', 'intent_desmuntat'].includes(estat)) return res.status(400).json({ error: 'Estat no vàlid' });
   const patch = { nom: str(req.body.nom) || c.nom, estat, notes: 'notes' in req.body ? str(req.body.notes) : c.notes, ordre: intOrNull(req.body.ordre) ?? c.ordre };
+  if (req.body.hora !== undefined) { const h = str(req.body.hora); if (h && !/^\d{2}:\d{2}$/.test(h)) return res.status(400).json({ error: 'Hora no vàlida' }); patch.hora = h; }
+  if (req.body.durada !== undefined) patch.durada = intOrNull(req.body.durada) ?? 5;
+  if (req.body.neta !== undefined) patch.neta = bool(req.body.neta);
   // Falques: { complet: { rengla: [cm, cm] }, neta: { rengla: [cm] } }
   if (req.body.falques !== undefined) {
     const f = req.body.falques && typeof req.body.falques === 'object' ? req.body.falques : {};
@@ -281,7 +310,7 @@ eventsRouter.put('/:id/castells/:cid', requireRole('admin', 'tecnica'), wrap(asy
     }
     patch.falques = clean;
   }
-  res.json(await outCastell(await updateCastell(c.id, patch)));
+  res.json(await outCastell(await updateCastell(c.id, patch), req.params.id));
 }));
 
 eventsRouter.delete('/:id/castells/:cid', requireRole('admin', 'tecnica'), wrap(async (req, res) => {
@@ -297,7 +326,7 @@ eventsRouter.post('/:id/castells/:cid/posicions', requireRole('admin', 'tecnica'
   if (!nom) return res.status(400).json({ error: 'Cal el nom de la posició' });
   const ordre = c.posicions.reduce((m, p) => Math.max(m, p.ordre), 0) + 1;
   const p = newPosition({ nom, grup: str(req.body.grup) || 'pinya', rengla: str(req.body.rengla), ordre, x: Number(req.body.x) || 50, y: Number(req.body.y) || 85, nivell: intOrNull(req.body.nivell) || 0, member_id: req.body.member_id ? String(req.body.member_id) : null });
-  res.status(201).json(await outCastell(await savePositions(c, [...c.posicions, p])));
+  res.status(201).json(await outCastell(await savePositions(c, [...c.posicions, p]), req.params.id));
 }));
 
 /** Assignar/desassignar membres a posicions: { assignacions: [{position_id, member_id|null, x?, y?, nom?, eliminar?}], notificar: bool } */
@@ -329,7 +358,7 @@ eventsRouter.put('/:id/castells/:cid/posicions', requireRole('admin', 'tecnica')
         cos: `${etiqueta(ev)} «${ev.titol}» del ${fmtDataLlarga(ev.data)}: vas de ${p?.nom || 'posició assignada'} al ${descripcioCastell(c.nom)}.`, url: `/esdeveniments/${c.event_id}/pinyes/${c.id}`, event: ev });
     }
   }
-  res.json(await outCastell(saved));
+  res.json(await outCastell(saved, req.params.id));
 }));
 
 /** Notificar a tots els assignats d'un castell la seva posició */

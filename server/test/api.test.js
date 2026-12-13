@@ -225,3 +225,25 @@ test('falques per rengla i mides configurables', async () => {
   assert.deepEqual(upd.body.falques, { complet: { 2: [6] }, neta: { 1: [4, 2] } });
   const again = await call('GET', `/api/esdeveniments/${ev.body.id}/castells`); assert.deepEqual(again.body[0].falques.neta, { 1: [4, 2] });
 });
+
+test('pissarra: hora de cada prova, prova neta i disponibilitat', async () => {
+  const ev = await call('POST', '/api/esdeveniments', { titol: 'Assaig pissarra', tipus: 'assaig', data: '2031-09-09', hora_inici: '20:00' });
+  const neta = await call('POST', `/api/esdeveniments/${ev.body.id}/castells`, { nom: '2d5n', hora: '20:40' });
+  assert.equal(neta.body.neta, 1); assert.equal(neta.body.descripcio, 'Torre de 5 net'); assert.ok(neta.body.posicions.every((p) => ['tronc', 'canalla'].includes(p.grup)));
+  const descans = await call('POST', `/api/esdeveniments/${ev.body.id}/castells`, { nom: 'Descans', hora: '21:10' }); assert.equal(descans.body.posicions.length, 0);
+  const c = await call('POST', `/api/esdeveniments/${ev.body.id}/castells`, { nom: '3d6', hora: '21:05' });
+  const badHora = await call('POST', `/api/esdeveniments/${ev.body.id}/castells`, { nom: '3d6', hora: '9pm' }); assert.equal(badHora.status, 400);
+  // Marta arriba a les 21:00 (ok per al 3d6 de les 21:05, tard per al 2d5n de les 20:40); Pau no ve
+  await call('POST', `/api/esdeveniments/${ev.body.id}/assistencia`, { member_id: martaId, resposta: 'si', hora_arribada_prevista: '21:00' });
+  await call('POST', `/api/esdeveniments/${ev.body.id}/assistencia`, { member_id: pauId, resposta: 'no' });
+  const seg = neta.body.posicions.find((p) => p.nom === 'Segon dreta');
+  const r1 = await call('PUT', `/api/esdeveniments/${ev.body.id}/castells/${neta.body.id}/posicions`, { assignacions: [{ position_id: seg.id, member_id: martaId }] });
+  assert.equal(r1.body.conflictes.length, 1); assert.equal(r1.body.conflictes[0].estat, 'tard');
+  const baix = c.body.posicions.find((p) => p.nom === 'Baix 1'); const seg1 = c.body.posicions.find((p) => p.nom === 'Segon 1');
+  const r2 = await call('PUT', `/api/esdeveniments/${ev.body.id}/castells/${c.body.id}/posicions`, { assignacions: [{ position_id: baix.id, member_id: martaId }, { position_id: seg1.id, member_id: pauId }] });
+  assert.deepEqual(r2.body.conflictes.map((k) => k.estat), ['no']);
+  const pis = await call('GET', `/api/esdeveniments/${ev.body.id}/pissarra`);
+  assert.deepEqual(pis.body.map((x) => x.nom), ['2d5n', '3d6', 'Descans']);
+  assert.equal(pis.body[0].conflictes.length, 1); assert.equal(pis.body[1].presents_a_lhora, 1);
+  const mv = await call('PUT', `/api/esdeveniments/${ev.body.id}/castells/${neta.body.id}`, { hora: '21:30' }); assert.equal(mv.body.conflictes.length, 0);
+});

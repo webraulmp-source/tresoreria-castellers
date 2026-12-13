@@ -21,6 +21,8 @@ export default function EventPage() {
   const oficials = useLoad(() => (canManagePinyes(user) ? api.get('/trams').catch(() => []) : Promise.resolve([])), []);
   const grups = useLoad(() => (isStaff(user) ? api.get('/grups').catch(() => []) : Promise.resolve([])), []);
   const [copia, setCopia] = useState('');
+  const [newHora, setNewHora] = useState('');
+  const pissarra = useLoad(() => (tab === 'castells' ? api.get(`/esdeveniments/${id}/pissarra`) : Promise.resolve(null)), [tab, id, ev.data?.castells?.length]);
 
   if (ev.loading) return <Spinner />;
   if (ev.error) return <Alert type="error">{ev.error}</Alert>;
@@ -44,12 +46,14 @@ export default function EventPage() {
   const saveComment = async () => {
     try { const r = await api.post(`/esdeveniments/${e.id}/assistencia`, { resposta: e.la_meva?.resposta || 'si', comentari: comment }); ev.setData({ ...e, ...r }); setComment(null); toast('Comentari desat'); } catch (er) { toast(er.message); }
   };
-  const addCastell = async () => {
+  const addCastell = async (obrir = true) => {
     if (!newCastell.trim()) return;
-    try { const c = await api.post(`/esdeveniments/${e.id}/castells`, { nom: newCastell.trim() }); setNewCastell(''); ev.reload(); nav(`/esdeveniments/${e.id}/pinyes/${c.id}`); } catch (er) { toast(er.message); }
+    try { const c = await api.post(`/esdeveniments/${e.id}/castells`, { nom: newCastell.trim(), hora: newHora }); setNewCastell(''); ev.reload(); pissarra.reload(); if (obrir && c.posicions.length) nav(`/esdeveniments/${e.id}/pinyes/${c.id}`); } catch (er) { toast(er.message); }
   };
-  const setEstat = async (c, estat) => { try { await api.put(`/esdeveniments/${e.id}/castells/${c.id}`, { estat }); ev.reload(); } catch (er) { toast(er.message); } };
-  const delCastell = async (c) => { if (!confirm(`Eliminar el ${c.nom} i la seva pinya?`)) return; await api.del(`/esdeveniments/${e.id}/castells/${c.id}`); ev.reload(); };
+  const addDescans = async () => { try { await api.post(`/esdeveniments/${e.id}/castells`, { nom: 'Descans', hora: newHora }); setNewHora(''); ev.reload(); pissarra.reload(); } catch (er) { toast(er.message); } };
+  const setCastell = async (c, patch) => { try { await api.put(`/esdeveniments/${e.id}/castells/${c.id}`, patch); pissarra.reload(); if (patch.estat) ev.reload(); } catch (er) { toast(er.message); } };
+  const setEstat = (c, estat) => setCastell(c, { estat });
+  const delCastell = async (c) => { if (!confirm(`Eliminar «${c.nom}» de la pissarra?`)) return; await api.del(`/esdeveniments/${e.id}/castells/${c.id}`); ev.reload(); pissarra.reload(); };
   const del = async () => {
     const serie = e.serie_id && confirm('Aquesta activitat forma part d\'una sèrie. Vols eliminar també totes les següents de la sèrie?\n\nAccepta = tota la sèrie des d\'avui · Cancel·la = només aquesta');
     if (!serie && !confirm('Segur que vols eliminar aquesta activitat?')) return;
@@ -173,29 +177,54 @@ export default function EventPage() {
 
       {tab === 'castells' && (
         <div className="stack">
-          {e.castells.length === 0 && <div className="card empty">Encara no hi ha castells planificats.</div>}
-          {e.castells.map((c) => (
-            <div key={c.id} className="card">
-              <div className="row between">
-                <Link to={`/esdeveniments/${e.id}/pinyes/${c.id}`}><b style={{ fontSize: '1.1rem' }}>{c.nom}</b></Link>
-                <div className="row">
-                  {canManagePinyes(user)
-                    ? <select value={c.estat} onChange={(ev2) => setEstat(c, ev2.target.value)} style={{ padding: '.3rem', borderRadius: 8, border: '1px solid var(--line)' }}>{Object.entries(ESTAT).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select>
-                    : <Pill type={ESTAT[c.estat]?.[1]}>{ESTAT[c.estat]?.[0]}</Pill>}
-                  <Link className="btn sm secondary" to={`/esdeveniments/${e.id}/pinyes/${c.id}`}>Veure pinya</Link>
-                  {canManagePinyes(user) && <button className="btn sm ghost" onClick={() => delCastell(c)}>✕</button>}
-                </div>
+          {e.castells.length === 0 && <div className="card empty">Encara no hi ha cap prova a la pissarra.</div>}
+          {e.castells.length > 0 && (
+            <div className="card">
+              <div className="row between"><h3>Pissarra {e.tipus === 'assaig' ? 'de l\'assaig' : ''}</h3><span className="tiny muted">{(pissarra.data || []).some((c) => c.hora) ? 'Ordenada per hora' : 'Posa l\'hora a cada prova per veure qui hi serà'}</span></div>
+              <div className="pissarra">
+                {(pissarra.data || e.castells).map((c) => {
+                  const te = c.total > 0;
+                  const conf = c.conflictes || [];
+                  return (
+                    <div key={c.id} className={`prova ${!te ? 'noc' : ''}`}>
+                      <div className="hora">{canManagePinyes(user)
+                        ? <input type="time" value={c.hora || ''} onChange={(ev2) => setCastell(c, { hora: ev2.target.value })} />
+                        : <b>{c.hora || '—'}</b>}</div>
+                      <div className="grow" style={{ minWidth: 0 }}>
+                        <div className="row" style={{ gap: '.4rem' }}>
+                          {te ? <Link to={`/esdeveniments/${e.id}/pinyes/${c.id}`}><b style={{ fontSize: '1.05rem' }}>{c.nom}</b></Link> : <b style={{ fontSize: '1.05rem' }}>{c.nom}</b>}
+                          {c.descripcio && c.descripcio !== c.nom && <span className="small muted">{c.descripcio}</span>}
+                          {c.neta ? <Pill>prova neta</Pill> : null}
+                          {te && <Pill type={c.assignats === c.total ? 'ok' : 'warn'}>{c.assignats}/{c.total}</Pill>}
+                          {c.hora && c.presents_a_lhora !== undefined && <span className="tiny muted" title="Gent que ha dit que ve i hi és a aquesta hora">{c.presents_a_lhora} a l'hora</span>}
+                        </div>
+                        {conf.length > 0 && <div className="conflictes">{conf.map((k) => <span key={k.member_id} className={`pill ${k.estat === 'no' ? 'bad' : k.estat === 'sense' ? '' : 'warn'}`} title={k.posicio}>{k.nom}: {k.text}{k.posicio ? ` (${k.posicio})` : ''}</span>)}</div>}
+                        {te && c.hora && conf.length === 0 && c.assignats > 0 && <div className="tiny" style={{ color: 'var(--ok)' }}>✓ Tothom col·locat hi serà a aquesta hora</div>}
+                      </div>
+                      <div className="row" style={{ flexWrap: 'nowrap' }}>
+                        {te && (canManagePinyes(user)
+                          ? <select value={c.estat} onChange={(ev2) => setEstat(c, ev2.target.value)} style={{ padding: '.3rem', borderRadius: 8, border: '1px solid var(--line)' }}>{Object.entries(ESTAT).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select>
+                          : <Pill type={ESTAT[c.estat]?.[1]}>{ESTAT[c.estat]?.[0]}</Pill>)}
+                        {te && <Link className="btn sm secondary" to={`/esdeveniments/${e.id}/pinyes/${c.id}`}>Pinya</Link>}
+                        {canManagePinyes(user) && <button className="btn sm ghost" onClick={() => delCastell(c)}>✕</button>}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
+              <div className="tiny muted mt">Els avisos surten de les respostes d'assistència: qui no ve, qui arriba després de l'hora de la prova o qui marxa abans. «N a l'hora» és la gent que hi serà a aquella hora.</div>
             </div>
-          ))}
+          )}
           {canManagePinyes(user) && (
             <div className="card">
-              <b>Afegeix un castell</b>
-              <div className="row mt">
-                <input className="grow" style={{ padding: '.5rem', border: '1px solid var(--line)', borderRadius: 10 }} placeholder="p. ex. 3d7, 4d7a, p5, 2d7" value={newCastell} onChange={(ev2) => setNewCastell(ev2.target.value)} onKeyDown={(ev2) => ev2.key === 'Enter' && addCastell()} />
-                <button className="btn" onClick={addCastell}>Crea la pinya</button>
+              <b>Afegeix una prova</b>
+              <div className="row mt" style={{ flexWrap: 'nowrap' }}>
+                <input type="time" value={newHora} onChange={(ev2) => setNewHora(ev2.target.value)} style={{ padding: '.5rem', border: '1px solid var(--line)', borderRadius: 10 }} title="Hora" />
+                <input className="grow" style={{ padding: '.5rem', border: '1px solid var(--line)', borderRadius: 10, minWidth: 0 }} placeholder="3d7, 2d5n, 3d5na, pd4, pilars + pom…" value={newCastell} onChange={(ev2) => setNewCastell(ev2.target.value)} onKeyDown={(ev2) => ev2.key === 'Enter' && addCastell()} />
+                <button className="btn" onClick={() => addCastell()}>Afegeix</button>
               </div>
-              <div className="tiny muted mt">S'usa la plantilla amb aquest nom (<Link to="/plantilles">Plantilles</Link>); si no n'hi ha, es genera. Afegeix «a» per agulla (3d7a), «f» per folre (2d8f).</div>
+              <div className="row mt"><button className="btn sm ghost" onClick={addDescans}>+ Descans</button></div>
+              <div className="tiny muted mt">Si el nom és un castell (3d7, 4d7a, p5, 2d8f…) es crea la pinya a partir de la plantilla (<Link to="/plantilles">Plantilles</Link>). Afegeix «n» per prova neta (2d5n, 3d5na: de segons amunt, sense pinya). Qualsevol altre text («pilars + pom», «descans») queda com a prova sense pinya.</div>
               {(oficials.data || []).some((t) => t.castells.length) && (
                 <div className="row mt">
                   <select value={copia} onChange={(ev2) => setCopia(ev2.target.value)} className="grow" style={{ padding: '.5rem', border: '1px solid var(--line)', borderRadius: 10 }}>
