@@ -4,7 +4,7 @@ import { api, ROLS, POSICIONS_TRONC, POSICIONS_PINYA, TALLES, TIPUS, fmtShort } 
 import { useAuth, canManageMembers } from '../App.jsx';
 import { Spinner, Alert, Input, Select, Textarea, Switch, Avatar, Pill, useToast, Modal, useLoad } from '../components/ui.jsx';
 
-const EMPTY = { nom: '', cognoms: '', malnom: '', email: '', telefon: '', data_naixement: '', dni: '', adreca: '', poblacio: '', codi_postal: '', talla_camisa: '', alcada_cm: '', pes_kg: '', alcada_espatlla_cm: '', alcada_mans_cm: '', posicio_tronc: '', posicions_pinya: [], contacte_emergencia_nom: '', contacte_emergencia_tel: '', observacions_mediques: '', observacions: '', rol: 'casteller', actiu: 1, es_canalla: 0, tutor_id: '', data_alta: '' };
+const EMPTY = { nom: '', cognoms: '', malnom: '', email: '', telefon: '', data_naixement: '', dni: '', adreca: '', poblacio: '', codi_postal: '', talla_camisa: '', alcada_cm: '', pes_kg: '', alcada_espatlla_cm: '', alcada_mans_cm: '', posicio_tronc: '', posicions_pinya: [], contacte_emergencia_nom: '', contacte_emergencia_tel: '', observacions_mediques: '', observacions: '', rol: 'casteller', actiu: 1, es_canalla: 0, tutor_id: '', tutors: [], data_alta: '' };
 
 export default function MemberPage({ self }) {
   const params = useParams();
@@ -20,7 +20,7 @@ export default function MemberPage({ self }) {
   const [pw, setPw] = useState(null);
   const members = useLoad(() => api.get('/membres'));
 
-  const load = () => api.get(`/membres/${id}`).then((d) => { setM(d); setF({ ...EMPTY, ...Object.fromEntries(Object.keys(EMPTY).map((k) => [k, d[k] ?? (k === 'posicions_pinya' ? [] : '')])) }); }).catch((e) => setError(e.message));
+  const load = () => api.get(`/membres/${id}`).then((d) => { setM(d); setF({ ...EMPTY, ...Object.fromEntries(Object.keys(EMPTY).map((k) => [k, d[k] ?? (k === 'posicions_pinya' || k === 'tutors' ? [] : '')])) }); }).catch((e) => setError(e.message));
   useEffect(() => { if (!isNew) load(); }, [id]);
 
   const canEdit = isNew ? canManageMembers(user) : (m && (m.id === user.id || canManageMembers(user)));
@@ -88,7 +88,8 @@ export default function MemberPage({ self }) {
               {m.talla_camisa && <div><b>Talla de camisa:</b> {m.talla_camisa}</div>}
               {m.contacte_emergencia_nom && <div><b>Contacte d'emergència:</b> {m.contacte_emergencia_nom} {m.contacte_emergencia_tel && <a href={`tel:${m.contacte_emergencia_tel}`}>{m.contacte_emergencia_tel}</a>}</div>}
               {m.observacions_mediques && <div><b>Observacions mèdiques:</b> {m.observacions_mediques}</div>}
-              {m.tutor && <div><b>Tutor/a:</b> <Link to={`/membres/${m.tutor.id}`}>{m.tutor.nom_mostrar}</Link></div>}
+              {m.tutors_info?.length > 0 && <div><b>Pot respondre per ell/a:</b> {m.tutors_info.map((t, i) => <span key={t.id}>{i > 0 && ', '}<Link to={`/membres/${t.id}`}>{t.nom_mostrar}</Link></span>)}</div>}
+              {m.vinculats?.length > 0 && <div><b>Respon per:</b> {m.vinculats.map((t, i) => <span key={t.id}>{i > 0 && ', '}<Link to={`/membres/${t.id}`}>{t.nom_mostrar}</Link></span>)}</div>}
               {m.data_alta && <div><b>Alta:</b> {fmtShort(m.data_alta)}</div>}
               {staff && m.observacions && <div><b>Observacions (junta):</b> {m.observacions}</div>}
             </div>
@@ -170,7 +171,10 @@ export default function MemberPage({ self }) {
               </div>
               <Switch label="Membre actiu" desc="Desactiva-ho per donar-lo de baixa (conserva l'historial)" checked={!!f.actiu} onChange={(v) => setF({ ...f, actiu: v ? 1 : 0 })} />
               <Switch label="Canalla" checked={!!f.es_canalla} onChange={(v) => setF({ ...f, es_canalla: v ? 1 : 0 })} />
-              {!!f.es_canalla && <Select label="Tutor/a" value={f.tutor_id || ''} onChange={set('tutor_id')} options={[['', '—'], ...(members.data || []).filter((x) => String(x.id) !== String(id)).map((x) => [x.id, x.nom_mostrar])]} />}
+              <div className="field"><label>Comptes vinculats: qui pot respondre l'assistència per aquesta persona (fins a 3)</label>
+                <div className="row">{(f.tutors || []).map((tid) => { const t = (members.data || []).find((x) => x.id === tid); return <span key={tid} className="chip active" onClick={() => setF({ ...f, tutors: f.tutors.filter((x) => x !== tid) })}>{t?.nom_mostrar || tid} ✕</span>; })}
+                  {(f.tutors || []).length < 3 && <select value="" onChange={(e) => e.target.value && setF({ ...f, tutors: [...(f.tutors || []), e.target.value] })} style={{ padding: '.35rem', borderRadius: 8, border: '1px solid var(--line)' }}><option value="">+ Afegeix…</option>{(members.data || []).filter((x) => String(x.id) !== String(id) && !(f.tutors || []).includes(x.id) && !x.es_canalla).map((x) => <option key={x.id} value={x.id}>{x.nom_mostrar}</option>)}</select>}</div>
+                <div className="hint">Pensat per a la canalla sense compte propi: el pare, la mare o el tutor responen des del seu compte.</div></div>
               <Textarea label="Observacions internes" value={f.observacions} onChange={set('observacions')} />
             </>
           )}

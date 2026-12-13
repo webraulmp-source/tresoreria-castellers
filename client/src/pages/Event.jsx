@@ -18,6 +18,9 @@ export default function EventPage() {
   const [newCastell, setNewCastell] = useState('');
   const [msg, setMsg] = useState(null);
   const [hores, setHores] = useState(null); // { tard, abans }
+  const oficials = useLoad(() => (canManagePinyes(user) ? api.get('/trams').catch(() => []) : Promise.resolve([])), []);
+  const grups = useLoad(() => (isStaff(user) ? api.get('/grups').catch(() => []) : Promise.resolve([])), []);
+  const [copia, setCopia] = useState('');
 
   if (ev.loading) return <Spinner />;
   if (ev.error) return <Alert type="error">{ev.error}</Alert>;
@@ -57,7 +60,17 @@ export default function EventPage() {
     await api.put(`/esdeveniments/${e.id}`, { cancelat: !e.cancelat, notificar: true }); ev.reload();
   };
   const sendMsg = async () => {
-    try { const r = await api.post(`/esdeveniments/${e.id}/missatge`, msg); toast(`Missatge enviat a ${r.total} membres`); setMsg(null); } catch (er) { toast(er.message); }
+    try { const body = msg.destinataris.startsWith('grup:') ? { ...msg, grup_id: msg.destinataris.slice(5) } : msg; const r = await api.post(`/esdeveniments/${e.id}/missatge`, body); toast(`Missatge enviat a ${r.total} membres`); setMsg(null); } catch (er) { toast(er.message); }
+  };
+  const respondFor = async (mid, resposta) => {
+    try { const r = await api.post(`/esdeveniments/${e.id}/assistencia`, { member_id: mid, resposta }); ev.setData({ ...e, ...r }); toast('Resposta desada'); } catch (er) { toast(er.message); }
+  };
+  const arribadaFor = async (mid, desfer) => {
+    try { const r = await api.post(`/esdeveniments/${e.id}/arribada`, { member_id: mid, desfer }); ev.setData({ ...e, ...r }); } catch (er) { toast(er.message); }
+  };
+  const copiaOficial = async () => {
+    if (!copia) return;
+    try { const c = await api.post(`/esdeveniments/${e.id}/castells`, { copia_de: copia }); setCopia(''); ev.reload(); nav(`/esdeveniments/${e.id}/pinyes/${c.id}`); } catch (er) { toast(er.message); }
   };
 
   const tabs = [['info', 'Informació'], ['assistencia', `Assistència (${e.assistencia.si})`], ['castells', `Castells${e.castells.length ? ` (${e.castells.length})` : ''}`]];
@@ -108,6 +121,22 @@ export default function EventPage() {
           {e.la_meva?.hora_arribada
             ? <div className="row between"><span>✅ Has confirmat l'arribada a les <b>{e.la_meva.hora_arribada}</b></span><button className="btn sm ghost" onClick={() => checkin(true)}>Desfer</button></div>
             : <div className="row between"><div><b>Ja hi ets?</b><div className="small muted">Confirma l'arribada quan siguis a l'activitat.</div></div><button className="btn ok" onClick={() => checkin(false)}>✓ He arribat</button></div>}
+        </div>
+      )}
+
+      {!e.cancelat && e.data >= todayStr() && (e.vinculats || []).length > 0 && (
+        <div className="card">
+          <b>Respon per…</b>
+          {e.vinculats.map((v) => (
+            <div key={v.id} className="vinculat">
+              <div className="row between"><span>{v.nom_mostrar}{v.es_canalla ? ' 🧒' : ''}</span>{isToday && (v.hora_arribada ? <span className="small">✅ arribat {v.hora_arribada} <a href="#" onClick={(ev2) => { ev2.preventDefault(); arribadaFor(v.id, true); }}>desfer</a></span> : <button className="btn sm ok" onClick={() => arribadaFor(v.id, false)}>Ha arribat</button>)}</div>
+              <div className="rsvp" style={{ marginTop: '.35rem' }}>
+                <button className={`si ${v.resposta === 'si' ? 'active' : ''}`} onClick={() => respondFor(v.id, 'si')}>✓ Ve</button>
+                <button className={`potser ${v.resposta === 'potser' ? 'active' : ''}`} onClick={() => respondFor(v.id, 'potser')}>? Potser</button>
+                <button className={`no ${v.resposta === 'no' ? 'active' : ''}`} onClick={() => respondFor(v.id, 'no')}>✕ No ve</button>
+              </div>
+            </div>
+          ))}
         </div>
       )}
 
@@ -166,7 +195,16 @@ export default function EventPage() {
                 <input className="grow" style={{ padding: '.5rem', border: '1px solid var(--line)', borderRadius: 10 }} placeholder="p. ex. 3d7, 4d7a, p5, 2d7" value={newCastell} onChange={(ev2) => setNewCastell(ev2.target.value)} onKeyDown={(ev2) => ev2.key === 'Enter' && addCastell()} />
                 <button className="btn" onClick={addCastell}>Crea la pinya</button>
               </div>
-              <div className="tiny muted mt">Es genera automàticament la plantilla de posicions (tronc, baixos, crosses, contraforts, laterals, vents, mans…). Afegeix «a» per agulla (3d7a), «f» per folre (2d8f).</div>
+              <div className="tiny muted mt">S'usa la plantilla amb aquest nom (<Link to="/plantilles">Plantilles</Link>); si no n'hi ha, es genera. Afegeix «a» per agulla (3d7a), «f» per folre (2d8f).</div>
+              {(oficials.data || []).some((t) => t.castells.length) && (
+                <div className="row mt">
+                  <select value={copia} onChange={(ev2) => setCopia(ev2.target.value)} className="grow" style={{ padding: '.5rem', border: '1px solid var(--line)', borderRadius: 10 }}>
+                    <option value="">Copia un castell oficial (amb la gent col·locada)…</option>
+                    {(oficials.data || []).flatMap((t) => t.castells.map((c) => <option key={c.id} value={c.id}>{c.nom} · {t.nom} ({c.assignats}/{c.total})</option>))}
+                  </select>
+                  <button className="btn secondary" onClick={copiaOficial} disabled={!copia}>Copia</button>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -174,7 +212,7 @@ export default function EventPage() {
 
       {msg && (
         <Modal title="Envia un missatge" onClose={() => setMsg(null)}>
-          <Select label="Destinataris" value={msg.destinataris} onChange={(ev2) => setMsg({ ...msg, destinataris: ev2.target.value })} options={[['tots', 'Tota la colla'], ['confirmats', 'Només qui ha dit que ve'], ['potser', 'Els «potser»'], ['sense_resposta', 'Qui encara no ha respost']]} />
+          <Select label="Destinataris" value={msg.destinataris} onChange={(ev2) => setMsg({ ...msg, destinataris: ev2.target.value })} options={[['tots', 'Tota la colla'], ['confirmats', 'Només qui ha dit que ve'], ['potser', 'Els «potser»'], ['sense_resposta', 'Qui encara no ha respost'], ...(grups.data || []).map((g) => [`grup:${g.id}`, `Grup: ${g.nom} (${g.n})`])]} />
           <Input label="Títol" value={msg.titol} onChange={(ev2) => setMsg({ ...msg, titol: ev2.target.value })} />
           <Textarea label="Missatge" value={msg.cos} onChange={(ev2) => setMsg({ ...msg, cos: ev2.target.value })} autoFocus />
           <button className="btn block" onClick={sendMsg} disabled={!msg.cos.trim()}>Envia (app, correu, push i WhatsApp segons preferències)</button>
@@ -208,7 +246,7 @@ function AttendanceTab({ e, staff, reload }) {
             <div className="list">{items.map((r) => (
               <div key={r.member_id} className="list-item">
                 <Avatar name={r.nom_mostrar} />
-                <div className="grow"><div className="title">{r.nom_mostrar}{r.es_canalla ? ' 👧' : ''}</div><div className="tiny muted">{[r.posicio_tronc, r.hora_arribada_prevista && `⏰ arriba ${r.hora_arribada_prevista}`, r.hora_sortida_prevista && `⏰ marxa ${r.hora_sortida_prevista}`, r.comentari && `💬 ${r.comentari}`].filter(Boolean).join(' · ')}</div></div>
+                <div className="grow"><div className="title">{r.nom_mostrar}{r.es_canalla ? ' 🧒' : ''}</div><div className="tiny muted">{[r.posicio_tronc, r.hora_arribada_prevista && `⏰ arriba ${r.hora_arribada_prevista}`, r.hora_sortida_prevista && `⏰ marxa ${r.hora_sortida_prevista}`, r.comentari && `💬 ${r.comentari}`].filter(Boolean).join(' · ')}</div></div>
                 {r.assistencia_real === 1 && <Pill type="ok">present{r.hora_arribada ? ` ${r.hora_arribada}` : ''}</Pill>}{r.assistencia_real === 0 && <Pill type="bad">absent</Pill>}
               </div>))}</div>
           </div>

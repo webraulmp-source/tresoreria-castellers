@@ -143,7 +143,7 @@ export async function castellsByTemporada(temporada) { return store.query('caste
 export async function createCastell(ev, { nom, notes = '', template_id = null, posicions = [], copia_de = null }) {
   const existing = await castellsByEvent(ev.id);
   const ordre = existing.reduce((m, c) => Math.max(m, c.ordre), 0) + 1;
-  let pos = posicions.map((p, i) => ({ id: newPosId(), nom: p.nom, grup: p.grup || 'pinya', rengla: p.rengla || '', ordre: p.ordre ?? i, x: p.x || 0, y: p.y || 0, rot: p.rot || 0, nivell: p.nivell || 0, member_id: null }));
+  let pos = posicions.map((p, i) => ({ id: newPosId(), nom: p.nom, grup: p.grup || 'pinya', rengla: p.rengla || '', ordre: p.ordre ?? i, x: p.x || 0, y: p.y || 0, rot: p.rot || 0, nivell: p.nivell || 0, member_id: p.member_id || null }));
   if (copia_de) {
     const src = await castellById(copia_de);
     if (src) { const byNom = new Map(src.posicions.filter((p) => p.member_id).map((p) => [p.nom, p.member_id])); pos = pos.map((p) => ({ ...p, member_id: byNom.get(p.nom) || null })); }
@@ -176,13 +176,50 @@ export async function castellWithMembers(c) {
 export async function listTemplates() { const rows = await store.query('pinya_templates'); return rows.sort((a, b) => (b.builtin - a.builtin) || a.nom.localeCompare(b.nom)); }
 export const templateById = (id) => store.get('pinya_templates', String(id));
 export async function templateByNom(nom) { const r = await store.query('pinya_templates', { where: [['nom_lc', '==', String(nom).toLowerCase()]], limit: 1 }); return r[0] || null; }
-export async function upsertTemplate({ nom, descripcio, estructura, builtin = 0 }) {
+/** Crea una plantilla o, si ja n'hi ha una amb el mateix nom, l'actualitza (tret que `onlyIfMissing`) */
+export async function upsertTemplate({ nom, descripcio, estructura, builtin = 0, onlyIfMissing = false }) {
   const cur = await templateByNom(nom);
-  if (cur) { await store.update('pinya_templates', cur.id, { descripcio, estructura, ...(cur.builtin ? {} : {}) }); return templateById(cur.id); }
-  const id = await store.add('pinya_templates', { nom, nom_lc: nom.toLowerCase(), descripcio, estructura, builtin });
+  if (cur) { if (!onlyIfMissing) await store.update('pinya_templates', cur.id, { descripcio, estructura, updated_at: now() }); return templateById(cur.id); }
+  const id = await store.add('pinya_templates', { nom, nom_lc: nom.toLowerCase(), descripcio, estructura, builtin, created_at: now(), updated_at: now() });
   return templateById(id);
 }
-export async function deleteTemplate(id) { const t = await templateById(id); if (t && !t.builtin) await store.delete('pinya_templates', t.id); }
+export async function updateTemplate(id, patch) {
+  const p = { ...patch, updated_at: now() };
+  if (p.nom) p.nom_lc = p.nom.toLowerCase();
+  await store.update('pinya_templates', String(id), p);
+  return templateById(id);
+}
+export async function deleteTemplate(id) { const t = await templateById(id); if (t) await store.delete('pinya_templates', t.id); }
+
+// ── Castells oficials per tram ────────────────────────────
+export const TRAM_PREFIX = 'tram:';
+export async function listTrams() { const rows = await store.query('trams'); return rows.sort((a, b) => (b.created_at || '').localeCompare(a.created_at || '')); }
+export const tramById = (id) => store.get('trams', String(id));
+export async function createTram({ nom, notes = '' }) { const id = await store.add('trams', { nom, notes, created_at: now() }); return tramById(id); }
+export async function updateTram(id, patch) { await store.update('trams', String(id), patch); return tramById(id); }
+export async function deleteTram(id) {
+  for (const c of await store.query('castells', { where: [['event_id', '==', TRAM_PREFIX + id]] })) await store.delete('castells', c.id);
+  await store.delete('trams', String(id));
+}
+
+// ── Grups d'avisos ────────────────────────────────────────
+export async function listGroups() { const rows = await store.query('grups'); return rows.sort((a, b) => a.nom.localeCompare(b.nom, 'ca')); }
+export const groupById = (id) => store.get('grups', String(id));
+export async function createGroup({ nom, member_ids = [], descripcio = '' }) { const id = await store.add('grups', { nom, descripcio, member_ids: member_ids.map(String), created_at: now() }); return groupById(id); }
+export async function updateGroup(id, patch) { if (patch.member_ids) patch.member_ids = patch.member_ids.map(String); await store.update('grups', String(id), patch); return groupById(id); }
+export const deleteGroup = (id) => store.delete('grups', String(id));
+
+// ── Comptes vinculats (canalla) ───────────────────────────
+/** Membres pels quals aquest membre pot respondre (els que el tenen com a tutor/a) */
+export async function vinculatsOf(memberId) {
+  const rows = await store.query('members', { where: [['tutors', 'array-contains', String(memberId)]] });
+  return rows.filter((m) => m.actiu).sort(byNom);
+}
+export async function canActFor(userId, memberId) {
+  if (String(userId) === String(memberId)) return true;
+  const m = await memberById(memberId);
+  return !!m && Array.isArray(m.tutors) && m.tutors.includes(String(userId));
+}
 
 // ── Subscripcions push ────────────────────────────────────
 const subId = (endpoint) => crypto.createHash('sha256').update(endpoint).digest('base64url').slice(0, 32);

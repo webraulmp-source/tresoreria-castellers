@@ -19,6 +19,24 @@ function Shell({ title, subtitle, children }) {
   );
 }
 
+/** Botó «Continua amb Google» (Google Identity Services), només si l'app té GOOGLE_CLIENT_ID */
+function GoogleButton({ onError }) {
+  const { status, setUser } = useAuth();
+  const ref = React.useRef(null);
+  useEffect(() => {
+    if (!status?.googleClientId || !ref.current) return;
+    const init = () => {
+      if (!window.google?.accounts?.id) return;
+      window.google.accounts.id.initialize({ client_id: status.googleClientId, callback: async (r) => { try { const u = await api.post('/auth/google', { credential: r.credential }); setUser(u.user); } catch (e) { onError(e.message); } } });
+      window.google.accounts.id.renderButton(ref.current, { theme: 'outline', size: 'large', text: 'continue_with', locale: 'ca', width: 300 });
+    };
+    if (window.google?.accounts?.id) init();
+    else { const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = init; document.head.appendChild(sc); }
+  }, [status?.googleClientId]);
+  if (!status?.googleClientId) return null;
+  return <><div className="google-btn" ref={ref} /><div className="center tiny muted" style={{ margin: '.25rem 0 .75rem' }}>o amb el correu i la contrasenya</div></>;
+}
+
 export function LoginPage() {
   const { setUser } = useAuth();
   const [email, setEmail] = useState(''); const [password, setPassword] = useState('');
@@ -31,11 +49,12 @@ export function LoginPage() {
     <Shell title="Entra a l'aplicació">
       <form onSubmit={submit}>
         <Alert type="error">{error}</Alert>
+        <GoogleButton onError={setError} />
         <Input label="Correu electrònic" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
         <Input label="Contrasenya" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         <button className="btn block" disabled={busy}>Entra</button>
         <p className="center small mt"><Link to="/recupera">He oblidat la contrasenya</Link></p>
-        <p className="center tiny muted">Si encara no tens compte, demana una invitació a la junta.</p>
+        <p className="center tiny muted">Si encara no tens compte, demana a la junta que t'afegeixi; amb Google entraràs directament si el correu coincideix.</p>
       </form>
     </Shell>
   );

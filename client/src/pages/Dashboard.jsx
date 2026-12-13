@@ -13,7 +13,7 @@ export default function Dashboard() {
 
   if (ev.loading) return <Spinner />;
   const list = ev.data || [];
-  const pendents = list.filter((e) => !e.la_meva && e.assistencia_oberta && !e.cancelat);
+  const pendents = list.filter((e) => (!e.la_meva || (e.vinculats || []).some((v) => !v.resposta)) && e.assistencia_oberta && !e.cancelat);
   const properes = list.slice(0, 6);
   const d = dash.data;
   const hora = new Date().getHours();

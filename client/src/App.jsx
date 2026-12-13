@@ -14,6 +14,9 @@ import NotificationsPage from './pages/Notifications.jsx';
 import AttendancePage from './pages/Attendance.jsx';
 import SettingsPage from './pages/Settings.jsx';
 import MessagePage from './pages/Message.jsx';
+import { TemplatesPage, TemplateEditorPage } from './pages/Templates.jsx';
+import OficialsPage from './pages/Oficials.jsx';
+import GrupsPage from './pages/Grups.jsx';
 
 const AuthCtx = createContext(null);
 export const useAuth = () => useContext(AuthCtx);
@@ -72,6 +75,10 @@ export default function App() {
               <Route path="/assistencia" element={<AttendancePage />} />
               <Route path="/missatge" element={<MessagePage />} />
               <Route path="/configuracio" element={<SettingsPage />} />
+              <Route path="/plantilles" element={<TemplatesPage />} />
+              <Route path="/plantilles/:id" element={<TemplateEditorPage />} />
+              <Route path="/castells-oficials" element={<OficialsPage />} />
+              <Route path="/grups" element={<GrupsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           )}
@@ -94,7 +101,8 @@ function Layout() {
   ];
   const side = [
     ...nav.slice(0, 3),
-    ...(isStaff(user) ? [['/assistencia', 'Assistència', Icons.chart], ['/missatge', 'Enviar missatge', Icons.send]] : []),
+    ...(isStaff(user) ? [['/assistencia', 'Assistència', Icons.chart], ['/missatge', 'Enviar missatge', Icons.send], ['/grups', 'Grups d\'avisos', Icons.people]] : []),
+    ...(canManagePinyes(user) ? [['/plantilles', 'Plantilles', Icons.pinya], ['/castells-oficials', 'Castells oficials', Icons.pinya]] : []),
     ['/notificacions', 'Notificacions', Icons.bell],
     ['/perfil', 'El meu perfil', Icons.user],
     ...(user.rol === 'admin' ? [['/configuracio', 'Configuració', Icons.settings]] : []),

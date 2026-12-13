@@ -18,13 +18,18 @@ correu electrònic, notificacions push o WhatsApp.
 - **Perfil**: dades de contacte, dades personals, talla de camisa, mides (alçada completa, fins a l'espatlla i amb
   les mans alçades), posicions habituals, contacte d'emergència.
 - **Mapa**: cada activitat pot tenir un enllaç de Google Maps, amb mapa incrustat i botó «Com arribar-hi».
+- **Entrar amb Google** (opcional) i **comptes vinculats**: el pare, la mare o el tutor responen l'assistència i
+  confirmen l'arribada de la canalla des del seu propi compte.
 - **Sincronització de calendari** amb iPhone/iPad/Mac, Google Calendar, Outlook o qualsevol app (feed iCal personal
   que inclou la resposta d'assistència i la posició a la pinya de cada activitat).
 - **Notificacions** a la safata de l'app i, segons les preferències de cadascú, per correu, push o WhatsApp.
 - S'instal·la al mòbil com una app (Android i iPhone).
 
 **Per a la tècnica**
-- Crear castells per a cada activitat (3d7, 4d7a, p5, 2d8f…) amb la plantilla de posicions generada automàticament.
+- **Editor de plantilles**: 22 plantilles de sèrie (gamma de 4 a 9, amb agulla, folre i manilles) que es poden
+  editar casella a casella (moure, girar, duplicar, mirall, pestanyes de pinya, folre, manilles i tronc) o crear de nou.
+- **Castells oficials per tram**: pinyes de referència amb la gent col·locada que es copien a qualsevol activitat amb un clic.
+- Crear castells per a cada activitat (3d7, 4d7a, p5, 2d8f…) a partir de la plantilla o d'un castell oficial.
 - Assignar castellers a les posicions (preferentment entre els que han confirmat), moure posicions al diagrama,
   afegir-ne de noves i avisar cada casteller de la seva posició.
 - Taula del tronc amb l'alçada fins a l'espatlla de cada casteller, l'acumulada per pis i la diferència entre rengles.
@@ -35,6 +40,8 @@ correu electrònic, notificacions push o WhatsApp.
 - Alta i baixa de membres, rols (administrador, junta, tècnica, casteller), canalla amb tutor/a.
 - Invitacions per correu per crear el compte; recuperació de contrasenya.
 - Crear d'un cop tots els assaigs setmanals de la temporada.
+- **Grups d'avisos** (canalla, baixos, els que porten cotxe…) per enviar missatges només a uns quants; els
+  castellers no veuen de quins grups són.
 - Enviar missatges a tota la colla, a un grup o als que no han respost una activitat.
 - Recordatoris automàtics el dia abans de cada activitat i abans del termini de confirmació.
 - Exportació de membres a CSV, configuració de la colla (nom, color, horari d'assaig…).
@@ -141,6 +148,14 @@ docker compose up -d --build   # http://localhost:3000, dades a ./data (fitxer J
 L'estat de cada canal es veu a **Configuració → Canals d'avís**, i tots els enviaments queden al
 **Registre d'enviaments**.
 
+### Entrar amb Google
+
+1. A https://console.cloud.google.com/apis/credentials (el mateix projecte de Firebase serveix), crea una
+   credencial **ID de client OAuth** de tipus «Aplicació web», amb l'adreça de l'app (p. ex.
+   `https://colla-capgirats.web.app`) com a **origen JavaScript autoritzat**.
+2. Posa l'ID a `GOOGLE_CLIENT_ID` (no és secret). Apareix el botó «Continua amb Google» a la pantalla d'entrada.
+3. Un membre entra amb Google si el seu correu coincideix amb el de la fitxa de membre; no cal invitació ni contrasenya.
+
 ## Sincronització de calendaris
 
 Cada membre té a **Notificacions → Sincronitzar calendari** un enllaç personal:
@@ -166,7 +181,7 @@ server/src/
   seed.js                 dades de demostració
 client/src/
   App.jsx                 rutes i disposició (barra inferior al mòbil, lateral a l'ordinador)
-  pages/                  Inici, Calendari, Activitat, Formulari, Pinya, Membres, Membre/Perfil, Notificacions, Assistència, Missatge, Configuració
+  pages/                  Inici, Calendari, Activitat, Formulari, Pinya, Plantilles (llista i editor), Castells oficials, Grups, Membres, Membre/Perfil, Notificacions, Assistència, Missatge, Configuració
   components/             targeta d'activitat amb «Vinc/Potser/No», elements d'interfície
 client/public/            manifest PWA, service worker, icones
 firebase.json             Hosting (client/dist + rewrite /api → funció), Functions (server/), Firestore

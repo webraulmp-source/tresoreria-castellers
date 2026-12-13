@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { getSetting, eventById, listEvents, temporades, createEvent, updateEvent, deleteEvent, deleteSerieFrom, eventExistsOn,
   attendanceOf, attendanceByEvent, upsertAttendance, attendanceSummary, listMembers, membersMap,
   castellsByEvent, castellById, createCastell, updateCastell, deleteCastell, savePositions, newPosition, castellWithMembers,
-  templateById, templateByNom, activeMemberIds } from '../data.js';
+  templateById, templateByNom, activeMemberIds, tramById, groupById, canActFor, TRAM_PREFIX } from '../data.js';
 import { requireAuth, requireRole, canManageEvents, isStaff } from '../auth.js';
 import { str, bool, intOrNull, todayStr, addDays, fmtDataLlarga, nomMostrar, token } from '../util.js';
 import { notify } from '../services/notify.js';
@@ -42,8 +42,10 @@ async function withSummary(ev, userId) {
   const mine = att.find((a) => a.member_id === userId) || null;
   const castells = await castellsByEvent(ev.id);
   const myPos = castells.flatMap((c) => c.posicions.filter((p) => p.member_id === userId).map((p) => ({ posicio: p.nom, castell: c.nom, castell_id: c.id })));
+  const vinc = (await import('../data.js')).vinculatsOf;
+  const vinculats = (await vinc(userId)).map((m) => { const a = att.find((x) => x.member_id === m.id) || null; return { id: m.id, nom_mostrar: nomMostrar(m), es_canalla: m.es_canalla, resposta: a?.resposta || null, hora_arribada: a?.hora_arribada ?? null, assistencia_real: a?.assistencia_real ?? null }; });
   return {
-    ...ev, tipus_label: TIPUS_LABEL[ev.tipus], assistencia: attendanceSummary(att),
+    ...ev, tipus_label: TIPUS_LABEL[ev.tipus], assistencia: attendanceSummary(att), vinculats,
     la_meva: mine && { resposta: mine.resposta, comentari: mine.comentari, assistencia_real: mine.assistencia_real ?? null, hora_arribada_prevista: mine.hora_arribada_prevista || '', hora_sortida_prevista: mine.hora_sortida_prevista || '', hora_arribada: mine.hora_arribada ?? null },
     castells: castells.map((c) => ({ id: c.id, nom: c.nom, ordre: c.ordre, estat: c.estat })),
     les_meves_posicions: myPos,
@@ -52,6 +54,18 @@ async function withSummary(ev, userId) {
 async function loadEvent(req, res) {
   const ev = await eventById(req.params.id);
   if (!ev || (!ev.visible && !isStaff(req.user))) { res.status(404).json({ error: 'Activitat no trobada' }); return null; }
+  return ev;
+}
+/** Propietari d'un castell: una activitat o un tram de castells oficials ('tram:<id>', només tècnica) */
+async function loadOwner(req, res) {
+  if (req.params.id.startsWith(TRAM_PREFIX)) {
+    if (!['admin', 'tecnica'].includes(req.user.rol)) { res.status(403).json({ error: 'No tens permisos per fer això' }); return null; }
+    const t = await tramById(req.params.id.slice(TRAM_PREFIX.length));
+    if (!t) { res.status(404).json({ error: 'Tram no trobat' }); return null; }
+    return { id: TRAM_PREFIX + t.id, titol: t.nom, data: '', temporada: t.nom, visible: 1, cancelat: 0, isTram: true };
+  }
+  const ev = await eventById(req.params.id);
+  if (!ev) { res.status(404).json({ error: 'Activitat no trobada' }); return null; }
   return ev;
 }
 
@@ -151,11 +165,12 @@ eventsRouter.get('/:id/ics', wrap(async (req, res) => {
 eventsRouter.post('/:id/missatge', requireRole('admin', 'junta', 'tecnica'), wrap(async (req, res) => {
   const ev = await eventById(req.params.id);
   if (!ev) return res.status(404).json({ error: 'Activitat no trobada' });
-  const { destinataris = 'tots', titol, cos } = req.body || {};
+  const { destinataris = 'tots', titol, cos, grup_id } = req.body || {};
   if (!str(cos)) return res.status(400).json({ error: 'El missatge és buit' });
   const att = await attendanceByEvent(ev.id);
   let ids;
-  if (destinataris === 'confirmats') ids = att.filter((a) => a.resposta === 'si').map((a) => a.member_id);
+  if (grup_id) { const g = await groupById(grup_id); if (!g) return res.status(404).json({ error: 'Grup no trobat' }); ids = g.member_ids; }
+  else if (destinataris === 'confirmats') ids = att.filter((a) => a.resposta === 'si').map((a) => a.member_id);
   else if (destinataris === 'potser') ids = att.filter((a) => a.resposta === 'potser').map((a) => a.member_id);
   else if (destinataris === 'sense_resposta') { const done = new Set(att.map((a) => a.member_id)); ids = (await activeMemberIds({ withAccount: true })).filter((id) => !done.has(id)); }
   else ids = await activeMemberIds({ withAccount: true });
@@ -166,7 +181,8 @@ eventsRouter.post('/:id/missatge', requireRole('admin', 'junta', 'tecnica'), wra
 eventsRouter.post('/:id/assistencia', wrap(async (req, res) => {
   const ev = await loadEvent(req, res); if (!ev) return;
   const staff = canManageEvents(req.user);
-  const memberId = staff && req.body.member_id ? String(req.body.member_id) : req.user.id;
+  const memberId = req.body.member_id ? String(req.body.member_id) : req.user.id;
+  if (!staff && !(await canActFor(req.user.id, memberId))) return res.status(403).json({ error: 'No pots respondre per aquesta persona' });
   const resposta = String(req.body.resposta || '');
   if (!['si', 'no', 'potser'].includes(resposta)) return res.status(400).json({ error: 'Resposta no vàlida' });
   if (!staff) {
@@ -177,7 +193,7 @@ eventsRouter.post('/:id/assistencia', wrap(async (req, res) => {
   let tard, abans;
   try { tard = resposta === 'no' ? '' : horaOrThrow(req.body.hora_arribada_prevista); abans = resposta === 'no' ? '' : horaOrThrow(req.body.hora_sortida_prevista); }
   catch (e) { return res.status(400).json({ error: e.message }); }
-  await upsertAttendance(ev, memberId, { resposta, comentari: str(req.body.comentari), hora_arribada_prevista: tard, hora_sortida_prevista: abans });
+  await upsertAttendance(ev, memberId, { resposta, comentari: str(req.body.comentari), hora_arribada_prevista: tard, hora_sortida_prevista: abans, respost_per: memberId === req.user.id ? null : req.user.id });
   res.json(await withSummary(ev, req.user.id));
 }));
 
@@ -185,7 +201,8 @@ eventsRouter.post('/:id/assistencia', wrap(async (req, res) => {
 eventsRouter.post('/:id/arribada', wrap(async (req, res) => {
   const ev = await loadEvent(req, res); if (!ev) return;
   const staff = canManageEvents(req.user);
-  const memberId = staff && req.body.member_id ? String(req.body.member_id) : req.user.id;
+  const memberId = req.body.member_id ? String(req.body.member_id) : req.user.id;
+  if (!staff && !(await canActFor(req.user.id, memberId))) return res.status(403).json({ error: 'No pots confirmar l\'arribada d\'aquesta persona' });
   if (!staff && ev.data !== todayStr()) return res.status(400).json({ error: 'Només pots confirmar l\'arribada el dia de l\'activitat' });
   if (ev.cancelat) return res.status(400).json({ error: 'L\'activitat està cancel·lada' });
   const hora = req.body.desfer ? null : ara();
@@ -216,17 +233,29 @@ async function loadCastell(req, res) {
   return c;
 }
 
-eventsRouter.get('/:id/castells', wrap(async (req, res) => res.json(await Promise.all((await castellsByEvent(req.params.id)).map(outCastell)))));
+eventsRouter.get('/:id/castells', wrap(async (req, res) => {
+  const owner = await loadOwner(req, res); if (!owner) return;
+  res.json(await Promise.all((await castellsByEvent(owner.id)).map(outCastell)));
+}));
 
+/** Nou castell: a partir d'una plantilla (pel nom o template_id) o copiant un castell existent (copia_de), p. ex. un d'oficial */
 eventsRouter.post('/:id/castells', requireRole('admin', 'tecnica'), wrap(async (req, res) => {
-  const ev = await eventById(req.params.id);
-  if (!ev) return res.status(404).json({ error: 'Activitat no trobada' });
-  const nom = str(req.body.nom);
+  const ev = await loadOwner(req, res); if (!ev) return;
+  let nom = str(req.body.nom);
+  let positions = null, tpl = null;
+  if (req.body.copia_de) {
+    const src = await castellById(req.body.copia_de);
+    if (!src) return res.status(404).json({ error: 'El castell a copiar no existeix' });
+    nom = nom || src.nom;
+    positions = src.posicions.map((p) => ({ ...p, member_id: req.body.sense_gent ? null : p.member_id }));
+  }
   if (!nom) return res.status(400).json({ error: 'Cal el nom del castell (p. ex. 3d7)' });
-  const tpl = req.body.template_id ? await templateById(req.body.template_id) : await templateByNom(nom);
-  let positions = tpl ? tpl.estructura : [];
-  if (!tpl) { const spec = parseCastell(nom); if (spec) positions = generatePositions(spec); }
-  const c = await createCastell(ev, { nom, notes: str(req.body.notes), template_id: tpl?.id || null, posicions: positions, copia_de: req.body.copia_de ? String(req.body.copia_de) : null });
+  if (!positions) {
+    tpl = req.body.template_id ? await templateById(req.body.template_id) : await templateByNom(nom);
+    positions = tpl ? tpl.estructura : [];
+    if (!tpl) { const spec = parseCastell(nom); if (spec) positions = generatePositions(spec); }
+  }
+  const c = await createCastell(ev, { nom, notes: str(req.body.notes), template_id: tpl?.id || null, posicions: positions });
   res.status(201).json(await outCastell(c));
 }));
 
@@ -274,7 +303,7 @@ eventsRouter.put('/:id/castells/:cid/posicions', requireRole('admin', 'tecnica')
     if (it.nom !== undefined && str(it.nom)) p.nom = str(it.nom);
   }
   const saved = await savePositions(c, pos);
-  if (req.body.notificar && changed.size) {
+  if (req.body.notificar && changed.size && !c.event_id.startsWith(TRAM_PREFIX)) {
     const ev = await eventById(c.event_id);
     for (const mid of changed) {
       const p = saved.posicions.find((q) => q.member_id === mid);
@@ -288,6 +317,7 @@ eventsRouter.put('/:id/castells/:cid/posicions', requireRole('admin', 'tecnica')
 /** Notificar a tots els assignats d'un castell la seva posició */
 eventsRouter.post('/:id/castells/:cid/notificar', requireRole('admin', 'tecnica'), wrap(async (req, res) => {
   const c = await loadCastell(req, res); if (!c) return;
+  if (c.event_id.startsWith(TRAM_PREFIX)) return res.status(400).json({ error: 'Els castells oficials no s\'avisen; copia\'l a una activitat' });
   const ev = await eventById(c.event_id);
   let n = 0;
   for (const p of c.posicions.filter((q) => q.member_id)) {

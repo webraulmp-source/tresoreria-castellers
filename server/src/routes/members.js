@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { config } from '../config.js';
-import { getSetting, memberById, memberByEmail, listMembers, createMember, updateMember, deleteMember, countAdmins, listEvents, attendanceByMember, pushSubsOf } from '../data.js';
+import { getSetting, memberById, memberByEmail, listMembers, createMember, updateMember, deleteMember, countAdmins, listEvents, attendanceByMember, pushSubsOf, vinculatsOf } from '../data.js';
 import { requireAuth, requireRole, canManageMembers, isStaff, publicMember, ROLES, hashPassword } from '../auth.js';
 import { token, str, bool, intOrNull, isEmail, normPhone, nomMostrar, todayStr } from '../util.js';
 import { sendMail, textToHtml } from '../services/mail.js';
@@ -15,7 +15,7 @@ const SELF_FIELDS = ['nom', 'cognoms', 'malnom', 'email', 'telefon', 'data_naixe
   'talla_camisa', 'alcada_cm', 'pes_kg', 'alcada_espatlla_cm', 'alcada_mans_cm', 'posicio_tronc', 'posicions_pinya',
   'contacte_emergencia_nom', 'contacte_emergencia_tel', 'observacions_mediques'];
 /** Camps addicionals que pot editar la junta/admin */
-const STAFF_FIELDS = [...SELF_FIELDS, 'rol', 'actiu', 'es_canalla', 'tutor_id', 'observacions', 'data_alta', 'data_baixa'];
+const STAFF_FIELDS = [...SELF_FIELDS, 'rol', 'actiu', 'es_canalla', 'tutor_id', 'tutors', 'observacions', 'data_alta', 'data_baixa'];
 const INT_FIELDS = new Set(['alcada_cm', 'pes_kg', 'alcada_espatlla_cm', 'alcada_mans_cm']);
 const BOOL_FIELDS = new Set(['actiu', 'es_canalla']);
 
@@ -27,6 +27,7 @@ function sanitize(body, allowed, isAdmin) {
     if (k === 'posicions_pinya') v = JSON.stringify(Array.isArray(v) ? v.map(String) : []);
     else if (INT_FIELDS.has(k)) v = intOrNull(v);
     else if (k === 'tutor_id') v = str(v) || null;
+    else if (k === 'tutors') v = (Array.isArray(v) ? v : []).map(String).filter(Boolean).slice(0, 3);
     else if (BOOL_FIELDS.has(k)) v = bool(v);
     else if (k === 'email') { v = str(v).toLowerCase(); if (v && !isEmail(v)) throw new Error('Correu electrònic no vàlid'); if (!v) v = null; }
     else if (k === 'telefon' || k === 'contacte_emergencia_tel') v = normPhone(v);
@@ -43,10 +44,10 @@ function compactMember(m) {
   return {
     id: m.id, nom: m.nom, cognoms: m.cognoms, malnom: m.malnom, nom_mostrar: nomMostrar(m), rol: m.rol, actiu: m.actiu,
     posicio_tronc: m.posicio_tronc || '', posicions_pinya: JSON.parse(m.posicions_pinya || '[]'), es_canalla: m.es_canalla,
-    telefon: m.telefon, email: m.email, te_compte: !!m.password_hash, alcada_cm: m.alcada_cm ?? null, alcada_espatlla_cm: m.alcada_espatlla_cm ?? null, alcada_mans_cm: m.alcada_mans_cm ?? null,
+    telefon: m.telefon, email: m.email, te_compte: !!(m.password_hash || m.google_sub), alcada_cm: m.alcada_cm ?? null, alcada_espatlla_cm: m.alcada_espatlla_cm ?? null, alcada_mans_cm: m.alcada_mans_cm ?? null,
   };
 }
-const fullMember = (m) => ({ ...publicMember(m), nom_mostrar: nomMostrar(m), te_compte: !!m.password_hash });
+const fullMember = (m) => ({ ...publicMember(m), nom_mostrar: nomMostrar(m), te_compte: !!(m.password_hash || m.google_sub), tutors: m.tutors || (m.tutor_id ? [m.tutor_id] : []) });
 
 membersRouter.get('/', wrap(async (req, res) => {
   const rows = await listMembers({ inactius: req.query.inactius === '1' && canManageMembers(req.user) });
@@ -70,7 +71,10 @@ membersRouter.get('/:id', wrap(async (req, res) => {
   const self = m.id === req.user.id;
   if (!self && !isStaff(req.user)) return res.json(compactMember(m));
   const out = { ...fullMember(m), pending_invite: !!m.invite_token };
-  if (m.tutor_id) { const t = await memberById(m.tutor_id); out.tutor = t ? { id: t.id, nom: t.nom, cognoms: t.cognoms, malnom: t.malnom, nom_mostrar: nomMostrar(t) } : null; }
+  const tutorIds = [...new Set([...(m.tutors || []), ...(m.tutor_id ? [m.tutor_id] : [])])];
+  out.tutors_info = (await Promise.all(tutorIds.map(memberById))).filter(Boolean).map((t) => ({ id: t.id, nom_mostrar: nomMostrar(t) }));
+  out.tutor = out.tutors_info[0] || null;
+  out.vinculats = (await vinculatsOf(m.id)).map((v) => ({ id: v.id, nom_mostrar: nomMostrar(v) }));
   // Estadístiques d'assistència de la temporada (activitats ja fetes)
   const temporada = await getSetting('temporada_actual');
   const events = (await listEvents({ temporada, to: todayStr(), visibleOnly: true })).filter((e) => !e.cancelat);

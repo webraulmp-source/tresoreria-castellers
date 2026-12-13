@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getSetting, setSettings, allSettings, DEFAULT_SETTINGS, listTemplates, upsertTemplate, deleteTemplate, listMembers, listEvents, attendanceByTemporada, castellsByTemporada } from '../data.js';
+import { getSetting, setSettings, allSettings, DEFAULT_SETTINGS, listTemplates, templateById, templateByNom, upsertTemplate, updateTemplate, deleteTemplate, listMembers, listEvents, attendanceByTemporada, castellsByTemporada } from '../data.js';
 import { requireAuth, requireRole } from '../auth.js';
 import { channelStatus } from '../services/notify.js';
 import { parseCastell, generatePositions, descripcioCastell } from '../services/pinyaTemplates.js';
@@ -30,9 +30,47 @@ adminRouter.post('/plantilles', requireRole('admin', 'tecnica'), wrap(async (req
   const nom = str(req.body?.nom);
   let estructura = Array.isArray(req.body?.estructura) ? req.body.estructura : null;
   if (!nom) return res.status(400).json({ error: 'Cal un nom' });
-  if (!estructura) { const spec = parseCastell(nom); if (!spec) return res.status(400).json({ error: 'No reconec aquest castell' }); estructura = generatePositions(spec); }
+  if (!estructura && req.body.copia_de) { const src = await templateById(req.body.copia_de); if (src) estructura = src.estructura; }
+  if (!estructura) { const spec = parseCastell(nom); if (!spec) return res.status(400).json({ error: 'No reconec aquest nom. Escriu-lo com 3d7, 4d8, p5, 2d8f… o tria una plantilla per copiar' }); estructura = generatePositions(spec); }
+  if (await templateByNom(nom)) return res.status(400).json({ error: 'Ja hi ha una plantilla amb aquest nom' });
+  try { estructura = cleanEstructura(estructura); } catch (e) { return res.status(400).json({ error: e.message }); }
   const t = await upsertTemplate({ nom, descripcio: str(req.body.descripcio) || descripcioCastell(nom), estructura });
   res.status(201).json({ id: t.id, nom: t.nom });
+}));
+adminRouter.get('/plantilles/:id', wrap(async (req, res) => {
+  const t = await templateById(req.params.id);
+  if (!t) return res.status(404).json({ error: 'Plantilla no trobada' });
+  res.json({ ...t, n_posicions: t.estructura.length, descripcio_auto: descripcioCastell(t.nom) });
+}));
+const POS_FIELDS = ['nom', 'grup', 'rengla', 'nivell', 'ordre', 'x', 'y', 'rot'];
+function cleanEstructura(arr) {
+  if (!Array.isArray(arr)) throw new Error('Estructura no vàlida');
+  return arr.map((p, i) => {
+    const o = {};
+    for (const k of POS_FIELDS) o[k] = p[k];
+    o.nom = str(o.nom); if (!o.nom) throw new Error(`La casella ${i + 1} no té nom`);
+    o.grup = str(o.grup) || 'pinya'; o.rengla = str(o.rengla);
+    o.nivell = Number(o.nivell) || 0; o.ordre = Number.isFinite(Number(o.ordre)) ? Number(o.ordre) : i;
+    o.x = Math.max(0, Math.min(100, Number(o.x) || 0)); o.y = Math.max(0, Math.min(100, Number(o.y) || 0)); o.rot = Number(o.rot) || 0;
+    return o;
+  });
+}
+adminRouter.put('/plantilles/:id', requireRole('admin', 'tecnica'), wrap(async (req, res) => {
+  const t = await templateById(req.params.id);
+  if (!t) return res.status(404).json({ error: 'Plantilla no trobada' });
+  const patch = {};
+  if (req.body.nom !== undefined) { const nom = str(req.body.nom); if (!nom) return res.status(400).json({ error: 'Cal un nom' }); const o = await templateByNom(nom); if (o && o.id !== t.id) return res.status(400).json({ error: 'Ja hi ha una plantilla amb aquest nom' }); patch.nom = nom; }
+  if (req.body.descripcio !== undefined) patch.descripcio = str(req.body.descripcio);
+  if (req.body.estructura !== undefined) { try { patch.estructura = cleanEstructura(req.body.estructura); } catch (e) { return res.status(400).json({ error: e.message }); } }
+  res.json(await updateTemplate(t.id, patch));
+}));
+/** Torna a generar la plantilla a partir del nom (per a les integrades o per començar de nou) */
+adminRouter.post('/plantilles/:id/restaura', requireRole('admin', 'tecnica'), wrap(async (req, res) => {
+  const t = await templateById(req.params.id);
+  if (!t) return res.status(404).json({ error: 'Plantilla no trobada' });
+  const spec = parseCastell(t.nom);
+  if (!spec) return res.status(400).json({ error: 'No es pot generar automàticament a partir d\'aquest nom' });
+  res.json(await updateTemplate(t.id, { estructura: generatePositions(spec), descripcio: descripcioCastell(t.nom) }));
 }));
 adminRouter.delete('/plantilles/:id', requireRole('admin', 'tecnica'), wrap(async (req, res) => { await deleteTemplate(req.params.id); res.json({ ok: true }); }));
 

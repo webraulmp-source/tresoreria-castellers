@@ -35,7 +35,7 @@ export default function AttendancePage() {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
-                  <td><Link to={`/membres/${r.id}`} className="row" style={{ color: 'inherit', flexWrap: 'nowrap' }}><Avatar name={r.nom_mostrar} /><span>{r.nom_mostrar}{r.es_canalla ? ' 👧' : ''}<div className="tiny muted">{r.posicio_tronc}</div></span></Link></td>
+                  <td><Link to={`/membres/${r.id}`} className="row" style={{ color: 'inherit', flexWrap: 'nowrap' }}><Avatar name={r.nom_mostrar} /><span>{r.nom_mostrar}{r.es_canalla ? ' 🧒' : ''}<div className="tiny muted">{r.posicio_tronc}</div></span></Link></td>
                   <td className="right"><b>{r.assistits || 0}</b></td>
                   <td className="right">{r.confirmats || 0}</td>
                   <td className="right hide-mobile">{r.absents || 0}</td>

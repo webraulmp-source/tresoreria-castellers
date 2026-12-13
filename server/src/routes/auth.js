@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { config } from '../config.js';
-import { getSetting, memberBy, memberByEmail, memberById, createMember, updateMember, countAdmins } from '../data.js';
+import { getSetting, memberBy, memberByEmail, memberById, createMember, updateMember, countAdmins, vinculatsOf } from '../data.js';
+import { nomMostrar } from '../util.js';
 import { hashPassword, checkPassword, signSession, setSessionCookie, clearSessionCookie, publicMember, requireAuth } from '../auth.js';
 import { token, isEmail, nowIso } from '../util.js';
 import { sendMail, textToHtml } from '../services/mail.js';
@@ -11,7 +12,7 @@ const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 
 /** Estat inicial: cal crear el primer administrador? */
 authRouter.get('/status', wrap(async (req, res) => {
-  res.json({ needsSetup: (await countAdmins()) === 0, colla: await getSetting('nom_colla'), color: await getSetting('color_primari'), channels: channelStatus(), vapidPublicKey: config.vapid.publicKey });
+  res.json({ needsSetup: (await countAdmins()) === 0, colla: await getSetting('nom_colla'), color: await getSetting('color_primari'), channels: channelStatus(), vapidPublicKey: config.vapid.publicKey, googleClientId: config.googleClientId });
 }));
 
 /** Primer administrador (només si no n'hi ha cap) */
@@ -38,7 +39,32 @@ authRouter.post('/login', wrap(async (req, res) => {
 
 authRouter.post('/logout', (req, res) => { clearSessionCookie(res); res.json({ ok: true }); });
 
-authRouter.get('/me', (req, res) => res.json({ user: req.user ? publicMember(req.user) : null }));
+/** Usuari actual amb els comptes vinculats (pels quals pot respondre) */
+export async function meWithLinks(user) {
+  const vinculats = (await vinculatsOf(user.id)).map((m) => ({ id: m.id, nom: m.nom, cognoms: m.cognoms, malnom: m.malnom, nom_mostrar: nomMostrar(m), es_canalla: m.es_canalla }));
+  return { ...publicMember(user), vinculats };
+}
+authRouter.get('/me', wrap(async (req, res) => res.json({ user: req.user ? await meWithLinks(req.user) : null })));
+
+/** Entrar amb Google: el client envia l'ID token de Google Identity Services */
+authRouter.post('/google', wrap(async (req, res) => {
+  if (!config.googleClientId) return res.status(400).json({ error: 'L\'entrada amb Google no està configurada' });
+  const credential = String(req.body?.credential || '');
+  if (!credential) return res.status(400).json({ error: 'Falta la credencial de Google' });
+  const r = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
+  if (!r.ok) return res.status(401).json({ error: 'La credencial de Google no és vàlida' });
+  const info = await r.json();
+  if (info.aud !== config.googleClientId || info.email_verified !== 'true') return res.status(401).json({ error: 'La credencial de Google no és vàlida per a aquesta app' });
+  const m = await memberByEmail(info.email);
+  if (!m) return res.status(404).json({ error: `No hi ha cap membre amb el correu ${info.email}. Demana a la junta que t'hi afegeixi amb aquest correu.` });
+  if (!m.actiu) return res.status(403).json({ error: 'Aquest compte està donat de baixa' });
+  // Si encara no tenia compte, l'entrada amb Google el deixa activat (sense contrasenya)
+  const patch = { google_sub: info.sub, invite_token: null };
+  if (!m.password_hash) patch.password_hash = null;
+  const fresh = await updateMember(m.id, patch);
+  setSessionCookie(res, signSession(fresh));
+  res.json({ user: await meWithLinks(fresh) });
+}));
 
 authRouter.post('/change-password', requireAuth, wrap(async (req, res) => {
   const { current, password } = req.body || {};

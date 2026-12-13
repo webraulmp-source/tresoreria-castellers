@@ -148,3 +148,71 @@ test('mides dels membres i alçades a la pinya', async () => {
   const p = asg.body.posicions.find((q) => q.id === baix.id);
   assert.equal(p.alcada_espatlla_cm, 144); assert.equal(p.alcada_mans_cm, 220);
 });
+
+test('plantilles: editar, duplicar i restaurar', async () => {
+  const list = await call('GET', '/api/admin/plantilles');
+  const t = list.body.find((x) => x.nom === '3d7');
+  assert.ok(t && t.builtin);
+  const n0 = t.n_posicions;
+  const upd = await call('PUT', `/api/admin/plantilles/${t.id}`, { estructura: [...t.estructura, { nom: 'Terceres mans 1', grup: 'pinya', rengla: '1', x: 50, y: 95, rot: 0 }] });
+  assert.equal(upd.status, 200); assert.equal(upd.body.estructura.length, n0 + 1);
+  const bad = await call('PUT', `/api/admin/plantilles/${t.id}`, { estructura: [{ grup: 'pinya' }] }); assert.equal(bad.status, 400);
+  const dup = await call('POST', '/api/admin/plantilles', { nom: '3d7 castellar', copia_de: t.id });
+  assert.equal(dup.status, 201);
+  const dupGet = await call('GET', `/api/admin/plantilles/${dup.body.id}`); assert.equal(dupGet.body.estructura.length, n0 + 1); assert.equal(dupGet.body.builtin, 0);
+  const rest = await call('POST', `/api/admin/plantilles/${t.id}/restaura`); assert.equal(rest.body.estructura.length, n0);
+  const dupNom = await call('POST', '/api/admin/plantilles', { nom: '3d7' }); assert.equal(dupNom.status, 400);
+});
+
+test('castells oficials per tram i còpia a una activitat', async () => {
+  const tram = await call('POST', '/api/trams', { nom: 'Temporada 2031' });
+  assert.equal(tram.status, 201);
+  const owner = `tram:${tram.body.id}`;
+  const c = await call('POST', `/api/esdeveniments/${owner}/castells`, { nom: '3d7' });
+  assert.equal(c.status, 201);
+  const baix = c.body.posicions.find((p) => p.nom === 'Baix 1');
+  await call('PUT', `/api/esdeveniments/${owner}/castells/${c.body.id}/posicions`, { assignacions: [{ position_id: baix.id, member_id: martaId }], notificar: true });
+  const trams = await call('GET', '/api/trams'); assert.equal(trams.body[0].castells[0].assignats, 1);
+  const ev = await call('POST', '/api/esdeveniments', { titol: 'Actuació amb oficial', data: '2031-05-05' });
+  const copia = await call('POST', `/api/esdeveniments/${ev.body.id}/castells`, { copia_de: c.body.id });
+  assert.equal(copia.status, 201); assert.equal(copia.body.nom, '3d7');
+  assert.equal(copia.body.posicions.find((p) => p.nom === 'Baix 1').member_id, martaId);
+  const sense = await call('POST', `/api/esdeveniments/${ev.body.id}/castells`, { copia_de: c.body.id, sense_gent: true });
+  assert.equal(sense.body.posicions.filter((p) => p.member_id).length, 0);
+  // un casteller no pot veure els trams
+  const adminCookie = cookie; cookie = '';
+  await call('POST', '/api/auth/login', { email: 'pau@test.cat', password: 'contrasenya1' });
+  assert.equal((await call('GET', '/api/trams')).status, 403);
+  assert.equal((await call('GET', `/api/esdeveniments/${owner}/castells`)).status, 403);
+  cookie = adminCookie;
+  await call('DELETE', `/api/trams/${tram.body.id}`);
+  assert.equal((await call('GET', `/api/esdeveniments/${owner}/castells`)).status, 404);
+});
+
+test('comptes vinculats: un tutor respon per la canalla', async () => {
+  const nena = await call('POST', '/api/membres', { nom: 'Ona', es_canalla: 1, tutors: [pauId] });
+  assert.deepEqual(nena.body.tutors, [pauId]);
+  const ev = await call('POST', '/api/esdeveniments', { titol: 'Assaig canalla', data: '2031-06-06' });
+  const adminCookie = cookie; cookie = '';
+  await call('POST', '/api/auth/login', { email: 'pau@test.cat', password: 'contrasenya1' });
+  const me = await call('GET', '/api/auth/me'); assert.equal(me.body.user.vinculats.length, 1); assert.equal(me.body.user.vinculats[0].id, nena.body.id);
+  const r = await call('POST', `/api/esdeveniments/${ev.body.id}/assistencia`, { member_id: nena.body.id, resposta: 'si' });
+  assert.equal(r.status, 200); assert.equal(r.body.vinculats[0].resposta, 'si'); assert.equal(r.body.assistencia.si, 1);
+  const noPerm = await call('POST', `/api/esdeveniments/${ev.body.id}/assistencia`, { member_id: martaId, resposta: 'si' }); assert.equal(noPerm.status, 403);
+  cookie = adminCookie;
+});
+
+test('grups d\'avisos', async () => {
+  const g = await call('POST', '/api/grups', { nom: 'Canalla', member_ids: [martaId, pauId] });
+  assert.equal(g.status, 201); assert.equal(g.body.n, 2);
+  const upd = await call('PUT', `/api/grups/${g.body.id}`, { member_ids: [pauId] }); assert.equal(upd.body.n, 1);
+  const sent = await call('POST', '/api/notificacions/enviar', { titol: 'Hola', cos: 'Prova de grup', grup_id: g.body.id }); assert.equal(sent.body.total, 1);
+  const ev = await call('POST', '/api/esdeveniments', { titol: 'X', data: '2031-07-07' });
+  const sent2 = await call('POST', `/api/esdeveniments/${ev.body.id}/missatge`, { cos: 'Grup via activitat', grup_id: g.body.id }); assert.equal(sent2.body.total, 1);
+  await call('DELETE', `/api/grups/${g.body.id}`);
+  assert.equal((await call('GET', '/api/grups')).body.length, 0);
+});
+
+test('entrar amb Google no configurat', async () => {
+  const r = await call('POST', '/api/auth/google', { credential: 'x' }); assert.equal(r.status, 400);
+});

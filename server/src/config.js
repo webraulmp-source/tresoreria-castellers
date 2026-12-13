@@ -38,6 +38,7 @@ export const config = {
     templateLang: process.env.WHATSAPP_TEMPLATE_LANG || 'ca',
   },
   reminderHour: Number(process.env.REMINDER_HOUR ?? 19),
+  googleClientId: process.env.GOOGLE_CLIENT_ID || '',
   isProd: process.env.NODE_ENV === 'production',
 };
 

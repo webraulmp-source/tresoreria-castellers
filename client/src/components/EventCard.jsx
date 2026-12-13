@@ -47,6 +47,7 @@ export default function EventCard({ ev, onChange, showRsvp = true }) {
           {ev.la_meva?.hora_arribada && <span className="pill ok">✓ arribat {ev.la_meva.hora_arribada}</span>}
           {ev.la_meva?.hora_arribada_prevista && ev.la_meva.resposta !== 'no' && <span className="pill warn">⏰ arribo {ev.la_meva.hora_arribada_prevista}</span>}
           {ev.la_meva?.hora_sortida_prevista && ev.la_meva.resposta !== 'no' && <span className="pill warn">⏰ marxo {ev.la_meva.hora_sortida_prevista}</span>}
+          {(ev.vinculats || []).map((v) => <span key={v.id} className={`pill ${v.resposta === 'si' ? 'ok' : v.resposta === 'no' ? 'bad' : v.resposta === 'potser' ? 'warn' : ''}`}>{v.nom_mostrar.split(' ')[0]}: {v.resposta ? { si: 've', no: 'no ve', potser: 'potser' }[v.resposta] : 'sense resposta'}</span>)}
           {ev.les_meves_posicions?.length > 0 && <span className="pill primary">📍 {ev.les_meves_posicions.map((p) => `${p.castell}: ${p.posicio}`).join(' · ')}</span>}
         </div>
         <span className="title">{ev.titol}</span>

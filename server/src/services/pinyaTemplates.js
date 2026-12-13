@@ -130,12 +130,13 @@ export function generatePositions({ estructura, pisos, agulla = false, folre = f
   return pos;
 }
 
-const BUILTIN = ['p4', 'p5', 'p6', '2d6', '2d7', '2d8f', '3d6', '3d7', '3d7a', '3d8', '4d6', '4d7', '4d7a', '4d8', '5d6', '5d7'];
+export const BUILTIN = ['p4', 'p5', 'p6', 'p7f', '2d6', '2d7', '2d8f', '2d9fm', '3d6', '3d6a', '3d7', '3d7a', '3d8', '3d9f', '4d6', '4d7', '4d7a', '4d8', '4d9f', '5d6', '5d7', '5d8'];
 
 export async function ensureBuiltinTemplates() {
-  // Les plantilles integrades es regeneren sempre (per si millora el generador); les personalitzades no es toquen.
+  // Les plantilles integrades només es creen si no existeixen: la tècnica les pot editar
+  // i, si cal, restaurar l'original des de l'editor.
   for (const nom of BUILTIN) {
-    await upsertTemplate({ nom, descripcio: descripcioCastell(nom), estructura: generatePositions(parseCastell(nom)), builtin: 1 });
+    await upsertTemplate({ nom, descripcio: descripcioCastell(nom), estructura: generatePositions(parseCastell(nom)), builtin: 1, onlyIfMissing: true });
   }
 }
 
