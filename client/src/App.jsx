@@ -16,6 +16,7 @@ import SettingsPage from './pages/Settings.jsx';
 import MessagePage from './pages/Message.jsx';
 import { TemplatesPage, TemplateEditorPage } from './pages/Templates.jsx';
 import OficialsPage from './pages/Oficials.jsx';
+import SuggerimentsPage from './pages/Suggeriments.jsx';
 import GrupsPage from './pages/Grups.jsx';
 
 const AuthCtx = createContext(null);
@@ -87,6 +88,7 @@ export default function App() {
               <Route path="/plantilles" element={<TemplatesPage />} />
               <Route path="/plantilles/:id" element={<TemplateEditorPage />} />
               <Route path="/castells-objectiu" element={<OficialsPage />} />
+              <Route path="/suggeriments" element={<SuggerimentsPage />} />
               <Route path="/castells-oficials" element={<Navigate to="/castells-objectiu" replace />} />
               <Route path="/grups" element={<GrupsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
@@ -118,6 +120,7 @@ function Layout() {
     ...(canManagePinyes(user) ? [['/plantilles', 'Plantilles', Icons.pinya], ['/castells-objectiu', 'Castells objectiu', Icons.pinya]] : []),
     ['/notificacions', 'Notificacions', Icons.bell],
     ['/perfil', 'El meu perfil', Icons.user],
+    ['/suggeriments', 'Suggeriments', Icons.chat],
     ...(user.rol === 'admin' ? [['/configuracio', 'Configuració', Icons.settings]] : []),
   ];
   return (

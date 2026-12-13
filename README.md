@@ -57,7 +57,10 @@ correu electrònic, notificacions push o WhatsApp.
 - **Veure l'app com un altre membre**: l'administració pot entrar com qualsevol membre per fer proves, només en
   lectura (cap canvi es desa), amb una franja ben visible per tornar a ser ella mateixa.
 - **Registre de canvis**: qui ha fet què i quan (respostes d'assistència, arribades, llista, pinyes, activitats,
-  membres, configuració…), filtrable, i només dels rols que l'administració triï.
+  membres, configuració…), filtrable, i només dels rols que l'administració triï. Les entrades s'esborren soles
+  al cap de 13 mesos.
+- **Suggeriments sobre l'app**: qualsevol membre envia propostes, errors o comentaris; arriben a tots els
+  administradors (safata, correu, push…), que els gestionen i hi poden respondre.
 
 ## Tecnologia
 

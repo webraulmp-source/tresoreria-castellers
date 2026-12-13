@@ -400,3 +400,33 @@ test('veure l\'app com un altre membre (només lectura) i registre de canvis', a
   assert.ok(!log.some((x) => x.event_id === ev2.body.id && x.member_id === pauId && x.accio.includes('No vinc')));
   await call('PUT', '/api/admin/settings', { auditoria_rols: [] });
 });
+
+test('suggeriments sobre l\'app i neteja de l\'auditoria', async () => {
+  const adminCookie = cookie; cookie = '';
+  await call('POST', '/api/auth/login', { email: 'pau@test.cat', password: 'contrasenya1' });
+  const curt = await call('POST', '/api/suggeriments', { tipus: 'proposta', text: 'hola' }); assert.equal(curt.status, 400);
+  const r = await call('POST', '/api/suggeriments', { tipus: 'proposta', text: 'Estaria bé poder veure el temps que farà el dia de l\'actuació' });
+  assert.equal(r.status, 201); assert.equal(r.body.estat, 'nou'); assert.ok(r.body.autor.startsWith('Pau'));
+  assert.equal((await call('PUT', `/api/suggeriments/${r.body.id}`, { estat: 'fet' })).status, 403); // només administració
+  const meus = await call('GET', '/api/suggeriments'); assert.equal(meus.body.length, 1);
+  cookie = adminCookie;
+  // l'administració ho ha rebut a la safata
+  const inbox = await call('GET', '/api/notificacions');
+  assert.ok(inbox.body.notificacions.some((n) => n.titol.includes('Proposta sobre l\'app')));
+  const tots = await call('GET', '/api/suggeriments'); assert.ok(tots.body.some((x) => x.id === r.body.id));
+  const upd = await call('PUT', `/api/suggeriments/${r.body.id}`, { estat: 'fet', resposta: 'Bona idea, ho mirem' });
+  assert.equal(upd.body.estat, 'fet'); assert.equal(upd.body.resposta, 'Bona idea, ho mirem');
+  cookie = '';
+  await call('POST', '/api/auth/login', { email: 'pau@test.cat', password: 'contrasenya1' });
+  const pauInbox = await call('GET', '/api/notificacions'); assert.ok(pauInbox.body.notificacions.some((n) => n.titol.includes('Resposta al teu suggeriment')));
+  cookie = adminCookie;
+  // neteja: una entrada antiga de l'auditoria desapareix, les recents no
+  const { store } = await import('../src/data.js');
+  const { netejaAuditoria } = await import('../src/services/auditoria.js');
+  await store.add('auditoria', { ts: '2024-01-01T10:00:00.000Z', member_id: 'x', nom: 'Vell', rol: 'junta', accio: 'antiga' });
+  const abans = (await call('GET', '/api/admin/auditoria')).body.length;
+  const n = await netejaAuditoria(13);
+  assert.ok(n >= 1);
+  const despres = (await call('GET', '/api/admin/auditoria')).body;
+  assert.equal(despres.length, abans - n); assert.ok(!despres.some((x) => x.accio === 'antiga'));
+});

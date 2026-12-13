@@ -46,6 +46,9 @@ const GENERIQUES = [
   ['POST', /^\/trams$/, 'Ha creat un tram de castells objectiu'],
   ['PUT', /^\/trams\/[^/]+$/, 'Ha editat un tram'],
   ['DELETE', /^\/trams\/[^/]+$/, 'Ha eliminat un tram'],
+  ['POST', /^\/suggeriments$/, 'Ha enviat un suggeriment sobre l\'app'],
+  ['PUT', /^\/suggeriments\/[^/]+$/, 'Ha gestionat un suggeriment sobre l\'app'],
+  ['DELETE', /^\/suggeriments\/[^/]+$/, 'Ha eliminat un suggeriment sobre l\'app'],
   ['POST', /^\/grups$/, 'Ha creat un grup d\'avisos'],
   ['PUT', /^\/grups\/[^/]+$/, 'Ha editat un grup d\'avisos'],
   ['DELETE', /^\/grups\/[^/]+$/, 'Ha eliminat un grup d\'avisos'],
@@ -94,4 +97,12 @@ async function anota(req, res) {
 /** Les últimes entrades, de més nova a més antiga */
 export async function llistaAuditoria(limit = 500) {
   return store.query('auditoria', { orderBy: ['ts', 'desc'], limit });
+}
+
+/** Neteja: les entrades de més de `mesos` mesos s'esborren (per defecte 13, per poder comparar amb l'any anterior) */
+export async function netejaAuditoria(mesos = 13, now = new Date()) {
+  const limit = new Date(now); limit.setMonth(limit.getMonth() - mesos);
+  const velles = await store.query('auditoria', { where: [['ts', '<', limit.toISOString()]], limit: 500 });
+  for (const r of velles) await store.delete('auditoria', r.id);
+  return velles.length;
 }

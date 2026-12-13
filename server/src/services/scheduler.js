@@ -3,6 +3,7 @@ import { config } from '../config.js';
 import { notify } from './notify.js';
 import { todayStr, addDays, fmtDataLlarga } from '../util.js';
 import { TIPUS_LABEL } from './ics.js';
+import { netejaAuditoria } from './auditoria.js';
 
 /**
  * Recordatoris automàtics:
@@ -13,6 +14,14 @@ export async function runReminders(now = new Date()) {
   const sent = [];
   const already = reminderSent;
   const mark = markReminder;
+
+  // Neteja del registre de canvis (un cop al dia): s'esborra el que té més de 13 mesos
+  const avui = todayStr();
+  if (!(await already('neteja_auditoria', avui))) {
+    await mark('neteja_auditoria', avui);
+    const n = await netejaAuditoria(13, now);
+    if (n) sent.push({ kind: 'neteja_auditoria', n });
+  }
 
   // Recordatori del dia abans
   if (now.getHours() >= config.reminderHour) {
