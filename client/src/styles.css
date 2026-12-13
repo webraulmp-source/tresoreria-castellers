@@ -268,6 +268,11 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .bar.stack-bar { display: flex; gap: 1px; }
 .bar.stack-bar > div { height: 100%; }
 .tiles .stat { padding: .4rem .25rem; }
+.ajuda section { scroll-margin-top: 70px; }
+.ajuda h4 { margin: .75rem 0 .3rem; font-size: .95rem; }
+.ajuda ol, .ajuda ul { margin: .25rem 0 .5rem 1.2rem; padding: 0; }
+.ajuda li { margin-bottom: .3rem; }
+.ajuda .tbl td:first-child { font-weight: 600; width: 40%; }
 .save-bar { position: sticky; bottom: calc(var(--nav-h) + .5rem + env(safe-area-inset-bottom)); display: flex; justify-content: space-between; align-items: center; gap: .75rem; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: .6rem .9rem; box-shadow: var(--shadow); z-index: 5; }
 @media (min-width: 900px) { .save-bar { bottom: 1rem; } }
 .paleta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: .3rem; }

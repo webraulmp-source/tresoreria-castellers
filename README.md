@@ -69,6 +69,7 @@ correu electrònic, notificacions push o WhatsApp.
 - **Registre de canvis**: qui ha fet què i quan (respostes d'assistència, arribades, llista, pinyes, activitats,
   membres, configuració…), filtrable, i només dels rols que l'administració triï. Les entrades s'esborren soles
   al cap de 13 mesos.
+- **Ajuda** dins l'app: manual per als castellers (instal·lació al mòbil, avisos, assistència, pinyes, àpats, perfil, calendari).
 - **Suggeriments sobre l'app**: qualsevol membre envia propostes, errors o comentaris; arriben a tots els
   administradors (safata, correu, push…), que els gestionen i hi poden respondre.
 

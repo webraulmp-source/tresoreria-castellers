@@ -141,6 +141,7 @@ export default function MemberPage({ self }) {
             <div className="card row">
               <Link className="btn sm secondary" to="/notificacions">Notificacions i calendari</Link>
               <Link className="btn sm secondary" to="/suggeriments">💬 Suggeriments sobre l'app</Link>
+              <Link className="btn sm secondary" to="/ajuda">❓ Ajuda</Link>
               <button className="btn sm ghost" onClick={() => setPw({ current: '', password: '' })}>Canvia la contrasenya</button>
             </div>
           )}

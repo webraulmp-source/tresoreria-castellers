@@ -19,6 +19,7 @@ import { TemplatesPage, TemplateEditorPage } from './pages/Templates.jsx';
 import OficialsPage from './pages/Oficials.jsx';
 import SuggerimentsPage from './pages/Suggeriments.jsx';
 import PatrocinadorsPage from './pages/Patrocinadors.jsx';
+import AjudaPage from './pages/Ajuda.jsx';
 import GrupsPage from './pages/Grups.jsx';
 
 const AuthCtx = createContext(null);
@@ -101,6 +102,7 @@ export default function App() {
               <Route path="/castells-objectiu" element={<OficialsPage />} />
               <Route path="/suggeriments" element={<SuggerimentsPage />} />
               <Route path="/patrocinadors" element={<PatrocinadorsPage />} />
+              <Route path="/ajuda" element={<AjudaPage />} />
               <Route path="/castells-oficials" element={<Navigate to="/castells-objectiu" replace />} />
               <Route path="/grups" element={<GrupsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
@@ -135,6 +137,7 @@ function Layout() {
       ...(canSeeMembers(user) ? [['/membres', 'Membres', Icons.people]] : []),
       ['/perfil', 'El meu perfil', Icons.user],
       ['/suggeriments', 'Suggeriments', Icons.chat],
+      ['/ajuda', 'Ajuda', Icons.help],
     ]],
     ['Gestió de la colla', [
       ...(canSeeStats(user) ? [['/analitica', 'Analítica', Icons.chart]] : []),
