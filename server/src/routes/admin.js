@@ -14,6 +14,7 @@ adminRouter.get('/settings', wrap(async (req, res) => res.json({ settings: await
 adminRouter.put('/settings', requireRole('admin'), wrap(async (req, res) => {
   const patch = {};
   for (const k of Object.keys(DEFAULT_SETTINGS)) if (k in (req.body || {})) patch[k] = req.body[k];
+  if (patch.color_primari !== undefined && !/^#[0-9a-f]{6}$/i.test(String(patch.color_primari))) return res.status(400).json({ error: 'El color principal ha de ser un codi hexadecimal com #881719' });
   if (patch.falques_cm !== undefined) patch.falques_cm = (Array.isArray(patch.falques_cm) ? patch.falques_cm : String(patch.falques_cm).split(/[,\s]+/)).map(Number).filter((n) => n > 0 && n <= 50).sort((a, b) => a - b);
   res.json({ settings: await setSettings(patch) });
 }));

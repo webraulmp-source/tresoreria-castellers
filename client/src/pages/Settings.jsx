@@ -17,7 +17,10 @@ export default function SettingsPage() {
   useEffect(() => { if (data.data) setS(data.data.settings); }, [data.data]);
   if (!s) return <Spinner />;
   const ch = data.data.channels;
-  const save = async () => { try { await api.put('/admin/settings', s); await refreshStatus(); toast('Configuració desada'); } catch (e) { toast(e.message); } };
+  const save = async () => {
+    if (!/^#[0-9a-f]{6}$/i.test(s.color_primari || '')) return toast('El color principal ha de ser un codi com #881719');
+    try { await api.put('/admin/settings', s); await refreshStatus(); toast('Configuració desada'); } catch (e) { toast(e.message); }
+  };
   const set = (k) => (e) => setS({ ...s, [k]: e.target.value });
   const addTpl = async () => { try { await api.post('/admin/plantilles', { nom: newTpl }); setNewTpl(''); tpl.reload(); toast('Plantilla creada'); } catch (e) { toast(e.message); } };
   const runReminders = async () => { try { const r = await api.post('/notificacions/recordatoris/executa'); toast(`Recordatoris executats: ${r.enviats.length}`); } catch (e) { toast(e.message); } };
@@ -32,7 +35,15 @@ export default function SettingsPage() {
           <div className="grid2">
             <Input label="Nom de la colla" value={s.nom_colla} onChange={set('nom_colla')} />
             <Input label="Nom curt" value={s.nom_curt} onChange={set('nom_curt')} />
-            <Input label="Color principal" type="color" value={s.color_primari} onChange={set('color_primari')} />
+            <div className="field">
+              <label>Color principal</label>
+              <div className="row" style={{ flexWrap: 'nowrap' }}>
+                <span style={{ width: 38, height: 38, borderRadius: 10, background: /^#[0-9a-f]{6}$/i.test(s.color_primari || '') ? s.color_primari : '#ccc', border: '1px solid var(--line)', flexShrink: 0 }} />
+                <input value={s.color_primari || ''} onChange={set('color_primari')} placeholder="#881719" style={{ flex: 1, padding: '.55rem .7rem', border: '1px solid var(--line)', borderRadius: 10, fontFamily: 'monospace' }} />
+                <button type="button" className="btn sm secondary" onClick={() => setS({ ...s, color_primari: '#881719' })}>Bordeus del logo</button>
+              </div>
+              <div className="hint">Codi hexadecimal de sis xifres (p. ex. #881719). És el color de les barres, els botons i els correus.</div>
+            </div>
             <Input label="Temporada actual" value={s.temporada_actual} onChange={set('temporada_actual')} />
             <Input label="Població" value={s.poblacio} onChange={set('poblacio')} />
             <Input label="Local d'assaig" value={s.local_assaig} onChange={set('local_assaig')} />
