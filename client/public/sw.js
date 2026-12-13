@@ -1,10 +1,13 @@
 /* Service worker: notificacions push + memòria cau bàsica per a funcionar sense connexió */
-const CACHE = 'colla-v1';
+const CACHE = 'colla-v2';
 
 self.addEventListener('install', (e) => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
+
+// Quan la pàgina es torna a mostrar, el navegador comprova si hi ha un service worker nou (sw.js no es guarda a la memòria cau)
+self.addEventListener('message', (e) => { if (e.data === 'skipWaiting') self.skipWaiting(); });
 
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
@@ -15,7 +18,7 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   // Navegació: primer xarxa, si falla, la còpia desada
-  e.respondWith(fetch(e.request).then((r) => { if (e.request.mode === 'navigate') caches.open(CACHE).then((c) => c.put('/', r.clone())); return r; })
+  e.respondWith(fetch(e.request, { cache: 'no-store' }).then((r) => { if (e.request.mode === 'navigate' && r.ok) caches.open(CACHE).then((c) => c.put('/', r.clone())); return r; })
     .catch(() => caches.match(e.request.mode === 'navigate' ? '/' : e.request)));
 });
 
