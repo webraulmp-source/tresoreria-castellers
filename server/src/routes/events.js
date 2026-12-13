@@ -74,7 +74,7 @@ async function loadEvent(req, res) {
   if (!ev || (!ev.visible && !canManageEvents(req.user))) { res.status(404).json({ error: 'Activitat no trobada' }); return null; }
   return ev;
 }
-/** Propietari d'un castell: una activitat o un tram de castells oficials ('tram:<id>', només tècnica) */
+/** Propietari d'un castell: una activitat o un tram de castells objectiu ('tram:<id>', només tècnica) */
 async function loadOwner(req, res) {
   if (req.params.id.startsWith(TRAM_PREFIX)) {
     if (!canManagePinyes(req.user)) { res.status(403).json({ error: 'No tens permisos per fer això' }); return null; }
@@ -305,7 +305,7 @@ eventsRouter.get('/:id/pissarra', wrap(async (req, res) => {
     total: c.posicions.length, assignats: c.posicions.filter((p) => p.member_id).length, conflictes: canSeeTronc(req.user) ? c.conflictes : [], presents_a_lhora: c.presents_a_lhora })));
 }));
 
-/** Nou castell: a partir d'una plantilla (pel nom o template_id) o copiant un castell existent (copia_de), p. ex. un d'oficial */
+/** Nou castell: a partir d'una plantilla (pel nom o template_id) o copiant un castell existent (copia_de), p. ex. un castell objectiu */
 eventsRouter.post('/:id/castells', requirePerm('gestionar_pinyes'), wrap(async (req, res) => {
   const ev = await loadOwner(req, res); if (!ev) return;
   let nom = str(req.body.nom);
@@ -364,7 +364,7 @@ eventsRouter.post('/:id/castells/:cid/posicions', requirePerm('gestionar_pinyes'
   const nom = str(req.body.nom);
   if (!nom) return res.status(400).json({ error: 'Cal el nom de la posició' });
   const ordre = c.posicions.reduce((m, p) => Math.max(m, p.ordre), 0) + 1;
-  const p = newPosition({ nom, grup: str(req.body.grup) || 'pinya', rengla: str(req.body.rengla), ordre, x: Number(req.body.x) || 50, y: Number(req.body.y) || 85, nivell: intOrNull(req.body.nivell) || 0, member_id: req.body.member_id ? String(req.body.member_id) : null });
+  const p = newPosition({ nom, grup: str(req.body.grup) || 'pinya', tipus: str(req.body.tipus).slice(0, 20), etiqueta: str(req.body.etiqueta).slice(0, 14), rengla: str(req.body.rengla), ordre, x: Number(req.body.x) || 50, y: Number(req.body.y) || 85, nivell: intOrNull(req.body.nivell) || 0, member_id: req.body.member_id ? String(req.body.member_id) : null });
   res.status(201).json(await outCastell(await savePositions(c, [...c.posicions, p]), req.params.id));
 }));
 
@@ -379,7 +379,7 @@ eventsRouter.put('/:id/castells/:cid/posicions', requirePerm('gestionar_pinyes')
     if (it.eliminar) { pos = pos.filter((p) => p.id !== pid); continue; }
     const p = pos.find((q) => q.id === pid);
     if (!p) continue;
-    const mid = it.member_id ? String(it.member_id) : null;
+    const mid = p.grup === 'referencia' ? null : (it.member_id ? String(it.member_id) : null); // les referències no s'ocupen
     // Un membre només pot ocupar una posició per castell: alliberem l'anterior
     if (mid) for (const q of pos) if (q.member_id === mid && q.id !== pid) q.member_id = null;
     if (mid && p.member_id !== mid) changed.add(mid);
@@ -403,7 +403,7 @@ eventsRouter.put('/:id/castells/:cid/posicions', requirePerm('gestionar_pinyes')
 /** Notificar a tots els assignats d'un castell la seva posició */
 eventsRouter.post('/:id/castells/:cid/notificar', requirePerm('gestionar_pinyes'), wrap(async (req, res) => {
   const c = await loadCastell(req, res); if (!c) return;
-  if (c.event_id.startsWith(TRAM_PREFIX)) return res.status(400).json({ error: 'Els castells oficials no s\'avisen; copia\'l a una activitat' });
+  if (c.event_id.startsWith(TRAM_PREFIX)) return res.status(400).json({ error: 'Els castells objectiu no s\'avisen; copia\'l a una activitat' });
   const ev = await eventById(c.event_id);
   let n = 0;
   for (const p of c.posicions.filter((q) => q.member_id)) {

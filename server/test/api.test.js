@@ -173,6 +173,34 @@ test('plantilles: editar, duplicar i restaurar', async () => {
   const dupNom = await call('POST', '/api/admin/plantilles', { nom: '3d7' }); assert.equal(dupNom.status, 400);
 });
 
+test('plantilles: etiquetes curtes, referències i qui canta', async () => {
+  const t = (await call('GET', '/api/admin/plantilles')).body.find((x) => x.nom === '4d7');
+  const cr = t.estructura.find((p) => p.nom.startsWith('Crossa dreta'));
+  assert.equal(cr.tipus, 'crossa'); assert.equal(cr.etiqueta, 'CR');
+  assert.equal(t.estructura.find((p) => p.nom.startsWith('Primeres mans')).etiqueta, 'M 1a');
+  assert.equal(t.estructura.find((p) => p.grup === 'baixos').etiqueta, 'B');
+  const upd = await call('PUT', `/api/admin/plantilles/${t.id}`, { estructura: [...t.estructura,
+    { nom: 'Escenari', etiqueta: 'Escenari', grup: 'referencia', tipus: 'referencia', x: 50, y: 5, rot: 0 },
+    { nom: 'Canta 1', grup: 'canta', tipus: 'canta', x: 0, y: 0 },
+    { nom: 'Mans grans', grup: 'pinya', tipus: 'mans', etiqueta: 'M 3a', mida: 1.3, x: 50, y: 96 },
+    { nom: 'Grup estrany', grup: 'inventat', x: 1, y: 1 }] });
+  assert.equal(upd.status, 200);
+  const ref = upd.body.estructura.find((p) => p.nom === 'Escenari'); assert.equal(ref.grup, 'referencia');
+  assert.equal(upd.body.estructura.find((p) => p.nom === 'Mans grans').mida, 1.3);
+  assert.equal(upd.body.estructura.find((p) => p.nom === 'Grup estrany').grup, 'pinya'); // grup desconegut → pinya
+  // un castell creat amb la plantilla conserva tipus i etiqueta, i la referència no es pot ocupar
+  const ev = await call('POST', '/api/esdeveniments', { titol: 'Prova etiquetes', data: '2032-02-02' });
+  const c = await call('POST', `/api/esdeveniments/${ev.body.id}/castells`, { nom: '4d7' });
+  assert.equal(c.status, 201);
+  assert.equal(c.body.posicions.find((p) => p.nom.startsWith('Crossa dreta')).etiqueta, 'CR');
+  const pRef = c.body.posicions.find((p) => p.grup === 'referencia'); const pCanta = c.body.posicions.find((p) => p.grup === 'canta');
+  assert.ok(pRef && pCanta);
+  const asg = await call('PUT', `/api/esdeveniments/${ev.body.id}/castells/${c.body.id}/posicions`, { assignacions: [{ position_id: pRef.id, member_id: martaId }, { position_id: pCanta.id, member_id: martaId }] });
+  assert.equal(asg.body.posicions.find((p) => p.id === pRef.id).member_id, null);
+  assert.equal(asg.body.posicions.find((p) => p.id === pCanta.id).member_id, martaId);
+  await call('POST', `/api/admin/plantilles/${t.id}/restaura`);
+});
+
 test('castells oficials per tram i còpia a una activitat', async () => {
   const tram = await call('POST', '/api/trams', { nom: 'Temporada 2031' });
   assert.equal(tram.status, 201);

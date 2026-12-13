@@ -161,7 +161,7 @@ export async function castellsByTemporada(temporada) { return store.query('caste
 export async function createCastell(ev, { nom, notes = '', template_id = null, posicions = [], copia_de = null, hora = '', durada = 5, neta = 0 }) {
   const existing = await castellsByEvent(ev.id);
   const ordre = existing.reduce((m, c) => Math.max(m, c.ordre), 0) + 1;
-  let pos = posicions.map((p, i) => ({ id: newPosId(), nom: p.nom, grup: p.grup || 'pinya', rengla: p.rengla || '', ordre: p.ordre ?? i, x: p.x || 0, y: p.y || 0, rot: p.rot || 0, nivell: p.nivell || 0, member_id: p.member_id || null }));
+  let pos = posicions.map((p, i) => ({ id: newPosId(), nom: p.nom, grup: p.grup || 'pinya', tipus: p.tipus || '', etiqueta: p.etiqueta || '', mida: p.mida || 1, rengla: p.rengla || '', ordre: p.ordre ?? i, x: p.x || 0, y: p.y || 0, rot: p.rot || 0, nivell: p.nivell || 0, member_id: p.grup === 'referencia' ? null : (p.member_id || null) }));
   if (copia_de) {
     const src = await castellById(copia_de);
     if (src) { const byNom = new Map(src.posicions.filter((p) => p.member_id).map((p) => [p.nom, p.member_id])); pos = pos.map((p) => ({ ...p, member_id: byNom.get(p.nom) || null })); }
@@ -176,7 +176,7 @@ export async function savePositions(castell, posicions) {
   return castellById(castell.id);
 }
 export const deleteCastell = (id) => store.delete('castells', String(id));
-export function newPosition(p) { return { id: newPosId(), nom: p.nom, grup: p.grup || 'pinya', rengla: p.rengla || '', ordre: p.ordre ?? 0, x: p.x ?? 50, y: p.y ?? 85, rot: p.rot || 0, nivell: p.nivell || 0, member_id: p.member_id || null }; }
+export function newPosition(p) { return { id: newPosId(), nom: p.nom, grup: p.grup || 'pinya', tipus: p.tipus || '', etiqueta: p.etiqueta || '', mida: p.mida || 1, rengla: p.rengla || '', ordre: p.ordre ?? 0, x: p.x ?? 50, y: p.y ?? 85, rot: p.rot || 0, nivell: p.nivell || 0, member_id: p.member_id || null }; }
 /** Afegeix a cada posició el nom i les mides del membre assignat */
 export async function castellWithMembers(c) {
   if (!c) return null;

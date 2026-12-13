@@ -257,7 +257,7 @@ export default function EventPage() {
               {(oficials.data || []).some((t) => t.castells.length) && (
                 <div className="row mt">
                   <select value={copia} onChange={(ev2) => setCopia(ev2.target.value)} className="grow" style={{ padding: '.5rem', border: '1px solid var(--line)', borderRadius: 10 }}>
-                    <option value="">Copia un castell oficial (amb la gent col·locada)…</option>
+                    <option value="">Copia un castell objectiu (amb la gent col·locada)…</option>
                     {(oficials.data || []).flatMap((t) => t.castells.map((c) => <option key={c.id} value={c.id}>{c.nom} · {t.nom} ({c.assignats}/{c.total})</option>))}
                   </select>
                   <button className="btn secondary" onClick={copiaOficial} disabled={!copia}>Copia</button>

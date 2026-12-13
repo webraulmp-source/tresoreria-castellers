@@ -24,6 +24,26 @@ export function parseCastell(nom) {
   return null;
 }
 
+/** Tipus i etiqueta curta (la que es dibuixa a la casella) a partir del nom generat */
+export function tipusIEtiqueta(nom, grup) {
+  const n = String(nom).toLowerCase();
+  const sub = n.includes('crossa') ? 'CR' : n.includes('contrafort') ? 'CF' : n.includes('mans') ? 'M' : '';
+  if (grup === 'folre') return ['folre', sub ? `F ${sub}` : 'F'];
+  if (grup === 'manilles') return ['manilles', sub ? `Ma ${sub}` : 'Ma'];
+  if (grup === 'puntals') return ['puntal', 'P'];
+  if (n.startsWith('primeres mans')) return ['mans', 'M 1a'];
+  if (n.startsWith('segones mans')) return ['mans', 'M 2a'];
+  if (n.startsWith('terceres mans')) return ['mans', 'M 3a'];
+  if (n.startsWith('mans')) return ['mans', 'M'];
+  if (n.startsWith('crossa')) return ['crossa', 'CR'];
+  if (n.startsWith('contrafort')) return ['contrafort', 'CF'];
+  if (n.startsWith('agulla')) return ['agulla', 'AG'];
+  if (n.startsWith('lateral')) return ['lateral', 'L'];
+  if (n.startsWith('vent')) return ['vent', 'V'];
+  if (n.startsWith('tap')) return ['tap', 'T'];
+  return ['altres', ''];
+}
+
 /** Genera la llista de posicions (tronc + pinya) d'un castell. Coordenades 0..100, centre (50,50). */
 export function generatePositions({ estructura, pisos, agulla = false, folre = false, manilles = false, neta = false }) {
   const pos = generateAll({ estructura, pisos, agulla, folre, manilles });
@@ -43,25 +63,25 @@ function generateAll({ estructura, pisos, agulla = false, folre = false, manille
   for (let lvl = 0; lvl < troncNivells; lvl++) {
     const nivell = NIVELLS[lvl] || `Nivell ${lvl + 1}`;
     for (let i = 0; i < N; i++) {
-      pos.push({ nom: N === 1 ? nivell : `${nivell} ${renglaNoms[i]}`, grup: lvl === 0 ? 'baixos' : 'tronc', rengla: renglaNoms[i], nivell: lvl + 1, ordre: ordre++, x: 0, y: 0, rot: 0 });
+      pos.push({ nom: N === 1 ? nivell : `${nivell} ${renglaNoms[i]}`, grup: lvl === 0 ? 'baixos' : 'tronc', tipus: lvl === 0 ? 'baix' : 'tronc', etiqueta: lvl === 0 ? 'B' : '', rengla: renglaNoms[i], nivell: lvl + 1, ordre: ordre++, x: 0, y: 0, rot: 0 });
     }
     if (estructura === 5) {
-      pos.push({ nom: `${nivell} del pilar`, grup: lvl === 0 ? 'baixos' : 'tronc', rengla: 'pilar', nivell: lvl + 1, ordre: ordre++, x: 0, y: 0, rot: 0 });
+      pos.push({ nom: `${nivell} del pilar`, grup: lvl === 0 ? 'baixos' : 'tronc', tipus: lvl === 0 ? 'baix' : 'tronc', etiqueta: lvl === 0 ? 'B' : '', rengla: 'pilar', nivell: lvl + 1, ordre: ordre++, x: 0, y: 0, rot: 0 });
     }
   }
   if (estructura === 1 || estructura === 2) {
-    pos.push({ nom: 'Acotxador', grup: 'canalla', rengla: '', nivell: troncNivells + 1, ordre: ordre++, x: 0, y: 0, rot: 0 });
-    pos.push({ nom: 'Enxaneta', grup: 'canalla', rengla: '', nivell: troncNivells + 2, ordre: ordre++, x: 0, y: 0, rot: 0 });
+    pos.push({ nom: 'Acotxador', grup: 'canalla', tipus: 'canalla', rengla: '', nivell: troncNivells + 1, ordre: ordre++, x: 0, y: 0, rot: 0 });
+    pos.push({ nom: 'Enxaneta', grup: 'canalla', tipus: 'canalla', rengla: '', nivell: troncNivells + 2, ordre: ordre++, x: 0, y: 0, rot: 0 });
   } else {
-    pos.push({ nom: 'Dos 1', grup: 'canalla', rengla: '', nivell: troncNivells + 1, ordre: ordre++, x: 0, y: 0, rot: 0 });
-    pos.push({ nom: 'Dos 2', grup: 'canalla', rengla: '', nivell: troncNivells + 1, ordre: ordre++, x: 0, y: 0, rot: 0 });
-    pos.push({ nom: 'Acotxador', grup: 'canalla', rengla: '', nivell: troncNivells + 2, ordre: ordre++, x: 0, y: 0, rot: 0 });
-    pos.push({ nom: 'Enxaneta', grup: 'canalla', rengla: '', nivell: troncNivells + 3, ordre: ordre++, x: 0, y: 0, rot: 0 });
+    pos.push({ nom: 'Dos 1', grup: 'canalla', tipus: 'canalla', rengla: '', nivell: troncNivells + 1, ordre: ordre++, x: 0, y: 0, rot: 0 });
+    pos.push({ nom: 'Dos 2', grup: 'canalla', tipus: 'canalla', rengla: '', nivell: troncNivells + 1, ordre: ordre++, x: 0, y: 0, rot: 0 });
+    pos.push({ nom: 'Acotxador', grup: 'canalla', tipus: 'canalla', rengla: '', nivell: troncNivells + 2, ordre: ordre++, x: 0, y: 0, rot: 0 });
+    pos.push({ nom: 'Enxaneta', grup: 'canalla', tipus: 'canalla', rengla: '', nivell: troncNivells + 3, ordre: ordre++, x: 0, y: 0, rot: 0 });
     if (agulla) {
       for (let lvl = 0; lvl < troncNivells - 1; lvl++) {
-        pos.push({ nom: `${NIVELLS[lvl]} de l'agulla`, grup: lvl === 0 ? 'baixos' : 'tronc', rengla: 'agulla', nivell: lvl + 1, ordre: ordre++, x: 0, y: 0, rot: 0 });
+        pos.push({ nom: `${NIVELLS[lvl]} de l'agulla`, grup: lvl === 0 ? 'baixos' : 'tronc', tipus: lvl === 0 ? 'baix' : 'tronc', etiqueta: '', rengla: 'agulla', nivell: lvl + 1, ordre: ordre++, x: 0, y: 0, rot: 0 });
       }
-      pos.push({ nom: 'Enxaneta de l\'agulla', grup: 'canalla', rengla: 'agulla', nivell: troncNivells, ordre: ordre++, x: 0, y: 0, rot: 0 });
+      pos.push({ nom: 'Enxaneta de l\'agulla', grup: 'canalla', tipus: 'canalla', rengla: 'agulla', nivell: troncNivells, ordre: ordre++, x: 0, y: 0, rot: 0 });
     }
   }
 
@@ -73,7 +93,8 @@ function generateAll({ estructura, pisos, agulla = false, folre = false, manille
   const put = (nom, grup, rengla, ang, r, t, rot = 0) => {
     const ux = Math.cos(ang), uy = Math.sin(ang);
     const vx = -uy, vy = ux;
-    pos.push({ nom, grup, rengla, nivell: 0, ordre: ordre++, x: +(C + ux * r + vx * t).toFixed(1), y: +(C + uy * r + vy * t).toFixed(1), rot: +((ang * 180) / Math.PI + 90 + rot).toFixed(0) });
+    const [tipus, etiqueta] = tipusIEtiqueta(nom, grup);
+    pos.push({ nom, grup, tipus, etiqueta, rengla, nivell: 0, ordre: ordre++, x: +(C + ux * r + vx * t).toFixed(1), y: +(C + uy * r + vy * t).toFixed(1), rot: +((ang * 180) / Math.PI + 90 + rot).toFixed(0) });
   };
 
   // Baixos a la base del diagrama (reposicionem els que ja hem creat)

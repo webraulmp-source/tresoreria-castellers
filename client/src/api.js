@@ -55,27 +55,53 @@ export function fmtDateTime(s) { if (!s) return ''; const d = new Date(s.include
 export function todayStr() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 export function initials(n) { return String(n || '?').split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase(); }
 
-/** Tipus de posició a partir del nom, i color associat (per al diagrama de la pinya) */
+/**
+ * Tipus de posició: [id, nom, color, etiqueta curta]. Cada casella pot dur `tipus` i `etiqueta` explícits;
+ * si no (castells antics), es dedueixen del nom.
+ */
 export const TIPUS_POSICIO = [
-  ['baix', 'Baixos', '#6B1C23'],
-  ['agulla', 'Agulla', '#b8860b'],
-  ['crossa', 'Crosses', '#1565c0'],
-  ['contrafort', 'Contraforts', '#2e7d32'],
-  ['lateral', 'Laterals', '#00838f'],
-  ['vent', 'Vents', '#6a1b9a'],
-  ['primeres mans', 'Primeres mans', '#ef6c00'],
-  ['segones mans', 'Segones mans', '#f9a825'],
-  ['mans', 'Mans', '#ef6c00'],
-  ['tap', 'Taps', '#5d4037'],
-  ['folre', 'Folre', '#455a64'],
-  ['manilles', 'Manilles', '#37474f'],
+  ['baix', 'Baixos', '#6B1C23', 'B'],
+  ['agulla', 'Agulla', '#b8860b', 'AG'],
+  ['crossa', 'Crosses', '#1565c0', 'CR'],
+  ['contrafort', 'Contraforts', '#2e7d32', 'CF'],
+  ['mans', 'Mans', '#ef6c00', 'M'],
+  ['lateral', 'Laterals', '#00838f', 'L'],
+  ['vent', 'Vents', '#6a1b9a', 'V'],
+  ['tap', 'Taps', '#5d4037', 'T'],
+  ['folre', 'Folre', '#455a64', 'F'],
+  ['manilles', 'Manilles', '#37474f', 'Ma'],
+  ['puntal', 'Puntals', '#8d6e63', 'P'],
+  ['tronc', 'Tronc', '#6B1C23', ''],
+  ['canalla', 'Pom de dalt', '#c2185b', ''],
+  ['canta', 'Qui canta', '#00695c', ''],
+  ['referencia', 'Referència', '#757575', ''],
+  ['altres', 'Altres', '#757575', ''],
 ];
+/** Tipus que es poden triar a l'editor per a les caselles de la pinya */
+export const TIPUS_PINYA = ['baix', 'agulla', 'crossa', 'contrafort', 'mans', 'lateral', 'vent', 'tap', 'folre', 'manilles', 'puntal'];
+/** Grup (pestanya) on va cada tipus */
+export const GRUP_DEL_TIPUS = { baix: 'baixos', folre: 'folre', manilles: 'manilles', puntal: 'puntals', tronc: 'tronc', canalla: 'canalla', canta: 'canta', referencia: 'referencia' };
+export const GRUPS_POSICIO = { pinya: 'Pinya', folre: 'Folre', manilles: 'Manilles', puntals: 'Puntals', baixos: 'Baixos', tronc: 'Tronc', canalla: 'Pom de dalt', canta: 'Qui canta', referencia: 'Referències' };
+const tipusById = (k) => TIPUS_POSICIO.find((t) => t[0] === k);
 export function tipusPosicio(p) {
-  if (p.grup === 'baixos') return TIPUS_POSICIO[0];
+  if (p.tipus && tipusById(p.tipus)) return tipusById(p.tipus);
+  if (p.grup === 'baixos') return tipusById('baix');
+  if (['folre', 'manilles', 'canalla', 'canta', 'referencia', 'tronc'].includes(p.grup)) return tipusById(p.grup);
+  if (p.grup === 'puntals') return tipusById('puntal');
   const n = String(p.nom || '').toLowerCase();
-  if (p.grup === 'folre') return TIPUS_POSICIO.find((t) => t[0] === 'folre');
-  if (p.grup === 'manilles') return TIPUS_POSICIO.find((t) => t[0] === 'manilles');
-  return TIPUS_POSICIO.find((t) => n.startsWith(t[0])) || ['altres', 'Altres', '#757575'];
+  if (n.includes('mans')) return tipusById('mans');
+  return TIPUS_POSICIO.find((t) => t[3] && n.startsWith(t[0])) || tipusById('altres');
+}
+const ordinal = (n) => (/primer|1es|1a/.test(n) ? '1a' : /segon|2es|2a/.test(n) ? '2a' : /tercer|3es|3a/.test(n) ? '3a' : /quart|4es|4a/.test(n) ? '4a' : '');
+/** Etiqueta curta que es dibuixa a la casella (B, CR, CF, AG, M 1a, L, V, T, F CR, Ma CF…) */
+export function etiquetaDe(p) {
+  if (p.etiqueta) return p.etiqueta;
+  const t = tipusPosicio(p);
+  const n = String(p.nom || '').toLowerCase();
+  if (t[0] === 'mans') { const o = ordinal(n); return o ? `M ${o}` : 'M'; }
+  if (t[0] === 'folre' || t[0] === 'manilles') { const sub = n.includes('crossa') ? 'CR' : n.includes('contrafort') ? 'CF' : n.includes('mans') ? 'M' : ''; return sub ? `${t[3]} ${sub}` : t[3]; }
+  if (t[3]) return t[3];
+  return String(p.nom || '').replace(/^Enxaneta de l'agulla$/, 'Enx. agulla');
 }
 /** Alçada «útil» per a la pinya: espatlla si en té, si no la completa */
 export function fmtAlcada(m) {

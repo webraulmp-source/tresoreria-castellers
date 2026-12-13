@@ -5,7 +5,7 @@ import { str } from '../util.js';
 import { descripcioCastell } from '../services/pinyaTemplates.js';
 
 /**
- * Castells oficials per tram (p. ex. «Temporada 2027», «T1 2027»): pinyes de referència que la tècnica
+ * Castells objectiu per tram (p. ex. «Temporada 2027», «T1 2027»): pinyes de referència que la tècnica
  * prepara un cop i copia a cada assaig o actuació. Els castells d'un tram es guarden com a castells amb
  * event_id = 'tram:<id>', de manera que l'editor de pinyes és el mateix que el de les activitats.
  */

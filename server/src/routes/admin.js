@@ -46,14 +46,17 @@ adminRouter.get('/plantilles/:id', wrap(async (req, res) => {
   if (!t) return res.status(404).json({ error: 'Plantilla no trobada' });
   res.json({ ...t, n_posicions: t.estructura.length, descripcio_auto: descripcioCastell(t.nom) });
 }));
-const POS_FIELDS = ['nom', 'grup', 'rengla', 'nivell', 'ordre', 'x', 'y', 'rot'];
+const POS_FIELDS = ['nom', 'grup', 'tipus', 'etiqueta', 'mida', 'rengla', 'nivell', 'ordre', 'x', 'y', 'rot'];
+const GRUPS_VALIDS = ['pinya', 'folre', 'manilles', 'puntals', 'baixos', 'tronc', 'canalla', 'canta', 'referencia'];
 function cleanEstructura(arr) {
   if (!Array.isArray(arr)) throw new Error('Estructura no vàlida');
   return arr.map((p, i) => {
     const o = {};
     for (const k of POS_FIELDS) o[k] = p[k];
     o.nom = str(o.nom); if (!o.nom) throw new Error(`La casella ${i + 1} no té nom`);
-    o.grup = str(o.grup) || 'pinya'; o.rengla = str(o.rengla);
+    o.grup = GRUPS_VALIDS.includes(o.grup) ? o.grup : 'pinya'; o.rengla = str(o.rengla);
+    o.tipus = str(o.tipus).slice(0, 20); o.etiqueta = str(o.etiqueta).slice(0, 14);
+    o.mida = Math.max(0.5, Math.min(2, Number(o.mida) || 1)); if (o.mida === 1) delete o.mida;
     o.nivell = Number(o.nivell) || 0; o.ordre = Number.isFinite(Number(o.ordre)) ? Number(o.ordre) : i;
     o.x = Math.max(0, Math.min(100, Number(o.x) || 0)); o.y = Math.max(0, Math.min(100, Number(o.y) || 0)); o.rot = Number(o.rot) || 0;
     return o;

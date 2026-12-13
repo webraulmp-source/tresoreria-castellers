@@ -84,7 +84,8 @@ export default function App() {
               <Route path="/configuracio" element={<SettingsPage />} />
               <Route path="/plantilles" element={<TemplatesPage />} />
               <Route path="/plantilles/:id" element={<TemplateEditorPage />} />
-              <Route path="/castells-oficials" element={<OficialsPage />} />
+              <Route path="/castells-objectiu" element={<OficialsPage />} />
+              <Route path="/castells-oficials" element={<Navigate to="/castells-objectiu" replace />} />
               <Route path="/grups" element={<GrupsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
@@ -112,7 +113,7 @@ function Layout() {
     ...(canSeeMembers(user) ? [['/membres', 'Membres', Icons.people]] : []),
     ...(canSeeStats(user) ? [['/assistencia', 'Assistència', Icons.chart]] : []),
     ...(canSend(user) ? [['/missatge', 'Enviar missatge', Icons.send], ['/grups', 'Grups d\'avisos', Icons.people]] : []),
-    ...(canManagePinyes(user) ? [['/plantilles', 'Plantilles', Icons.pinya], ['/castells-oficials', 'Castells oficials', Icons.pinya]] : []),
+    ...(canManagePinyes(user) ? [['/plantilles', 'Plantilles', Icons.pinya], ['/castells-objectiu', 'Castells objectiu', Icons.pinya]] : []),
     ['/notificacions', 'Notificacions', Icons.bell],
     ['/perfil', 'El meu perfil', Icons.user],
     ...(user.rol === 'admin' ? [['/configuracio', 'Configuració', Icons.settings]] : []),

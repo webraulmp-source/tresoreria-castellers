@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { useAuth, canManagePinyes } from '../App.jsx';
 import { Spinner, Alert, useLoad, Modal, Input, Select, useToast, Pill } from '../components/ui.jsx';
 
-/** Castells oficials per tram: pinyes de referència que es copien a cada assaig o actuació */
+/** Castells objectiu per tram: pinyes de referència que es copien a cada assaig o actuació */
 export default function OficialsPage() {
   const { user } = useAuth();
   const toast = useToast();
@@ -12,7 +12,7 @@ export default function OficialsPage() {
   const tpl = useLoad(() => api.get('/admin/plantilles'));
   const [nouTram, setNouTram] = useState(null);
   const [nouCastell, setNouCastell] = useState(null);
-  if (!canManagePinyes(user)) return <Alert type="error">No tens permís per veure els castells oficials.</Alert>;
+  if (!canManagePinyes(user)) return <Alert type="error">No tens permís per veure els castells objectiu.</Alert>;
   if (trams.loading) return <Spinner />;
   const creaTram = async () => { try { await api.post('/trams', { nom: nouTram }); setNouTram(null); trams.reload(); } catch (e) { toast(e.message); } };
   const creaCastell = async () => {
@@ -23,7 +23,7 @@ export default function OficialsPage() {
   const tots = (trams.data || []).flatMap((t) => t.castells.map((c) => ({ ...c, tram: t.nom })));
   return (
     <div className="stack">
-      <div className="row between"><div><h1>Castells oficials</h1><p className="muted small" style={{ margin: 0 }}>Les pinyes, troncs i poms de referència de cada tram. Des de qualsevol activitat es copien amb un clic, amb la gent ja col·locada. Només els veu la tècnica.</p></div>
+      <div className="row between"><div><h1>Castells objectiu</h1><p className="muted small" style={{ margin: 0 }}>Els castells que la colla es proposa a cada tram, amb la pinya, el tronc i el pom de referència. Des de qualsevol activitat es copien amb un clic, amb la gent ja col·locada. Només els veu la tècnica.</p></div>
         <button className="btn sm" onClick={() => setNouTram('')}>+ Nou tram</button></div>
       {(trams.data || []).length === 0 && <div className="card empty">Encara no hi ha cap tram. Crea'n un (per exemple «Temporada 2027» o «T1 2027») i afegeix-hi els castells.</div>}
       {(trams.data || []).map((t) => (
@@ -49,7 +49,7 @@ export default function OficialsPage() {
         </Modal>
       )}
       {nouCastell && (
-        <Modal title="Nou castell oficial" onClose={() => setNouCastell(null)}>
+        <Modal title="Nou castell objectiu" onClose={() => setNouCastell(null)}>
           <Input label="Castell" value={nouCastell.nom} onChange={(e) => setNouCastell({ ...nouCastell, nom: e.target.value })} placeholder="3d7, 4d7a, p5…" autoFocus hint="S'usa la plantilla amb aquest nom; si no n'hi ha, es genera." />
           <Select label="O copia un castell ja fet (amb la gent)" value={nouCastell.copia_de} onChange={(e) => setNouCastell({ ...nouCastell, copia_de: e.target.value })} options={[['', '— Des de la plantilla —'], ...tots.map((c) => [c.id, `${c.nom} · ${c.tram}`])]} />
           <div className="tiny muted mb">Plantilles disponibles: {(tpl.data || []).map((t) => t.nom).join(', ')}</div>

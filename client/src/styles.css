@@ -180,9 +180,12 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: .9rem; }
 
 /* Pinya diagram */
 .pinya-wrap { position: relative; width: 100%; aspect-ratio: 1; background: radial-gradient(circle at 50% 50%, #fff 0, #f7f3f1 70%, #efe9e6 100%); border-radius: 50%; border: 1px solid var(--line); overflow: hidden; touch-action: none; }
-.pos { position: absolute; width: 10.5%; height: 6.2%; border-radius: 4px; background: #fff; border: 2px solid var(--pc, #999); color: var(--pc, #555); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: clamp(6px, 1.5vw, 10px); font-weight: 700; text-align: center; line-height: 1.05; cursor: pointer; overflow: hidden; padding: 1px 2px; user-select: none; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.pos { position: absolute; width: calc(10.5% * var(--sz, 1)); height: calc(6.2% * var(--sz, 1)); border-radius: 4px; background: #fff; border: 2px solid var(--pc, #999); color: var(--pc, #555); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: clamp(6px, 1.5vw, 10px); font-weight: 700; text-align: center; line-height: 1.05; cursor: pointer; overflow: hidden; padding: 1px 2px; user-select: none; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
 .pos .h { font-weight: 500; font-size: .85em; opacity: .85; }
-.pos.baixos { width: 11.5%; height: 7%; }
+.pos.baixos { width: calc(11.5% * var(--sz, 1)); height: calc(7% * var(--sz, 1)); }
+.pos.referencia { width: auto; min-width: 9%; height: auto; padding: 2px 7px; border-radius: 999px; border: 1.5px dashed #8a8a8a; background: rgba(255,255,255,.85); color: #444; font-weight: 600; white-space: nowrap; cursor: default; box-shadow: none; }
+.pos.referencia.sel { cursor: pointer; }
+.marquee { position: absolute; border: 1.5px dashed var(--primary); background: rgba(136,23,25,.08); pointer-events: none; z-index: 3; }
 .pos.assigned { background: var(--pc, #555); border-color: var(--pc, #555); color: #fff; }
 .pos.folre, .pos.manilles { border-style: dashed; }
 .pos.sel { outline: 3px solid #ffb300; outline-offset: 1px; z-index: 2; }
@@ -232,6 +235,21 @@ code.inline { background: #f0ecea; padding: .1rem .4rem; border-radius: 5px; fon
 .tpl-card .tpl-thumb .pinya-wrap { pointer-events: none; }
 .tpl-card .tpl-thumb .pos { font-size: 0; border-width: 1px; box-shadow: none; }
 .card + .card.tpl-card { margin-top: 0; }
+/* Editor de plantilles */
+.ed-tabs { display: inline-flex; gap: .15rem; background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: .2rem; flex-wrap: wrap; }
+.ed-tabs button { border: 0; background: transparent; padding: .4rem .8rem; border-radius: 999px; font-weight: 600; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; gap: .3rem; }
+.ed-tabs button.active { background: var(--text); color: #fff; }
+.ed-tabs button .n { font-size: .7rem; opacity: .7; font-weight: 500; }
+.menu { position: absolute; top: calc(100% + 4px); left: 0; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); min-width: 220px; z-index: 30; padding: .3rem; }
+.menu button { display: flex; width: 100%; text-align: left; border: 0; background: transparent; padding: .5rem .7rem; border-radius: 8px; cursor: pointer; gap: .5rem; align-items: center; }
+.menu button:hover { background: #f5f0ef; } .menu button:disabled { opacity: .4; cursor: default; }
+.ed-tools { display: flex; gap: .3rem; flex-wrap: wrap; align-items: center; }
+.ed-tools .sep { width: 1px; height: 22px; background: var(--line); margin: 0 .2rem; }
+.tipus-chips { display: flex; flex-wrap: wrap; gap: .3rem; }
+.tipus-chips .chip { border-color: var(--tc); color: var(--tc); background: #fff; }
+.tipus-chips .chip.active { background: var(--tc); color: #fff; }
+.canta-list .list-item input { flex: 1; border: 1px solid var(--line); border-radius: 8px; padding: .4rem .6rem; }
+.kbd { display: inline-block; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 .35rem; font-size: .78rem; font-family: ui-monospace, monospace; background: #fafafa; }
 .editor-layout { display: grid; grid-template-columns: 1fr; gap: .75rem; align-items: start; }
 @media (min-width: 900px) { .editor-layout { grid-template-columns: minmax(0, 1fr) 300px; } .editor-panel { position: sticky; top: 1rem; } }
 .card + .card.editor-panel { margin-top: 0; }

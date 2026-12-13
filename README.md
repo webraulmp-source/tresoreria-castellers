@@ -27,12 +27,14 @@ correu electrònic, notificacions push o WhatsApp.
 
 **Per a la tècnica**
 - **Editor de plantilles**: 22 plantilles de sèrie (gamma de 4 a 9, amb agulla, folre i manilles) que es poden
-  editar casella a casella (moure, girar, duplicar, mirall, pestanyes de pinya, folre, manilles i tronc) o crear de nou.
-- **Castells oficials per tram**: pinyes de referència amb la gent col·locada que es copien a qualsevol activitat amb un clic.
+  retocar o crear de nou: caselles amb etiqueta curta (B, CR, CF, AG, M 1a, L, V, T…), tipus amb color, mida i gir,
+  selecció múltiple arrossegant, copiar i enganxar entre plantilles, pestanyes de folre, manilles i puntals,
+  **referències** (escenari, església…) perquè la gent se situï, i **qui canta** el castell sense ocupar lloc a la pinya.
+- **Castells objectiu per tram**: els castells que la colla es proposa, amb la gent col·locada, que es copien a qualsevol activitat amb un clic.
 - **Pissarra de l'assaig**: cada prova amb la seva hora (castells, proves netes «2d5n», pilars + pom, descans…),
   ordenada per hora, i avisos de qui no hi serà a cada prova segons les respostes d'assistència (no ve, arriba
   tard, marxa abans), amb el recompte de gent disponible a cada hora.
-- Crear castells per a cada activitat (3d7, 4d7a, p5, 2d8f…) a partir de la plantilla o d'un castell oficial.
+- Crear castells per a cada activitat (3d7, 4d7a, p5, 2d8f…) a partir de la plantilla o d'un castell objectiu.
 - Assignar castellers a les posicions (preferentment entre els que han confirmat), moure posicions al diagrama,
   afegir-ne de noves i avisar cada casteller de la seva posició.
 - Taula del tronc amb l'alçada fins a l'espatlla de cada casteller, l'acumulada per pis i la diferència entre rengles,
@@ -188,7 +190,7 @@ server/src/
   seed.js                 dades de demostració
 client/src/
   App.jsx                 rutes i disposició (barra inferior al mòbil, lateral a l'ordinador)
-  pages/                  Inici, Calendari, Activitat, Formulari, Pinya, Plantilles (llista i editor), Castells oficials, Grups, Membres, Membre/Perfil, Notificacions, Assistència, Missatge, Configuració
+  pages/                  Inici, Calendari, Activitat, Formulari, Pinya, Plantilles (llista i editor), Castells objectiu, Grups, Membres, Membre/Perfil, Notificacions, Assistència, Missatge, Configuració
   components/             targeta d'activitat amb «Vinc/Potser/No», elements d'interfície
 client/public/            manifest PWA, service worker, icones
 firebase.json             Hosting (client/dist + rewrite /api → funció), Functions (server/), Firestore
@@ -206,7 +208,7 @@ Hi ha quatre rols de sèrie (Administrador/a, Junta, Tècnica, Casteller/a) i l'
 | Veure qui va al tronc (noms, alçades, taula del tronc) | junta, tècnica |
 | Veure les dades personals de tothom | junta, tècnica |
 | Gestionar activitats (crear, editar, passar llista, missatges d'activitat) | junta, tècnica |
-| Preparar castells i pinyes (pissarra, plantilles, castells oficials) | tècnica |
+| Preparar castells i pinyes (pissarra, plantilles, castells objectiu) | tècnica |
 | Assignar la posició habitual de cada membre (tronc i pinya; el membre no s'ho pot canviar) | tècnica |
 | Gestionar membres (altes, rols, invitacions, exportació) | junta |
 | Enviar missatges a la colla i grups d'avisos | junta, tècnica |
