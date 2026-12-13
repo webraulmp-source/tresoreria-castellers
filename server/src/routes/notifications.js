@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { config } from '../config.js';
+import { pushEnabled, pushError } from '../services/push.js';
 import { memberById, updateMember, inboxOf, markInboxRead, upsertPushSub, deletePushSub, notificationLog, activeMemberIds, groupById, groupMembers } from '../data.js';
 import { requireAuth, requirePerm, requireAdmin, safeJson } from '../auth.js';
 import { notify, channelStatus } from '../services/notify.js';
@@ -15,7 +16,7 @@ notificationsRouter.get('/', wrap(async (req, res) => res.json(await inboxOf(req
 notificationsRouter.post('/llegides', wrap(async (req, res) => { await markInboxRead(req.user.id); res.json({ ok: true }); }));
 
 /** Subscripció push del navegador */
-notificationsRouter.get('/push/key', (req, res) => res.json({ publicKey: config.vapid.publicKey, enabled: !!config.vapid.publicKey }));
+notificationsRouter.get('/push/key', (req, res) => res.json({ publicKey: config.vapid.publicKey, enabled: pushEnabled(), motiu: pushEnabled() ? '' : pushError() }));
 notificationsRouter.post('/push/subscribe', wrap(async (req, res) => {
   const s = req.body?.subscription || req.body;
   if (!s?.endpoint || !s?.keys?.p256dh || !s?.keys?.auth) return res.status(400).json({ error: 'Subscripció no vàlida' });

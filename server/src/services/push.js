@@ -2,11 +2,24 @@ import webpush from 'web-push';
 import { config } from '../config.js';
 import { pushSubsOf, deletePushSubById } from '../data.js';
 
-export function pushEnabled() { return !!(config.vapid.publicKey && config.vapid.privateKey); }
-
-if (pushEnabled()) {
-  webpush.setVapidDetails(config.vapid.subject, config.vapid.publicKey, config.vapid.privateKey);
+/**
+ * Les claus VAPID es validen en arrencar. Si falten o no tenen el format correcte (p. ex. el secret encara
+ * és el «-» de quan es va crear, o s'ha enganxat amb cometes o espais), el push queda desactivat amb un avís
+ * al registre en comptes de tombar el servidor sencer.
+ */
+let vapidOk = false;
+let vapidError = '';
+const net = (v) => String(v || '').trim().replace(/^["']|["']$/g, '');
+const pub = net(config.vapid.publicKey), priv = net(config.vapid.privateKey), subject = net(config.vapid.subject) || 'mailto:colla@localhost';
+if (pub && priv) {
+  try { webpush.setVapidDetails(subject, pub, priv); vapidOk = true; }
+  catch (e) { vapidError = e.message; console.warn(`⚠ Push desactivat: les claus VAPID no són vàlides (${e.message}). Revisa VAPID_PUBLIC_KEY, el secret VAPID_PRIVATE_KEY i VAPID_SUBJECT.`); }
+} else if (pub || priv) {
+  vapidError = pub ? 'falta la clau privada (secret VAPID_PRIVATE_KEY)' : 'falta la clau pública (VAPID_PUBLIC_KEY a server/.env)';
+  console.warn(`⚠ Push desactivat: ${vapidError}.`);
 }
+export function pushEnabled() { return vapidOk; }
+export function pushError() { return vapidError; }
 
 export async function sendPushToMember(memberId, payload) {
   if (!pushEnabled()) return { simulated: true };

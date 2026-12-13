@@ -93,7 +93,7 @@ export default function NotificationsPage() {
             <h3>Push en aquest dispositiu</h3>
             {pushState === 'unsupported' && <Alert type="warn">Aquest navegador no permet notificacions push.{isIos && !standalone && <> A l'iPhone cal <b>afegir l'app a la pantalla d'inici</b> (botó Compartir → «Afegeix a la pantalla d'inici») i obrir-la des d'allà.</>}</Alert>}
             {pushState === 'denied' && <Alert type="warn">Has bloquejat les notificacions en aquest navegador. Permet-les des de la configuració del lloc web.</Alert>}
-            {!p.channels.push && <Alert type="info">L'administrador encara no ha configurat les claus push al servidor.</Alert>}
+            {!p.channels.push && <Alert type="info">L'administrador encara no ha configurat les claus push al servidor.{user.rol === 'admin' && p.channels.push_motiu ? <> Motiu: <b>{p.channels.push_motiu}</b></> : null}</Alert>}
             <div className="row">
               {pushState === 'on' ? <button className="btn sm ghost" onClick={disablePush}>Desactiva en aquest dispositiu</button> : <button className="btn sm" onClick={enablePush} disabled={pushState === 'unsupported'}>Activa les notificacions push</button>}
               <button className="btn sm secondary" onClick={test}>Envia'm una prova</button>

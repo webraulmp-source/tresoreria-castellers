@@ -2,7 +2,7 @@ import { getSetting, membersMap, addNotification, activeMemberIds as _activeMemb
 import { config } from '../config.js';
 import { safeJson } from '../auth.js';
 import { sendMail, textToHtml, mailEnabled } from './mail.js';
-import { sendPushToMember, pushEnabled } from './push.js';
+import { sendPushToMember, pushEnabled, pushError } from './push.js';
 import { sendWhatsApp, whatsappEnabled } from './whatsapp.js';
 import { isEmail } from '../util.js';
 
@@ -27,7 +27,7 @@ export function prefsOf(member) {
 }
 
 export function channelStatus() {
-  return { email: mailEnabled(), push: pushEnabled(), whatsapp: whatsappEnabled() };
+  return { email: mailEnabled(), push: pushEnabled(), whatsapp: whatsappEnabled(), push_motiu: pushEnabled() ? '' : pushError() };
 }
 
 const insertLog = (row) => addNotification(row);
