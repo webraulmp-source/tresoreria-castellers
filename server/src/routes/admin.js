@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { llistaAuditoria } from '../services/auditoria.js';
-import { getSetting, setSettings, allSettings, DEFAULT_SETTINGS, listTemplates, templateById, templateByNom, upsertTemplate, updateTemplate, deleteTemplate, listMembers, listEvents, attendanceByTemporada, castellsByTemporada } from '../data.js';
+import { getSetting, setSettings, allSettings, DEFAULT_SETTINGS, listTemplates, templateById, templateByNom, upsertTemplate, updateTemplate, deleteTemplate, listMembers, listEvents, attendanceByTemporada, castellsByTemporada, membersMap } from '../data.js';
 import { requireAuth, requirePerm, requireAdmin } from '../auth.js';
 import { PERMISOS, PERMIS_IDS, ROLS_BASE, getRols, getPermisos } from '../permissions.js';
 import { listMembers as _lm, updateMember } from '../data.js';
@@ -148,6 +148,26 @@ adminRouter.get('/analitica/castells', requirePerm('veure_estadistiques'), wrap(
   }
   items.sort((a, b) => a.event_data.localeCompare(b.event_data) || a.nom.localeCompare(b.nom));
   res.json({ temporada, items });
+}));
+
+/** Analítica del tronc (només tècnica): cada posició de tronc, baixos o pom ocupada en castells amb resultat */
+adminRouter.get('/analitica/tronc', requirePerm('gestionar_pinyes'), wrap(async (req, res) => {
+  const temporada = String(req.query.temporada || await getSetting('temporada_actual'));
+  const events = new Map((await listEvents({ temporada })).map((e) => [e.id, e]));
+  const items = [];
+  const ids = new Set();
+  for (const c of await castellsByTemporada(temporada)) {
+    if (String(c.event_id).startsWith('tram:')) continue;
+    const ev = events.get(c.event_id); if (!ev || ev.cancelat) continue;
+    const spec = parseCastell(c.nom); if (!spec || (c.estat || 'previst') === 'previst') continue;
+    for (const p of c.posicions) {
+      if (!p.member_id || !['baixos', 'tronc', 'canalla'].includes(p.grup)) continue;
+      ids.add(p.member_id);
+      items.push({ member_id: p.member_id, posicio: p.nom, grup: p.grup, nivell: p.nivell || 0, castell: c.nom, estat: c.estat, gamma: spec.pisos, event_id: ev.id, event_titol: ev.titol, event_tipus: ev.tipus, event_data: ev.data });
+    }
+  }
+  const members = await membersMap([...ids]);
+  res.json({ temporada, items: items.map((i) => ({ ...i, nom_mostrar: members.get(i.member_id) ? nomMostrar(members.get(i.member_id)) : '—' })) });
 }));
 
 // ── Rols i permisos (administració) ───────────────────────

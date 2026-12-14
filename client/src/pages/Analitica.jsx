@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, TIPUS, fmtShort } from '../api.js';
-import { useAuth, canSeeStats } from '../App.jsx';
+import { useAuth, canSeeStats, canManagePinyes } from '../App.jsx';
 import { Spinner, Alert, useLoad, Tabs, Pill } from '../components/ui.jsx';
 import { AttendanceStats } from './Attendance.jsx';
 
@@ -35,9 +35,11 @@ const agrupa = (items, keyFn) => {
 export default function AnaliticaPage() {
   const { user } = useAuth();
   const [tab, setTab] = useState('castells');
+  const [q, setQ] = useState('');
   const temporades = useLoad(() => api.get('/esdeveniments/temporades'));
   const [temporada, setTemporada] = useState('');
   const [ambit, setAmbit] = useState('actuacions');
+  const tronc = useLoad(() => (tab === 'tronc' ? api.get(`/admin/analitica/tronc${temporada ? `?temporada=${temporada}` : ''}`) : Promise.resolve(null)), [tab, temporada]);
   const data = useLoad(() => (tab === 'castells' ? api.get(`/admin/analitica/castells${temporada ? `?temporada=${temporada}` : ''}`) : Promise.resolve(null)), [tab, temporada]);
   const items = useMemo(() => (data.data?.items || []).filter((it) => enAmbit(it, ambit)), [data.data, ambit]);
   if (!canSeeStats(user)) return <Alert type="error">No tens permís per veure l'analítica.</Alert>;
@@ -52,7 +54,50 @@ export default function AnaliticaPage() {
   return (
     <div className="stack">
       <div><h1>Analítica</h1><p className="muted small" style={{ margin: 0 }}>Assistència dels membres i castells per gamma i resultat, per temporada.</p></div>
-      <Tabs tabs={[['castells', 'Castells'], ['assistencia', 'Assistència']]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['castells', 'Castells'], ['assistencia', 'Assistència'], ...(canManagePinyes(user) ? [['tronc', 'Tronc i canalla']] : [])]} value={tab} onChange={setTab} />
+      {tab === 'tronc' && (
+        <div className="stack">
+          <p className="small muted" style={{ margin: 0 }}>Quants castells de cada ha fet cada membre al tronc, als baixos o al pom de dalt. Compten les proves amb resultat (descarregat o carregat; els intents a part). Només ho veu la tècnica.</p>
+          <div className="row">
+            <select value={temporada} onChange={(e) => setTemporada(e.target.value)} style={{ padding: '.4rem', borderRadius: 8, border: '1px solid var(--line)' }}><option value="">Temporada actual</option>{(temporades.data || []).map((t) => <option key={t} value={t}>{t}</option>)}</select>
+            {AMBIT.map(([k, l]) => <button key={k} className={`chip ${ambit === k ? 'active' : ''}`} onClick={() => setAmbit(k)}>{l}</button>)}
+            <input placeholder="Cerca un membre…" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1, minWidth: 160, padding: '.45rem', border: '1px solid var(--line)', borderRadius: 10 }} />
+          </div>
+          <Alert type="error">{tronc.error}</Alert>
+          {tronc.loading && <Spinner />}
+          {tronc.data && (() => {
+            const its = (tronc.data.items || []).filter((i) => enAmbit(i, ambit));
+            const per = new Map();
+            for (const i of its) {
+              if (!per.has(i.member_id)) per.set(i.member_id, { id: i.member_id, nom: i.nom_mostrar, fets: new Map(), intents: new Map(), posicions: new Map(), total: 0, nIntents: 0 });
+              const m = per.get(i.member_id); const fet = i.estat === 'descarregat' || i.estat === 'carregat';
+              const bucket = fet ? m.fets : m.intents; bucket.set(i.castell, (bucket.get(i.castell) || 0) + 1);
+              if (fet) m.total++; else m.nIntents++;
+              const pos = i.posicio.replace(/ \d+$| (dreta|esquerra|única|del pilar|de l'agulla)$/i, '').toLowerCase(); m.posicions.set(pos, (m.posicions.get(pos) || 0) + 1);
+            }
+            const rows = [...per.values()].filter((m) => !q || m.nom.toLowerCase().includes(q.toLowerCase())).sort((a, b) => b.total - a.total || b.nIntents - a.nIntents || a.nom.localeCompare(b.nom));
+            const chips = (map) => [...map.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+            return (
+              <div className="card tbl-wrap">
+                {rows.length === 0 && <div className="empty">Cap castell amb resultat on hi hagi gent col·locada al tronc o al pom.</div>}
+                {rows.length > 0 && (
+                  <table className="tbl">
+                    <thead><tr><th>Membre</th><th className="right">Fets</th><th>Castells</th><th className="hide-mobile">Posicions</th></tr></thead>
+                    <tbody>{rows.map((m) => (
+                      <tr key={m.id}>
+                        <td><Link to={`/membres/${m.id}`} style={{ color: 'inherit' }}><b>{m.nom}</b></Link></td>
+                        <td className="right"><b>{m.total}</b>{m.nIntents > 0 && <div className="tiny muted">+{m.nIntents} int.</div>}</td>
+                        <td><div className="row" style={{ gap: '.25rem' }}>{chips(m.fets).map(([c, n]) => <span key={c} className="pill ok">{n}× {c}</span>)}{chips(m.intents).map(([c, n]) => <span key={`i${c}`} className="pill warn" title="intents">{n}× {c}</span>)}</div></td>
+                        <td className="hide-mobile small muted">{chips(m.posicions).map(([p, n]) => `${p} (${n})`).join(', ')}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                )}
+              </div>
+            );
+          })()}
+        </div>
+      )}
       {tab === 'assistencia' && <AttendanceStats />}
       {tab === 'castells' && (
         <div className="stack">

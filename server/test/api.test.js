@@ -565,3 +565,19 @@ test('pissarra: reordenar i hores en cadena', async () => {
   assert.deepEqual(r.body.map((x) => x.nom), ['Descans', '4d7', '3d7']); assert.equal(r.body[0].hora, '21:20');
   assert.equal((await call('PUT', `/api/esdeveniments/${ev.body.id}/pissarra`, { des_de: a.body.id, hora: '25:99' })).status, 400);
 });
+
+test('analítica del tronc: castells fets per cada membre', async () => {
+  const ev = await call('POST', '/api/esdeveniments', { titol: 'Actuació tronc', tipus: 'actuacio', data: '2026-10-25' });
+  const mk = async (nom, estat) => { const c = await call('POST', `/api/esdeveniments/${ev.body.id}/castells`, { nom }); const seg = c.body.posicions.find((p) => p.nom === 'Segon 1'); const cr = c.body.posicions.find((p) => p.nom.startsWith('Crossa')); await call('PUT', `/api/esdeveniments/${ev.body.id}/castells/${c.body.id}/posicions`, { assignacions: [{ position_id: seg.id, member_id: martaId }, ...(cr ? [{ position_id: cr.id, member_id: pauId }] : [])] }); await call('PUT', `/api/esdeveniments/${ev.body.id}/castells/${c.body.id}`, { estat }); };
+  await mk('4d6', 'descarregat'); await mk('4d6', 'carregat'); await mk('3d6a', 'descarregat'); await mk('3d6', 'intent');
+  const r = await call('GET', '/api/admin/analitica/tronc?temporada=2026');
+  assert.equal(r.status, 200);
+  const marta = r.body.items.filter((i) => i.member_id === martaId && i.event_id === ev.body.id);
+  assert.equal(marta.filter((i) => i.castell === '4d6').length, 2); assert.equal(marta.filter((i) => i.castell === '3d6a').length, 1); assert.equal(marta.find((i) => i.castell === '3d6').estat, 'intent');
+  assert.ok(!r.body.items.some((i) => i.member_id === pauId && i.event_id === ev.body.id)); // la pinya no compta
+  // la junta sense gestionar pinyes no hi accedeix
+  const adminCookie = cookie; cookie = '';
+  await call('POST', '/api/auth/login', { email: 'pau@test.cat', password: 'contrasenya1' });
+  assert.equal((await call('GET', '/api/admin/analitica/tronc')).status, 403);
+  cookie = adminCookie;
+});

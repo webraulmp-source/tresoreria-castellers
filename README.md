@@ -37,6 +37,7 @@ correu electrònic, notificacions push o WhatsApp.
   s'avisa qui hi és col·locat. Els castellers no veuen castells en preparació.
 - **Analítica** (tècnica i junta): assistència per membre i temporada, i castells per gamma i resultat
   (descarregat, carregat, intent, intent desmuntat), per actuacions o assajos, per castell i per activitat.
+  Només per a la tècnica, «Tronc i canalla»: quants castells de cada ha fet cada membre al tronc o al pom.
 - **Àpats i autocar**: a qualsevol activitat la junta pot obrir un dinar o sopar amb inscripció (menú normal,
   vegetarià, vegà, sense gluten o sense lactosa, preu, data límit i convidats de fora de la colla) i un
   desplaçament en autocar amb places, data límit i acompanyants; la junta veu les llistes i les baixa en CSV.
