@@ -381,14 +381,61 @@ eventsRouter.get('/:id/castells', wrap(async (req, res) => {
   res.json((await Promise.all(castellsVisibles(await castellsByEvent(owner.id), req.user).map((c) => outCastell(c, owner.id)))).map((c) => perRol(c, req.user)));
 }));
 
-/** Pissarra de l'assaig: les proves ordenades per hora, amb qui no hi serà a cada una */
+/** Pissarra de l'assaig: les proves en l'ordre de la pissarra, amb qui no hi serà a cada una */
+async function pissarraOut(ev, user) {
+  const castells = await Promise.all(castellsVisibles(await castellsByEvent(ev.id), user).map((c) => outCastell(c, ev.id)));
+  castells.sort((a, b) => a.ordre - b.ordre || (a.hora || '99').localeCompare(b.hora || '99'));
+  return castells.map((c) => ({ id: c.id, nom: c.nom, descripcio: c.descripcio, estat: c.estat, hora: c.hora || '', durada: c.durada || 0, neta: c.neta || 0, publicat: esPublicat(c) ? 1 : 0, notes: c.notes, ordre: c.ordre,
+    total: c.posicions.length, assignats: c.posicions.filter((p) => p.member_id).length, conflictes: canSeeTronc(user) ? c.conflictes : [], presents_a_lhora: c.presents_a_lhora }));
+}
 eventsRouter.get('/:id/pissarra', wrap(async (req, res) => {
   const ev = await loadEvent(req, res); if (!ev) return;
-  const castells = await Promise.all(castellsVisibles(await castellsByEvent(ev.id), req.user).map((c) => outCastell(c, ev.id)));
-  castells.sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99') || a.ordre - b.ordre);
-  res.json(castells.map((c) => ({ id: c.id, nom: c.nom, descripcio: c.descripcio, estat: c.estat, hora: c.hora || '', durada: c.durada || 0, neta: c.neta || 0, publicat: esPublicat(c) ? 1 : 0, notes: c.notes, ordre: c.ordre,
-    total: c.posicions.length, assignats: c.posicions.filter((p) => p.member_id).length, conflictes: canSeeTronc(req.user) ? c.conflictes : [], presents_a_lhora: c.presents_a_lhora })));
+  res.json(await pissarraOut(ev, req.user));
 }));
+const aMinuts = (h) => { const m = /^(\d{2}):(\d{2})$/.exec(h || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+const aHora = (min) => `${String(Math.floor((min % 1440) / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+/**
+ * Reordenar la pissarra i encadenar les hores: { ids?: [castell ids en ordre], des_de?: id, hora?: 'HH:MM', cadena?: bool }
+ * - ids: nou ordre de les proves
+ * - des_de + hora: posa aquesta hora a la prova i, amb cadena, recalcula les següents (hora anterior + durada)
+ * - cadena sola: recalcula totes les hores a partir de la primera prova (o de l'hora d'inici de l'activitat)
+ */
+eventsRouter.put('/:id/pissarra', requirePerm('gestionar_pinyes'), wrap(async (req, res) => {
+  const ev = await loadEvent(req, res); if (!ev) return;
+  let castells = (await castellsByEvent(ev.id)).sort((a, b) => a.ordre - b.ordre);
+  const b = req.body || {};
+  if (Array.isArray(b.ids) && b.ids.length) {
+    const pos = new Map(b.ids.map((id, i) => [String(id), i]));
+    castells.sort((x, y) => (pos.has(x.id) ? pos.get(x.id) : 1000 + x.ordre) - (pos.has(y.id) ? pos.get(y.id) : 1000 + y.ordre));
+  }
+  const canvis = new Map();
+  castells.forEach((c, i) => { if (c.ordre !== i + 1) { c.ordre = i + 1; canvis.set(c.id, { ...(canvis.get(c.id) || {}), ordre: i + 1 }); } });
+  if (b.des_de && b.hora !== undefined) {
+    const h = str(b.hora); if (h && !/^([01]\d|2[0-3]):[0-5]\d$/.test(h)) return res.status(400).json({ error: 'Hora no vàlida' });
+    const c = castells.find((x) => x.id === String(b.des_de)); if (!c) return res.status(404).json({ error: 'Prova no trobada' });
+    c.hora = h; canvis.set(c.id, { ...(canvis.get(c.id) || {}), hora: h });
+  }
+  if (bool(b.cadena)) {
+    const start = b.des_de ? castells.findIndex((x) => x.id === String(b.des_de)) : 0;
+    // L'horari comença on començava (l'hora més primerenca de la pissarra) o a l'hora d'inici de l'activitat
+    const primera = castells.map((x) => aMinuts(x.hora)).filter((m) => m !== null).sort((x, y) => x - y)[0] ?? null;
+    let cursor = b.des_de ? (aMinuts(castells[start]?.hora) ?? primera ?? aMinuts(ev.hora_inici)) : (primera ?? aMinuts(ev.hora_inici));
+    for (let i = Math.max(0, start); i < castells.length && cursor !== null; i++) {
+      const c = castells[i]; const h = aHora(cursor);
+      if (c.hora !== h) { c.hora = h; canvis.set(c.id, { ...(canvis.get(c.id) || {}), hora: h }); }
+      cursor += c.durada || 5;
+    }
+  }
+  for (const [id, patch] of canvis) await updateCastell(id, patch);
+  if (b.des_de && b.hora !== undefined && !bool(b.cadena)) await ordenaPerHora(ev.id); // sense cadena, l'ordre segueix les hores
+  if (canvis.size) res.locals.audit = { accio: b.ids ? 'Ha reordenat la pissarra' : 'Ha canviat les hores de la pissarra', detall: `${canvis.size} proves`, event: ev };
+  res.json(await pissarraOut(ev, req.user));
+}));
+/** Renumera l'ordre de les proves segons l'hora (les que no en tenen, al final, en l'ordre que tenien) */
+async function ordenaPerHora(eventId) {
+  const l = (await castellsByEvent(eventId)).sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99') || a.ordre - b.ordre);
+  for (let i = 0; i < l.length; i++) if (l[i].ordre !== i + 1) await updateCastell(l[i].id, { ordre: i + 1 });
+}
 
 /** Nou castell: a partir d'una plantilla (pel nom o template_id) o copiant un castell existent (copia_de), p. ex. un castell objectiu */
 eventsRouter.post('/:id/castells', requirePerm('gestionar_pinyes'), wrap(async (req, res) => {
@@ -410,6 +457,7 @@ eventsRouter.post('/:id/castells', requirePerm('gestionar_pinyes'), wrap(async (
   const spec = parseCastell(nom);
   let hora = str(req.body.hora); if (hora && !/^\d{2}:\d{2}$/.test(hora)) return res.status(400).json({ error: 'Hora no vàlida' });
   const c = await createCastell(ev, { nom, notes: str(req.body.notes), template_id: tpl?.id || null, posicions: positions, hora, durada: intOrNull(req.body.durada) ?? 5, neta: req.body.neta !== undefined ? bool(req.body.neta) : (spec?.neta ? 1 : 0) });
+  if (hora && !String(ev.id).startsWith(TRAM_PREFIX)) await ordenaPerHora(ev.id);
   res.status(201).json(await outCastell(c, ev.id));
 }));
 
@@ -419,6 +467,7 @@ eventsRouter.put('/:id/castells/:cid', requirePerm('gestionar_pinyes'), wrap(asy
   if (!['previst', 'descarregat', 'carregat', 'intent', 'intent_desmuntat'].includes(estat)) return res.status(400).json({ error: 'Estat no vàlid' });
   const patch = { nom: str(req.body.nom) || c.nom, estat, notes: 'notes' in req.body ? str(req.body.notes) : c.notes, ordre: intOrNull(req.body.ordre) ?? c.ordre };
   if (req.body.hora !== undefined) { const h = str(req.body.hora); if (h && !/^\d{2}:\d{2}$/.test(h)) return res.status(400).json({ error: 'Hora no vàlida' }); patch.hora = h; }
+  const horaCanvia = patch.hora !== undefined && patch.hora !== c.hora;
   if (req.body.durada !== undefined) patch.durada = intOrNull(req.body.durada) ?? 5;
   if (req.body.neta !== undefined) patch.neta = bool(req.body.neta);
   // Publicar la pinya: fins llavors només la veu la tècnica. En publicar es pot avisar tothom que hi és col·locat
@@ -448,7 +497,9 @@ eventsRouter.put('/:id/castells/:cid', requirePerm('gestionar_pinyes'), wrap(asy
     }
     patch.falques = clean;
   }
-  res.json({ ...(await outCastell(await updateCastell(c.id, patch), req.params.id)), avisats });
+  const actualitzat = await updateCastell(c.id, patch);
+  if (horaCanvia && !c.event_id.startsWith(TRAM_PREFIX)) await ordenaPerHora(c.event_id);
+  res.json({ ...(await outCastell(actualitzat, req.params.id)), avisats });
 }));
 
 eventsRouter.delete('/:id/castells/:cid', requirePerm('gestionar_pinyes'), wrap(async (req, res) => {

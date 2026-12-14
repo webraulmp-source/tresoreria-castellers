@@ -24,6 +24,9 @@ export default function EventPage() {
   const [copia, setCopia] = useState('');
   const [newHora, setNewHora] = useState('');
   const [picker, setPicker] = useState(null); // instrument per afegir músic
+  const [cadena, setCadenaState] = useState(() => { try { return localStorage.getItem(`pissarra_cadena_${id}`) !== '0'; } catch { return true; } });
+  const [dragId, setDragId] = useState(null);
+  const [overId, setOverId] = useState(null);
   const members = useLoad(() => api.get('/membres'));
   const pissarra = useLoad(() => (tab === 'castells' ? api.get(`/esdeveniments/${id}/pissarra`) : Promise.resolve(null)), [tab, id, ev.data?.castells?.length]);
 
@@ -56,6 +59,19 @@ export default function EventPage() {
   const addDescans = async () => { try { await api.post(`/esdeveniments/${e.id}/castells`, { nom: 'Descans', hora: newHora }); setNewHora(''); ev.reload(); pissarra.reload(); } catch (er) { toast(er.message); } };
   const setCastell = async (c, patch) => { try { await api.put(`/esdeveniments/${e.id}/castells/${c.id}`, patch); pissarra.reload(); if (patch.estat) ev.reload(); } catch (er) { toast(er.message); } };
   const setEstat = (c, estat) => setCastell(c, { estat });
+  // Pissarra: ordre arrossegant i hores en cadena (hora anterior + durada)
+  const setCadena = (v) => { setCadenaState(v); try { localStorage.setItem(`pissarra_cadena_${id}`, v ? '1' : '0'); } catch {} if (v) putPissarra({ cadena: true }); };
+  const putPissarra = async (body) => { try { pissarra.setData(await api.put(`/esdeveniments/${e.id}/pissarra`, body)); ev.reload(); } catch (er) { toast(er.message); } };
+  const mou = (fromId, toId) => {
+    const ids = (pissarra.data || []).map((c) => c.id); const from = ids.indexOf(fromId), to = ids.indexOf(toId);
+    if (from < 0 || to < 0 || from === to) return;
+    ids.splice(to, 0, ids.splice(from, 1)[0]);
+    pissarra.setData((d) => ids.map((x) => d.find((c) => c.id === x))); // optimista
+    putPissarra({ ids, cadena });
+  };
+  const mouPas = (c, delta) => { const ids = (pissarra.data || []).map((x) => x.id); const i = ids.indexOf(c.id); const j = i + delta; if (j < 0 || j >= ids.length) return; mou(c.id, ids[j]); };
+  const setHora = (c, hora) => putPissarra({ des_de: c.id, hora, cadena });
+  const setDurada = async (c, durada) => { pissarra.setData((d) => d.map((x) => (x.id === c.id ? { ...x, durada } : x))); try { await api.put(`/esdeveniments/${e.id}/castells/${c.id}`, { durada }); if (cadena) await putPissarra({ cadena: true }); } catch (er) { toast(er.message); } };
   const publica = async (c) => {
     const notificar = c.assignats > 0 && confirm(`Publicar la pinya del ${c.nom} i avisar ${c.assignats === 1 ? 'la persona col·locada' : `les ${c.assignats} persones col·locades`} de la seva posició?\n\n(Cancel·la per publicar-la sense avisar.)`);
     try { const r = await api.put(`/esdeveniments/${e.id}/castells/${c.id}`, { publicat: true, notificar }); toast(r.avisats ? `Publicada · ${r.avisats} avisats` : 'Pinya publicada'); pissarra.reload(); ev.reload(); } catch (er) { toast(er.message); }
@@ -217,16 +233,23 @@ export default function EventPage() {
           {e.castells.length === 0 && <div className="card empty">Encara no hi ha cap prova a la pissarra.</div>}
           {e.castells.length > 0 && (
             <div className="card">
-              <div className="row between"><h3>Pissarra {e.tipus === 'assaig' ? 'de l\'assaig' : ''}</h3><span className="tiny muted">{(pissarra.data || []).some((c) => c.hora) ? 'Ordenada per hora' : 'Posa l\'hora a cada prova per veure qui hi serà'}</span></div>
+              <div className="row between"><h3>Pissarra {e.tipus === 'assaig' ? 'de l\'assaig' : ''}</h3>
+                {canManagePinyes(user)
+                  ? <label className="check small" title="L'hora de cada prova surt de l'anterior més la seva durada"><input type="checkbox" checked={cadena} onChange={(ev2) => setCadena(ev2.target.checked)} /> Hores en cadena</label>
+                  : <span className="tiny muted">{(pissarra.data || []).some((c) => c.hora) ? 'Per ordre' : 'Encara sense hores'}</span>}</div>
+              {(() => { const l = pissarra.data || []; const last = l[l.length - 1]; const fi = last?.hora && /^\d{2}:\d{2}$/.test(last.hora) ? (() => { const [h, m] = last.hora.split(':').map(Number); const t = h * 60 + m + (last.durada || 5); return `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; })() : ''; const total = l.reduce((a, c) => a + (c.durada || 5), 0); return l.length ? <div className="tiny muted">{l.length} proves · {total} min en total{fi ? ` · acaba cap a les ${fi}` : ''}</div> : null; })()}
               <div className="pissarra">
                 {(pissarra.data || e.castells).map((c) => {
                   const te = c.total > 0;
                   const conf = c.conflictes || [];
                   return (
-                    <div key={c.id} className={`prova ${!te ? 'noc' : ''}`}>
+                    <div key={c.id} className={`prova ${!te ? 'noc' : ''} ${dragId === c.id ? 'dragging' : ''} ${overId === c.id && dragId && dragId !== c.id ? 'over' : ''}`}
+                      draggable={canManagePinyes(user)} onDragStart={(ev2) => { setDragId(c.id); ev2.dataTransfer.effectAllowed = 'move'; try { ev2.dataTransfer.setData('text/plain', c.id); } catch {} }}
+                      onDragOver={(ev2) => { if (dragId) { ev2.preventDefault(); if (overId !== c.id) setOverId(c.id); } }} onDrop={(ev2) => { ev2.preventDefault(); if (dragId && dragId !== c.id) mou(dragId, c.id); setDragId(null); setOverId(null); }} onDragEnd={() => { setDragId(null); setOverId(null); }}>
+                      {canManagePinyes(user) && <div className="nansa" title="Arrossega per reordenar"><span className="grip">⋮⋮</span><span className="fletxes"><button type="button" onClick={() => mouPas(c, -1)} aria-label="Puja">▲</button><button type="button" onClick={() => mouPas(c, 1)} aria-label="Baixa">▼</button></span></div>}
                       <div className="hora">{canManagePinyes(user)
-                        ? <input type="time" value={c.hora || ''} onChange={(ev2) => setCastell(c, { hora: ev2.target.value })} />
-                        : <b>{c.hora || '—'}</b>}</div>
+                        ? <><input type="time" value={c.hora || ''} onChange={(ev2) => setHora(c, ev2.target.value)} /><div className="durada"><input type="number" min="1" max="240" value={c.durada || 5} onChange={(ev2) => setDurada(c, Math.max(1, Math.min(240, Number(ev2.target.value) || 5)))} title="Durada estimada en minuts" /><span>min</span></div></>
+                        : <><b>{c.hora || '—'}</b>{c.durada ? <div className="tiny muted">{c.durada} min</div> : null}</>}</div>
                       <div className="grow" style={{ minWidth: 0 }}>
                         <div className="row" style={{ gap: '.4rem' }}>
                           {te ? <Link to={`/esdeveniments/${e.id}/pinyes/${c.id}`}><b style={{ fontSize: '1.05rem' }}>{c.nom}</b></Link> : <b style={{ fontSize: '1.05rem' }}>{c.nom}</b>}
@@ -254,6 +277,7 @@ export default function EventPage() {
                 })}
               </div>
               {canManagePinyes(user) && (pissarra.data || []).some((c) => c.publicat === 0 && c.total > 0) && <div className="tiny mt" style={{ color: 'var(--warn)' }}>Les pinyes en esborrany només les veu la tècnica. Quan estiguin a punt, prem «Publica» perquè els castellers les vegin (i rebin l'avís de la seva posició).</div>}
+              {canManagePinyes(user) && <div className="tiny muted mt">Arrossega una prova per la nansa ⋮⋮ (o fes servir ▲▼) per reordenar-la. Amb «Hores en cadena», l'hora de cada prova surt de l'anterior més la seva durada; canvia l'hora d'una prova i les següents es recalculen.</div>}
               <div className="tiny muted mt">Els avisos surten de les respostes d'assistència: qui no ve, qui arriba després de l'hora de la prova o qui marxa abans. «N a l'hora» és la gent que hi serà a aquella hora.</div>
             </div>
           )}

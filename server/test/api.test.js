@@ -545,3 +545,23 @@ test('àpat amb menús i convidats, i autocar amb data límit', async () => {
   const sense = await call('POST', '/api/esdeveniments', { titol: 'Assaig normal', data: '2031-05-06' });
   assert.equal((await call('POST', `/api/esdeveniments/${sense.body.id}/inscripcio`, { apat_ve: true })).status, 400);
 });
+
+test('pissarra: reordenar i hores en cadena', async () => {
+  const ev = await call('POST', '/api/esdeveniments', { titol: 'Assaig cadena', tipus: 'assaig', data: '2031-03-03', hora_inici: '20:30' });
+  const a = await call('POST', `/api/esdeveniments/${ev.body.id}/castells`, { nom: '3d7', durada: 10 });
+  const b = await call('POST', `/api/esdeveniments/${ev.body.id}/castells`, { nom: 'Descans', durada: 15 });
+  const c = await call('POST', `/api/esdeveniments/${ev.body.id}/castells`, { nom: '4d7', durada: 20 });
+  // en cadena des de l'hora d'inici de l'activitat
+  let r = await call('PUT', `/api/esdeveniments/${ev.body.id}/pissarra`, { cadena: true });
+  assert.equal(r.status, 200); assert.deepEqual(r.body.map((x) => [x.nom, x.hora]), [['3d7', '20:30'], ['Descans', '20:40'], ['4d7', '20:55']]);
+  // reordena: el 4d7 passa primer; les hores es recalculen
+  r = await call('PUT', `/api/esdeveniments/${ev.body.id}/pissarra`, { ids: [c.body.id, a.body.id, b.body.id], cadena: true });
+  assert.deepEqual(r.body.map((x) => [x.nom, x.hora]), [['4d7', '20:30'], ['3d7', '20:50'], ['Descans', '21:00']]);
+  // canvia l'hora d'una prova del mig: només es recalculen les següents
+  r = await call('PUT', `/api/esdeveniments/${ev.body.id}/pissarra`, { des_de: a.body.id, hora: '21:10', cadena: true });
+  assert.deepEqual(r.body.map((x) => [x.nom, x.hora]), [['4d7', '20:30'], ['3d7', '21:10'], ['Descans', '21:20']]);
+  // sense cadena, només canvia l'ordre
+  r = await call('PUT', `/api/esdeveniments/${ev.body.id}/pissarra`, { ids: [b.body.id, c.body.id, a.body.id] });
+  assert.deepEqual(r.body.map((x) => x.nom), ['Descans', '4d7', '3d7']); assert.equal(r.body[0].hora, '21:20');
+  assert.equal((await call('PUT', `/api/esdeveniments/${ev.body.id}/pissarra`, { des_de: a.body.id, hora: '25:99' })).status, 400);
+});

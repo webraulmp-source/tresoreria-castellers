@@ -31,6 +31,8 @@ correu electrònic, notificacions push o WhatsApp.
   retocar o crear de nou: caselles amb etiqueta curta (B, CR, CF, AG, M 1a, L, V, T…), tipus amb color, mida i gir,
   selecció múltiple arrossegant, copiar i enganxar entre plantilles, pestanyes de folre, manilles i puntals,
   **referències** (escenari, església…) perquè la gent se situï, i **qui canta** el castell sense ocupar lloc a la pinya.
+- **Pissarra ordenable**: les proves es reordenen arrossegant (o amb fletxes al mòbil), cada prova té una durada
+  estimada i, amb «Hores en cadena», l'hora de cada prova surt de l'anterior més la seva durada.
 - **Pinyes en esborrany**: cada pinya d'una activitat només la veu la tècnica fins que la publica; en publicar-la
   s'avisa qui hi és col·locat. Els castellers no veuen castells en preparació.
 - **Analítica** (tècnica i junta): assistència per membre i temporada, i castells per gamma i resultat
