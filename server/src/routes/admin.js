@@ -82,6 +82,13 @@ adminRouter.put('/plantilles/:id', requirePerm('gestionar_pinyes'), wrap(async (
   res.json(await updateTemplate(t.id, patch));
 }));
 /** Torna a generar la plantilla a partir del nom (per a les integrades o per començar de nou) */
+/** Torna a generar totes les plantilles de sèrie amb el generador actual (les pròpies no es toquen) */
+adminRouter.post('/plantilles/restaura-totes', requirePerm('gestionar_pinyes'), wrap(async (req, res) => {
+  let n = 0;
+  for (const t of await listTemplates()) { const spec = t.builtin && parseCastell(t.nom); if (spec) { await updateTemplate(t.id, { estructura: generatePositions(spec), descripcio: descripcioCastell(t.nom) }); n++; } }
+  res.locals.audit = { accio: 'Ha regenerat totes les plantilles de sèrie', detall: `${n} plantilles` };
+  res.json({ regenerades: n });
+}));
 adminRouter.post('/plantilles/:id/restaura', requirePerm('gestionar_pinyes'), wrap(async (req, res) => {
   const t = await templateById(req.params.id);
   if (!t) return res.status(404).json({ error: 'Plantilla no trobada' });

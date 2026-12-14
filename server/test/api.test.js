@@ -94,7 +94,7 @@ test('esdeveniments, assistència i recordatoris', async () => {
 test('castells i pinyes', async () => {
   const ev = await call('POST', '/api/esdeveniments', { titol: 'Actuació', tipus: 'actuacio', data: '2030-06-01' });
   const c = await call('POST', `/api/esdeveniments/${ev.body.id}/castells`, { nom: '3d7' });
-  assert.equal(c.status, 201); assert.equal(c.body.posicions.length, 53); assert.equal(c.body.descripcio, '3 de 7');
+  assert.equal(c.status, 201); assert.equal(c.body.posicions.length, 100); assert.equal(c.body.descripcio, '3 de 7');
   const baix = c.body.posicions.find((p) => p.nom === 'Baix 1');
   const asg = await call('PUT', `/api/esdeveniments/${ev.body.id}/castells/${c.body.id}/posicions`, { assignacions: [{ position_id: baix.id, member_id: martaId }], notificar: true });
   assert.equal(asg.body.posicions.find((p) => p.id === baix.id).member_id, martaId);
@@ -179,10 +179,11 @@ test('plantilles: editar, duplicar i restaurar', async () => {
 
 test('plantilles: etiquetes curtes, referències i qui canta', async () => {
   const t = (await call('GET', '/api/admin/plantilles')).body.find((x) => x.nom === '4d7');
-  const cr = t.estructura.find((p) => p.nom.startsWith('Crossa dreta'));
-  assert.equal(cr.tipus, 'crossa'); assert.equal(cr.etiqueta, 'CR');
-  assert.equal(t.estructura.find((p) => p.nom.startsWith('Primeres mans')).etiqueta, 'M 1a');
-  assert.equal(t.estructura.find((p) => p.grup === 'baixos').etiqueta, 'B');
+  const cr = t.estructura.find((p) => p.nom.startsWith('Crossa D'));
+  assert.equal(cr.tipus, 'crossa'); assert.equal(cr.etiqueta, 'crossa D');
+  assert.equal(t.estructura.find((p) => p.nom.startsWith('Mans 1')).etiqueta, 'mans 1');
+  assert.equal(t.estructura.find((p) => p.nom.startsWith('Lateral 2 E')).etiqueta, 'lateral 2 E');
+  assert.equal(t.estructura.find((p) => p.grup === 'baixos').etiqueta, 'baix');
   const upd = await call('PUT', `/api/admin/plantilles/${t.id}`, { estructura: [...t.estructura,
     { nom: 'Escenari', etiqueta: 'Escenari', grup: 'referencia', tipus: 'referencia', x: 50, y: 5, rot: 0 },
     { nom: 'Canta 1', grup: 'canta', tipus: 'canta', x: 0, y: 0 },
@@ -196,7 +197,7 @@ test('plantilles: etiquetes curtes, referències i qui canta', async () => {
   const ev = await call('POST', '/api/esdeveniments', { titol: 'Prova etiquetes', data: '2032-02-02' });
   const c = await call('POST', `/api/esdeveniments/${ev.body.id}/castells`, { nom: '4d7' });
   assert.equal(c.status, 201);
-  assert.equal(c.body.posicions.find((p) => p.nom.startsWith('Crossa dreta')).etiqueta, 'CR');
+  assert.equal(c.body.posicions.find((p) => p.nom.startsWith('Crossa D')).etiqueta, 'crossa D');
   const pRef = c.body.posicions.find((p) => p.grup === 'referencia'); const pCanta = c.body.posicions.find((p) => p.grup === 'canta');
   assert.ok(pRef && pCanta);
   const asg = await call('PUT', `/api/esdeveniments/${ev.body.id}/castells/${c.body.id}/posicions`, { assignacions: [{ position_id: pRef.id, member_id: martaId }, { position_id: pCanta.id, member_id: martaId }] });
@@ -292,7 +293,7 @@ test('pissarra: hora de cada prova, prova neta i disponibilitat', async () => {
 test('els castellers veuen la pinya però no el tronc', async () => {
   const ev = await call('POST', '/api/esdeveniments', { titol: 'Tronc ocult', data: '2031-10-10' });
   const c = await call('POST', `/api/esdeveniments/${ev.body.id}/castells`, { nom: '3d6', hora: '20:30' });
-  const seg = c.body.posicions.find((p) => p.nom === 'Segon 1'); const seg2 = c.body.posicions.find((p) => p.nom === 'Segon 2'); const cr = c.body.posicions.find((p) => p.nom === 'Crossa dreta 1');
+  const seg = c.body.posicions.find((p) => p.nom === 'Segon 1'); const seg2 = c.body.posicions.find((p) => p.nom === 'Segon 2'); const cr = c.body.posicions.find((p) => p.nom === 'Crossa D (rengla 1)');
   const adminId = (await call('GET', '/api/auth/me')).body.user.id;
   await call('PUT', `/api/esdeveniments/${ev.body.id}/castells/${c.body.id}/posicions`, { assignacions: [{ position_id: seg.id, member_id: martaId }, { position_id: seg2.id, member_id: pauId }, { position_id: cr.id, member_id: adminId }], notificar: true });
   const adminCookie = cookie; cookie = '';

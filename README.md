@@ -27,8 +27,9 @@ correu electrònic, notificacions push o WhatsApp.
 - S'instal·la al mòbil com una app (Android i iPhone).
 
 **Per a la tècnica**
-- **Editor de plantilles**: 22 plantilles de sèrie (gamma de 4 a 9, amb agulla, folre i manilles) que es poden
-  retocar o crear de nou: caselles amb etiqueta curta (B, CR, CF, AG, M 1a, L, V, T…), tipus amb color, mida i gir,
+- **Editor de plantilles**: 22 plantilles de sèrie (gamma de 4 a 9, amb agulla, folre i manilles) dibuixades per
+  rengles (baix, crosses D/E, contrafort, mans, laterals i vents D/E, taps i agulles) amb etiquetes de paraules
+  senceres, que es poden retocar o crear de nou: tipus amb color, mida i gir,
   selecció múltiple arrossegant, copiar i enganxar entre plantilles, pestanyes de folre, manilles i puntals,
   **referències** (escenari, església…) perquè la gent se situï, i **qui canta** el castell sense ocupar lloc a la pinya.
 - **Pissarra ordenable**: les proves es reordenen arrossegant (o amb fletxes al mòbil), cada prova té una durada

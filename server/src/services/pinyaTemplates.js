@@ -27,20 +27,20 @@ export function parseCastell(nom) {
 /** Tipus i etiqueta curta (la que es dibuixa a la casella) a partir del nom generat */
 export function tipusIEtiqueta(nom, grup) {
   const n = String(nom).toLowerCase();
-  const sub = n.includes('crossa') ? 'CR' : n.includes('contrafort') ? 'CF' : n.includes('mans') ? 'M' : '';
-  if (grup === 'folre') return ['folre', sub ? `F ${sub}` : 'F'];
-  if (grup === 'manilles') return ['manilles', sub ? `Ma ${sub}` : 'Ma'];
-  if (grup === 'puntals') return ['puntal', 'P'];
-  if (n.startsWith('primeres mans')) return ['mans', 'M 1a'];
-  if (n.startsWith('segones mans')) return ['mans', 'M 2a'];
-  if (n.startsWith('terceres mans')) return ['mans', 'M 3a'];
-  if (n.startsWith('mans')) return ['mans', 'M'];
-  if (n.startsWith('crossa')) return ['crossa', 'CR'];
-  if (n.startsWith('contrafort')) return ['contrafort', 'CF'];
-  if (n.startsWith('agulla')) return ['agulla', 'AG'];
-  if (n.startsWith('lateral')) return ['lateral', 'L'];
-  if (n.startsWith('vent')) return ['vent', 'V'];
-  if (n.startsWith('tap')) return ['tap', 'T'];
+  const sub = n.includes('crossa') ? 'crossa' : n.includes('contrafort') ? 'contrafort' : n.includes('mans') ? 'mans' : '';
+  if (grup === 'folre') return ['folre', sub ? `folre ${sub}` : 'folre'];
+  if (grup === 'manilles') return ['manilles', sub ? `manilles ${sub}` : 'manilles'];
+  if (grup === 'puntals') return ['puntal', 'puntal'];
+  if (n.startsWith('primeres mans')) return ['mans', 'mans 1'];
+  if (n.startsWith('segones mans')) return ['mans', 'mans 2'];
+  if (n.startsWith('terceres mans')) return ['mans', 'mans 3'];
+  if (n.startsWith('mans')) return ['mans', 'mans'];
+  if (n.startsWith('crossa')) return ['crossa', 'crossa'];
+  if (n.startsWith('contrafort')) return ['contrafort', 'contra\u00ADfort'];
+  if (n.startsWith('agulla')) return ['agulla', 'agulla'];
+  if (n.startsWith('lateral')) return ['lateral', 'lateral'];
+  if (n.startsWith('vent')) return ['vent', 'vent'];
+  if (n.startsWith('tap')) return ['tap', 'tap'];
   return ['altres', ''];
 }
 
@@ -85,73 +85,91 @@ function generateAll({ estructura, pisos, agulla = false, folre = false, manille
     }
   }
 
-  // ── Pinya (disposició radial) ──
-  // Coordenades en un quadrat 0..100; el diagrama és un cercle de radi 50 centrat a (50,50).
+  // ── Pinya: cada rengla és una columna que surt del centre ──
+  // Coordenades en un quadrat 0..100 centrat a (50,50). Per rengla: baix a la base amb una crossa a cada costat,
+  // contrafort al darrere, la columna de mans darrere el contrafort, laterals (D/E) en columnes paral·leles a banda
+  // i banda, vents (D/E) a fora dels laterals a les pinyes grans, taps entre rengles i agulles al centre.
   const C = 50;
-  const base = estructura === 1 ? 0 : estructura === 2 ? 6 : 11;
   const angles = Array.from({ length: N }, (_, i) => -Math.PI / 2 + (i * 2 * Math.PI) / N);
-  const put = (nom, grup, rengla, ang, r, t, rot = 0) => {
+  const put = (nom, grup, rengla, ang, r, t, etiqueta, tipus, mida = 1, rot = 0) => {
     const ux = Math.cos(ang), uy = Math.sin(ang);
     const vx = -uy, vy = ux;
-    const [tipus, etiqueta] = tipusIEtiqueta(nom, grup);
-    pos.push({ nom, grup, tipus, etiqueta, rengla, nivell: 0, ordre: ordre++, x: +(C + ux * r + vx * t).toFixed(1), y: +(C + uy * r + vy * t).toFixed(1), rot: +((ang * 180) / Math.PI + 90 + rot).toFixed(0) });
+    const [tipusAuto, etiquetaAuto] = tipusIEtiqueta(nom, grup);
+    pos.push({ nom, grup, tipus: tipus || tipusAuto, etiqueta: etiqueta ?? etiquetaAuto, mida, rengla, nivell: 0, ordre: ordre++, x: +(C + ux * r + vx * t).toFixed(1), y: +(C + uy * r + vy * t).toFixed(1), rot: +((ang * 180) / Math.PI + 90 + rot).toFixed(0) });
   };
 
-  // Baixos a la base del diagrama (reposicionem els que ja hem creat)
+  if (estructura === 1) {
+    // Pilar: pinya en tots els sentits al voltant del baix
+    pos.filter((p) => p.grup === 'baixos').forEach((p) => { p.x = C; p.y = C; p.rot = 0; p.etiqueta = 'baix'; });
+    put('Crossa D', 'pinya', 'única', 0, 10, 0, 'crossa D');
+    put('Crossa E', 'pinya', 'única', Math.PI, 10, 0, 'crossa E');
+    put('Contrafort', 'pinya', 'única', Math.PI / 2, 10, 0, 'contra\u00ADfort');
+    put('Agulla', 'pinya', 'única', -Math.PI / 2, 10, 0, 'agulla');
+    put('Lateral D', 'pinya', 'única', Math.PI / 4, 18, 0, 'lateral D');
+    put('Lateral E', 'pinya', 'única', (3 * Math.PI) / 4, 18, 0, 'lateral E');
+    put('Vent D', 'pinya', 'única', -Math.PI / 4, 18, 0, 'vent D');
+    put('Vent E', 'pinya', 'única', (-3 * Math.PI) / 4, 18, 0, 'vent E');
+    for (let k = 0; k < 8; k++) put(`Mans ${k + 1}`, 'pinya', 'única', -Math.PI / 2 + (k * Math.PI) / 4, 29, 0, `mans ${k + 1}`);
+    return pos;
+  }
+
+  const k = Math.max(2, pisos - 3);                 // mans darrere el contrafort (gamma 6 → 3, 7 → 4, 8 → 5…)
+  const base = estructura === 2 ? 8 : 11;           // radi del baix
+  const passos = k + 1;                             // files: contrafort + mans
+  const pas = Math.min(7.2, (47 - base) / passos);  // separació radial perquè tot càpiga al quadrat
+  const mida = +Math.min(1, pas / 7.2).toFixed(2);  // les caselles s'encongeixen amb la pinya gran
+  const w = 11.5 * mida;                            // separació entre columnes (amplada d'una casella)
+  const r = (n) => base + n * pas;
+  const ambVents = pisos >= 7;
+
+  // Baixos a la base de cada rengla (reposicionem els que ja hem creat)
   pos.filter((p) => p.grup === 'baixos' && p.rengla !== 'pilar' && p.rengla !== 'agulla').forEach((p, i) => {
     const ang = angles[i];
-    p.x = +(C + Math.cos(ang) * base).toFixed(1); p.y = +(C + Math.sin(ang) * base).toFixed(1); p.rot = +((ang * 180) / Math.PI + 90).toFixed(0);
+    p.x = +(C + Math.cos(ang) * base).toFixed(1); p.y = +(C + Math.sin(ang) * base).toFixed(1); p.rot = +((ang * 180) / Math.PI + 90).toFixed(0); p.mida = mida; p.etiqueta = 'baix';
   });
-  pos.filter((p) => p.grup === 'baixos' && (p.rengla === 'pilar' || p.rengla === 'agulla')).forEach((p) => { p.x = C; p.y = C; });
+  pos.filter((p) => p.grup === 'baixos' && (p.rengla === 'pilar' || p.rengla === 'agulla')).forEach((p) => { p.x = C; p.y = C; p.etiqueta = 'baix'; });
 
-  if (estructura === 1) {
-    // Pilar: pinya en tots els sentits
-    put('Crossa dreta', 'pinya', 'única', 0, 10, 0);
-    put('Crossa esquerra', 'pinya', 'única', Math.PI, 10, 0);
-    put('Contrafort', 'pinya', 'única', Math.PI / 2, 10, 0);
-    put('Agulla', 'pinya', 'única', -Math.PI / 2, 10, 0);
-    put('Lateral dret', 'pinya', 'única', Math.PI / 4, 18, 0);
-    put('Lateral esquerre', 'pinya', 'única', (3 * Math.PI) / 4, 18, 0);
-    put('Vent dret', 'pinya', 'única', -Math.PI / 4, 18, 0);
-    put('Vent esquerre', 'pinya', 'única', (-3 * Math.PI) / 4, 18, 0);
-    for (let k = 0; k < 8; k++) put(`Mans ${k + 1}`, 'pinya', 'única', -Math.PI / 2 + (k * Math.PI) / 4, 29, 0);
-  } else {
-    if (N >= 3 && estructura !== 5 && !agulla) put('Agulla', 'pinya', 'centre', 0, 0, 0, -90);
-    const wide = N <= 3; // amb poques rengles hi ha més espai entre elles
-    angles.forEach((ang, i) => {
-      const rn = renglaNoms[i];
-      const suf = ` ${rn}`;
-      put(`Crossa dreta${suf}`, 'pinya', rn, ang, base + 6, 6);
-      put(`Crossa esquerra${suf}`, 'pinya', rn, ang, base + 6, -6);
-      put(`Contrafort${suf}`, 'pinya', rn, ang, base + 13, 0);
-      put(`Primeres mans${suf} A`, 'pinya', rn, ang, base + 21, 5);
-      put(`Primeres mans${suf} B`, 'pinya', rn, ang, base + 21, -5);
-      put(`Segones mans${suf} A`, 'pinya', rn, ang, base + 30, 10);
-      put(`Segones mans${suf} B`, 'pinya', rn, ang, base + 30, 0);
-      put(`Segones mans${suf} C`, 'pinya', rn, ang, base + 30, -10);
-      // Entre rengles: laterals, vents i taps
-      const mid = ang + Math.PI / N;
-      const gap = `${rn}-${renglaNoms[(i + 1) % N]}`;
-      put(`Lateral ${gap} A`, 'pinya', gap, mid, base + (wide ? 12 : 16), 5);
-      put(`Lateral ${gap} B`, 'pinya', gap, mid, base + (wide ? 12 : 16), -5);
-      put(`Vent ${gap}`, 'pinya', gap, mid, base + (wide ? 21 : 25), 0);
-      put(`Tap ${gap}`, 'pinya', gap, mid, base + (wide ? 30 : 34), 0);
-    });
+  angles.forEach((ang, i) => {
+    const rn = renglaNoms[i];
+    const suf = N > 1 ? ` (rengla ${rn})` : '';
+    put(`Crossa D${suf}`, 'pinya', rn, ang, base, w, 'crossa D', 'crossa', mida);
+    put(`Crossa E${suf}`, 'pinya', rn, ang, base, -w, 'crossa E', 'crossa', mida);
+    put(`Contrafort${suf}`, 'pinya', rn, ang, r(1), 0, 'contra\u00ADfort', 'contrafort', mida);
+    for (let j = 1; j <= k; j++) put(`Mans ${j}${suf}`, 'pinya', rn, ang, r(j + 1), 0, `mans ${j}`, 'mans', mida);
+    for (let j = 1; j <= passos; j++) {
+      put(`Lateral ${j} D${suf}`, 'pinya', rn, ang, r(j), w, `lateral ${j} D`, 'lateral', mida);
+      put(`Lateral ${j} E${suf}`, 'pinya', rn, ang, r(j), -w, `lateral ${j} E`, 'lateral', mida);
+      if (ambVents && j >= 2) {
+        put(`Vent ${j - 1} D${suf}`, 'pinya', rn, ang, r(j), 2 * w, `vent ${j - 1} D`, 'vent', mida);
+        put(`Vent ${j - 1} E${suf}`, 'pinya', rn, ang, r(j), -2 * w, `vent ${j - 1} E`, 'vent', mida);
+      }
+    }
+    // Taps entre aquesta rengla i la següent
+    const mid = ang + Math.PI / N;
+    const gap = N > 1 ? `${rn}-${renglaNoms[(i + 1) % N]}` : rn;
+    const rTap = ambVents ? [r(2), r(Math.min(passos, 4))] : [r(1.5), r(Math.min(passos, 3))];
+    rTap.forEach((rr, t) => put(`Tap ${t + 1} (${gap})`, 'pinya', gap, mid, rr, 0, `tap ${t + 1}`, 'tap', mida));
+  });
+  // Agulles al centre: una per buit entre rengles (una de sola a la torre)
+  if (!agulla && estructura !== 5) {
+    if (N === 2) put('Agulla', 'pinya', 'centre', 0, 0, 0, 'agulla', 'agulla', mida, -90);
+    else angles.forEach((ang, i) => put(`Agulla ${renglaNoms[i]}`, 'pinya', 'centre', ang + Math.PI / N, N >= 4 ? 6.5 : 5.5, 0, 'agulla', 'agulla', +(mida * 0.8).toFixed(2)));
   }
   if (folre) {
     angles.forEach((ang, i) => {
       const rn = renglaNoms[i];
-      put(`Folre: crossa dreta ${rn}`, 'folre', rn, ang, base + 2, 7);
-      put(`Folre: crossa esquerra ${rn}`, 'folre', rn, ang, base + 2, -7);
-      put(`Folre: contrafort ${rn}`, 'folre', rn, ang, base + 9, 0);
-      put(`Folre: mans ${rn}`, 'folre', rn, ang, base + 17, 0);
+      put(`Folre: crossa D (rengla ${rn})`, 'folre', rn, ang, base + pas * 0.4, w, 'folre crossa D', 'folre', mida);
+      put(`Folre: crossa E (rengla ${rn})`, 'folre', rn, ang, base + pas * 0.4, -w, 'folre crossa E', 'folre', mida);
+      put(`Folre: contrafort (rengla ${rn})`, 'folre', rn, ang, r(1.4), 0, 'folre contra\u00ADfort', 'folre', mida);
+      put(`Folre: mans 1 (rengla ${rn})`, 'folre', rn, ang, r(2.4), 0, 'folre mans 1', 'folre', mida);
+      put(`Folre: mans 2 (rengla ${rn})`, 'folre', rn, ang, r(3.4), 0, 'folre mans 2', 'folre', mida);
     });
   }
   if (manilles) {
     angles.forEach((ang, i) => {
       const rn = renglaNoms[i];
-      put(`Manilles: crossa ${rn}`, 'manilles', rn, ang, base + 2, 0);
-      put(`Manilles: contrafort ${rn}`, 'manilles', rn, ang, base + 9, 7);
+      put(`Manilles: crossa (rengla ${rn})`, 'manilles', rn, ang, base + pas * 0.8, 0, 'manilles crossa', 'manilles', mida);
+      put(`Manilles: contrafort (rengla ${rn})`, 'manilles', rn, ang, r(1.8), w, 'manilles contra\u00ADfort', 'manilles', mida);
     });
   }
   return pos;

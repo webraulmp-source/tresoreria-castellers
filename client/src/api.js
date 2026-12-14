@@ -67,17 +67,17 @@ export function initials(n) { return String(n || '?').split(/\s+/).slice(0, 2).m
  * si no (castells antics), es dedueixen del nom.
  */
 export const TIPUS_POSICIO = [
-  ['baix', 'Baixos', '#6B1C23', 'B'],
-  ['agulla', 'Agulla', '#b8860b', 'AG'],
-  ['crossa', 'Crosses', '#1565c0', 'CR'],
-  ['contrafort', 'Contraforts', '#2e7d32', 'CF'],
-  ['mans', 'Mans', '#ef6c00', 'M'],
-  ['lateral', 'Laterals', '#00838f', 'L'],
-  ['vent', 'Vents', '#6a1b9a', 'V'],
-  ['tap', 'Taps', '#5d4037', 'T'],
-  ['folre', 'Folre', '#455a64', 'F'],
-  ['manilles', 'Manilles', '#37474f', 'Ma'],
-  ['puntal', 'Puntals', '#8d6e63', 'P'],
+  ['baix', 'Baixos', '#6B1C23', 'baix'],
+  ['agulla', 'Agulla', '#b8860b', 'agulla'],
+  ['crossa', 'Crosses', '#1565c0', 'crossa'],
+  ['contrafort', 'Contraforts', '#2e7d32', 'contra\u00ADfort'],
+  ['mans', 'Mans', '#ef6c00', 'mans'],
+  ['lateral', 'Laterals', '#00838f', 'lateral'],
+  ['vent', 'Vents', '#6a1b9a', 'vent'],
+  ['tap', 'Taps', '#5d4037', 'tap'],
+  ['folre', 'Folre', '#455a64', 'folre'],
+  ['manilles', 'Manilles', '#37474f', 'manilles'],
+  ['puntal', 'Puntals', '#8d6e63', 'puntal'],
   ['tronc', 'Tronc', '#6B1C23', ''],
   ['canalla', 'Pom de dalt', '#c2185b', ''],
   ['canta', 'Qui canta', '#00695c', ''],
@@ -100,13 +100,15 @@ export function tipusPosicio(p) {
   return TIPUS_POSICIO.find((t) => t[3] && n.startsWith(t[0])) || tipusById('altres');
 }
 const ordinal = (n) => (/primer|1es|1a/.test(n) ? '1a' : /segon|2es|2a/.test(n) ? '2a' : /tercer|3es|3a/.test(n) ? '3a' : /quart|4es|4a/.test(n) ? '4a' : '');
-/** Etiqueta curta que es dibuixa a la casella (B, CR, CF, AG, M 1a, L, V, T, F CR, Ma CF…) */
+/** Etiqueta que es dibuixa a la casella (baix, crossa D, contrafort, mans 2, lateral 3 E, vent 1 D, tap…) */
 export function etiquetaDe(p) {
   if (p.etiqueta) return p.etiqueta;
   const t = tipusPosicio(p);
   const n = String(p.nom || '').toLowerCase();
-  if (t[0] === 'mans') { const o = ordinal(n); return o ? `M ${o}` : 'M'; }
-  if (t[0] === 'folre' || t[0] === 'manilles') { const sub = n.includes('crossa') ? 'CR' : n.includes('contrafort') ? 'CF' : n.includes('mans') ? 'M' : ''; return sub ? `${t[3]} ${sub}` : t[3]; }
+  const costat = / dret(a)?\b/.test(n) || / d\b/.test(n) ? ' D' : / esquerr(a|e)\b/.test(n) || / e\b/.test(n) ? ' E' : '';
+  if (t[0] === 'mans') { const o = ordinal(n).replace(/a$/, ''); return `mans${o ? ` ${o}` : ''}`; }
+  if (t[0] === 'folre' || t[0] === 'manilles') { const sub = n.includes('crossa') ? ' crossa' : n.includes('contrafort') ? ' contra\u00ADfort' : n.includes('mans') ? ' mans' : ''; return `${t[3]}${sub}${costat}`; }
+  if (['crossa', 'lateral', 'vent'].includes(t[0])) return `${t[3]}${costat}`;
   if (t[3]) return t[3];
   return String(p.nom || '').replace(/^Enxaneta de l'agulla$/, 'Enx. agulla');
 }

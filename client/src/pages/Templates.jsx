@@ -28,7 +28,8 @@ export function TemplatesPage() {
   return (
     <div className="stack">
       <div className="row between"><div><h1>Plantilles</h1><p className="muted small" style={{ margin: 0 }}>Dibuixos de pinya i tronc sobre els quals es munten els castells de cada activitat.</p></div>
-        <button className="btn sm" onClick={() => setNova({ nom: '', copia_de: '' })}>+ Nova plantilla</button></div>
+        <div className="row"><button className="btn sm ghost" title="Torna a dibuixar les plantilles de sèrie amb el disseny actual; les pròpies no es toquen" onClick={async () => { if (!confirm('Tornar a generar totes les plantilles de sèrie amb el disseny actual? Es perdran els retocs que hi hàgiu fet (les plantilles pròpies no es toquen; els castells ja creats tampoc).')) return; try { const r = await api.post('/admin/plantilles/restaura-totes'); toast(`${r.regenerades} plantilles regenerades`); tpl.reload(); } catch (e) { toast(e.message); } }}>Regenera les de sèrie</button>
+        <button className="btn sm" onClick={() => setNova({ nom: '', copia_de: '' })}>+ Nova plantilla</button></div></div>
       <div className="row">
         <input placeholder="Cerca…" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1, minWidth: 160, padding: '.55rem', border: '1px solid var(--line)', borderRadius: 10 }} />
         <button className={`chip ${!g ? 'active' : ''}`} onClick={() => setG(0)}>Totes</button>
