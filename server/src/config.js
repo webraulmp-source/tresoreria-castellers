@@ -42,4 +42,6 @@ export const config = {
   isProd: process.env.NODE_ENV === 'production',
 };
 
-if (!process.env.JWT_SECRET) console.warn('⚠ JWT_SECRET no definit: defineix-lo al .env abans de posar l\'app en producció.');
+/** El Firebase CLI executa el codi en local per descobrir les funcions, sense els secrets: allà no cal avisar */
+export const esAnalisiFirebase = () => !!process.env.FUNCTIONS_CONTROL_API;
+if (!process.env.JWT_SECRET && !esAnalisiFirebase()) console.warn('⚠ JWT_SECRET no definit: defineix-lo al .env abans de posar l\'app en producció.');

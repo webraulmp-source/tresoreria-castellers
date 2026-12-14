@@ -1,5 +1,5 @@
 import webpush from 'web-push';
-import { config } from '../config.js';
+import { config, esAnalisiFirebase } from '../config.js';
 import { pushSubsOf, deletePushSubById } from '../data.js';
 
 /**
@@ -13,10 +13,10 @@ const net = (v) => String(v || '').trim().replace(/^["']|["']$/g, '');
 const pub = net(config.vapid.publicKey), priv = net(config.vapid.privateKey), subject = net(config.vapid.subject) || 'mailto:colla@localhost';
 if (pub && priv) {
   try { webpush.setVapidDetails(subject, pub, priv); vapidOk = true; }
-  catch (e) { vapidError = e.message; console.warn(`⚠ Push desactivat: les claus VAPID no són vàlides (${e.message}). Revisa VAPID_PUBLIC_KEY, el secret VAPID_PRIVATE_KEY i VAPID_SUBJECT.`); }
+  catch (e) { vapidError = e.message; if (!esAnalisiFirebase()) console.warn(`⚠ Push desactivat: les claus VAPID no són vàlides (${e.message}). Revisa VAPID_PUBLIC_KEY, el secret VAPID_PRIVATE_KEY i VAPID_SUBJECT.`); }
 } else if (pub || priv) {
   vapidError = pub ? 'falta la clau privada (secret VAPID_PRIVATE_KEY)' : 'falta la clau pública (VAPID_PUBLIC_KEY a server/.env)';
-  console.warn(`⚠ Push desactivat: ${vapidError}.`);
+  if (!esAnalisiFirebase()) console.warn(`⚠ Push desactivat: ${vapidError}.`);
 }
 export function pushEnabled() { return vapidOk; }
 export function pushError() { return vapidError; }
