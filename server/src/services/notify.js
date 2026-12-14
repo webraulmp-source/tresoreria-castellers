@@ -1,7 +1,7 @@
 import { getSetting, membersMap, addNotification, activeMemberIds as _activeMemberIds } from '../data.js';
 import { config } from '../config.js';
 import { safeJson } from '../auth.js';
-import { sendMail, textToHtml, mailEnabled } from './mail.js';
+import { sendMail, textToHtml, mailEnabled, mailBranding } from './mail.js';
 import { sendPushToMember, pushEnabled, pushError } from './push.js';
 import { sendWhatsApp, whatsappEnabled } from './whatsapp.js';
 import { isEmail } from '../util.js';
@@ -47,6 +47,7 @@ export async function notify({ memberIds, tipus, titol, cos, url = '', force = f
   if (!ids.length) return { total: 0 };
   const members = [...(await membersMap(ids)).values()].filter((m) => m.actiu);
   const colla = await getSetting('nom_colla', 'La colla');
+  const marca = await mailBranding();
   const color = await getSetting('color_primari', '#881719');
   const fullUrl = url ? `${config.appUrl}${url.startsWith('/') ? '' : '/'}${url}` : config.appUrl;
   const results = { total: members.length, email: 0, push: 0, whatsapp: 0, errors: 0 };
@@ -64,7 +65,7 @@ export async function notify({ memberIds, tipus, titol, cos, url = '', force = f
     if (prefs.canals.email && isEmail(m.email)) {
       tasks.push(['email', () => sendMail({
         to: m.email, subject: `[${colla}] ${titol}`, text: `${cos}\n\n${fullUrl}`,
-        html: textToHtml(cos, { title: titol, url: fullUrl, colla, color }),
+        html: textToHtml(cos, { title: titol, url: fullUrl, ...marca }),
       })]);
     }
     if (prefs.canals.push) {

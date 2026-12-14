@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api, fmtShort, nomRol, TIPUS, TIPUS_DEFECTE, aplicaColorsTipus } from '../api.js';
 import { useAuth } from '../App.jsx';
-import { Spinner, Input, Switch, Tabs, useLoad, useToast, Pill, Modal } from '../components/ui.jsx';
+import { Spinner, Input, Textarea, Switch, Tabs, useLoad, useToast, Pill, Modal } from '../components/ui.jsx';
 
 const fmtQuan = (iso) => { const d = new Date(iso); return d.toLocaleString('ca-ES', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }); };
 const PALETA = ['#4b7d3a', '#2e7d32', '#00838f', '#2d7a9a', '#1565c0', '#5b5f97', '#7c3aed', '#8b1c23', '#c2185b', '#ef6c00', '#c97d20', '#f9a825', '#5d4037', '#666666'];
@@ -75,6 +75,9 @@ export default function SettingsPage() {
                 <button type="button" className="btn sm secondary" onClick={() => setS({ ...s, color_primari: '#881719' })}>Bordeus del logo</button>
               </div>
             </div>
+            <h4 className="mt" style={{ margin: '0 0 .4rem' }}>Correus</h4>
+            <p className="tiny muted">Els correus porten el logo i el nom de la colla sobre el color principal, el botó del mateix color i, al peu, el text d'aquí sota, la web i l'enllaç a les preferències d'avisos.</p>
+            <Textarea label="Peu dels correus" value={s.correu_peu || ''} onChange={set('correu_peu')} placeholder="Castellers de Castellar · Local de la colla, c/ … · No responguis a aquest correu" rows={2} />
             <h4 className="mt" style={{ margin: '0 0 .4rem' }}>Colors dels tipus d'activitat</h4>
             <div className="grid2">
               {Object.entries(TIPUS).map(([k, t]) => { const v = (s.colors_tipus || {})[k] || TIPUS_DEFECTE[k]; const ok = /^#[0-9a-f]{6}$/i.test(v); return (

@@ -4,7 +4,7 @@ import { getSetting, memberById, memberByEmail, listMembers, createMember, updat
 import { requireAuth, requirePerm, requireAdmin, canManageMembers, canSeeMembers, can, publicMember, hashPassword } from '../auth.js';
 import { getRols } from '../permissions.js';
 import { token, str, bool, intOrNull, isEmail, normPhone, nomMostrar, todayStr } from '../util.js';
-import { sendMail, textToHtml } from '../services/mail.js';
+import { sendMail, textToHtml, mailBranding } from '../services/mail.js';
 import { prefsOf, NOTIF_TYPES, channelStatus } from '../services/notify.js';
 
 export const membersRouter = Router();
@@ -148,7 +148,7 @@ membersRouter.post('/:id/invite', requirePerm('gestionar_membres'), wrap(async (
   const text = `Hola ${m.nom},\n\n${req.user.nom} t'ha convidat a l'aplicació de ${colla}. Amb ella podràs veure el calendari d'assaigs i actuacions, confirmar si vens, consultar la teva posició a la pinya i mantenir les teves dades de contacte al dia.\n\nPer crear el teu compte, obre aquest enllaç i tria una contrasenya:\n\n${url}`;
   let simulated = false;
   try {
-    const r = await sendMail({ to: m.email, subject: `[${colla}] Invitació a l'aplicació de la colla`, text, html: textToHtml(text, { title: 'Benvingut/da a l\'app de la colla', url, urlLabel: 'Crea el meu compte', colla, color: await getSetting('color_primari') }) });
+    const r = await sendMail({ to: m.email, subject: `[${colla}] Invitació a l'aplicació de la colla`, text, html: textToHtml(text, { title: 'Benvingut/da a l\'app de la colla', url, urlLabel: 'Crea el meu compte', ...(await mailBranding()) }) });
     simulated = !!r?.simulated;
   } catch (e) { return res.status(500).json({ error: `No s'ha pogut enviar el correu: ${e.message}`, url }); }
   res.json({ ok: true, url, simulated });
