@@ -156,6 +156,10 @@ firebase functions:secrets:set VAPID_PRIVATE_KEY
 firebase functions:secrets:set WHATSAPP_TOKEN
 ```
 
+Rendiment: si l'app triga uns segons a obrir-se quan fa estona que ningú no l'ha feta servir, és l'arrencada en fred
+de la funció. Amb `API_MIN_INSTANCES=1` a `server/.env` queda una instància sempre encesa (cost mensual petit a
+Google Cloud).
+
 I ja es pot publicar (compila el client, puja el servidor com a funció `api`, el planificador de
 recordatoris, les regles de Firestore i el web):
 

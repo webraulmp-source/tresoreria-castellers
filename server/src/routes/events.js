@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { getSetting, eventById, listEvents, temporades, createEvent, updateEvent, deleteEvent, deleteSerieFrom, eventExistsOn,
   attendanceOf, attendanceByEvent, upsertAttendance, attendanceSummary, listMembers, membersMap,
   castellsByEvent, castellById, createCastell, updateCastell, deleteCastell, savePositions, newPosition, castellWithMembers,
-  MENUS, inscripcioOf, inscripcionsByEvent, upsertInscripcio,
+  MENUS, inscripcioOf, inscripcionsByEvent, upsertInscripcio, vinculatsOf, store,
   templateById, templateByNom, activeMemberIds, tramById, groupById, groupMembers, canActFor, disponibilitat, INSTRUMENTS, TRAM_PREFIX } from '../data.js';
 import { requireAuth, requirePerm, can, canManageEvents, canManagePinyes, canSeeTronc } from '../auth.js';
 import { str, bool, intOrNull, todayStr, addDays, fmtDataLlarga, nomMostrar, token } from '../util.js';
@@ -63,29 +63,52 @@ const ara = () => { const d = new Date(); return `${String(d.getHours()).padStar
 export const esPublicat = (c) => c.publicat !== 0;
 const castellsVisibles = (castells, user) => (canManagePinyes(user) ? castells : castells.filter(esPublicat));
 
-/** Esdeveniment + resum d'assistència + castells + la resposta i posicions de l'usuari */
-async function withSummary(ev, userId, user = null) {
-  const att = await attendanceByEvent(ev.id);
+/** Consulta «camp in [valors]» per blocs de 30 (el màxim de Firestore) i agrupa el resultat per aquest camp */
+async function perBlocs(col, camp, valors) {
+  const out = new Map(valors.map((v) => [String(v), []]));
+  for (let i = 0; i < valors.length; i += 30) {
+    const rows = await store.query(col, { where: [[camp, 'in', valors.slice(i, i + 30).map(String)]] });
+    for (const r of rows) out.get(String(r[camp]))?.push(r);
+  }
+  return out;
+}
+/**
+ * Precàrrega per a una llista d'activitats: assistència, castells i inscripcions de totes en poques consultes,
+ * els comptes vinculats de l'usuari un sol cop i els membres actius un sol cop (abans eren unes 3-5 consultes per activitat).
+ */
+async function precarrega(events, userId) {
+  const ids = events.map((e) => String(e.id));
+  const ambInscripcions = events.filter((e) => e.apat || e.autocar).map((e) => String(e.id));
+  const [att, castells, inscripcions, vinculats, membres] = await Promise.all([
+    perBlocs('attendance', 'event_id', ids), perBlocs('castells', 'event_id', ids), perBlocs('inscripcions', 'event_id', ambInscripcions),
+    vinculatsOf(userId), listMembers(),
+  ]);
+  for (const l of castells.values()) l.sort((a, b) => a.ordre - b.ordre || String(a.created_at).localeCompare(String(b.created_at)));
+  return { att, castells, inscripcions, vinculats, membres: new Map(membres.map((m) => [m.id, m])) };
+}
+
+/** Esdeveniment + resum d'assistència + castells + la resposta i posicions de l'usuari (`pre`: precàrrega de la llista) */
+async function withSummary(ev, userId, user = null, pre = null) {
+  const att = pre ? pre.att.get(String(ev.id)) || [] : await attendanceByEvent(ev.id);
   const mine = att.find((a) => a.member_id === userId) || null;
-  const castells = castellsVisibles(await castellsByEvent(ev.id), user || { id: userId, permisos: new Set() });
+  const castells = castellsVisibles(pre ? pre.castells.get(String(ev.id)) || [] : await castellsByEvent(ev.id), user || { id: userId, permisos: new Set() });
   const myPos = castells.flatMap((c) => c.posicions.filter((p) => p.member_id === userId).map((p) => ({ posicio: p.nom, castell: c.nom, castell_id: c.id })));
   const musics = ev.musics || {};
   for (const inst of INSTRUMENTS) if ((musics[inst] || []).includes(userId)) myPos.push({ posicio: inst === 'gralla' ? 'Gralla' : 'Tabal', castell: 'Músics', castell_id: null });
-  const vinc = (await import('../data.js')).vinculatsOf;
-  const vinculats = (await vinc(userId)).map((m) => { const a = att.find((x) => x.member_id === m.id) || null; return { id: m.id, nom_mostrar: nomMostrar(m), es_canalla: m.es_canalla, resposta: a?.resposta || null, hora_arribada: a?.hora_arribada ?? null, assistencia_real: a?.assistencia_real ?? null }; });
+  const vinculats = (pre ? pre.vinculats : await vinculatsOf(userId)).map((m) => { const a = att.find((x) => x.member_id === m.id) || null; return { id: m.id, nom_mostrar: nomMostrar(m), es_canalla: m.es_canalla, resposta: a?.resposta || null, hora_arribada: a?.hora_arribada ?? null, assistencia_real: a?.assistencia_real ?? null }; });
   return {
     ...ev, tipus_label: TIPUS_LABEL[ev.tipus], assistencia: attendanceSummary(att), vinculats,
     la_meva: mine && { resposta: mine.resposta, comentari: mine.comentari, assistencia_real: mine.assistencia_real ?? null, hora_arribada_prevista: mine.hora_arribada_prevista || '', hora_sortida_prevista: mine.hora_sortida_prevista || '', hora_arribada: mine.hora_arribada ?? null },
     castells: castells.map((c) => ({ id: c.id, nom: c.nom, ordre: c.ordre, estat: c.estat, hora: c.hora || '', neta: c.neta || 0, publicat: esPublicat(c) ? 1 : 0 })),
     les_meves_posicions: myPos,
-    musics: await musicsAmbNoms(ev, att),
-    ...(ev.apat || ev.autocar ? await inscripcionsResum(ev, userId) : {}),
+    musics: await musicsAmbNoms(ev, att, pre?.membres),
+    ...(ev.apat || ev.autocar ? await inscripcionsResum(ev, userId, pre) : {}),
   };
 }
 /** La inscripció pròpia (i dels vinculats) a l'àpat i l'autocar, més els totals */
-async function inscripcionsResum(ev, userId) {
-  const totes = await inscripcionsByEvent(ev.id);
-  const actius = new Set((await listMembers()).map((m) => m.id));
+async function inscripcionsResum(ev, userId, pre = null) {
+  const totes = pre ? pre.inscripcions.get(String(ev.id)) || [] : await inscripcionsByEvent(ev.id);
+  const actius = pre ? new Set(pre.membres.keys()) : new Set((await listMembers()).map((m) => m.id));
   const valides = totes.filter((i) => actius.has(i.member_id));
   const perMenu = {};
   let persones = 0, convidats = 0, places = 0;
@@ -99,10 +122,11 @@ async function inscripcionsResum(ev, userId) {
 }
 const passatLimit = (limit) => limit && `${todayStr()}T${ara()}` > (limit.includes('T') ? limit : `${limit}T23:59`);
 /** Músics de l'activitat amb noms i disponibilitat */
-async function musicsAmbNoms(ev, att) {
+async function musicsAmbNoms(ev, att, membres = null) {
   const m = ev.musics || {};
   const ids = INSTRUMENTS.flatMap((i) => m[i] || []);
-  const members = await membersMap(ids);
+  if (!ids.length) return Object.fromEntries(INSTRUMENTS.map((i) => [i, []]));
+  const members = membres || await membersMap(ids);
   const out = {};
   for (const inst of INSTRUMENTS) {
     out[inst] = (m[inst] || []).filter((id) => members.has(id)).map((id) => { const a = att.find((x) => x.member_id === id); const d = disponibilitat(a || null, ev.hora_inici || ''); return { id, nom_mostrar: nomMostrar(members.get(id)), disponibilitat: d.estat, disponibilitat_text: d.text }; });
@@ -130,7 +154,8 @@ async function loadOwner(req, res) {
 /** Llista d'esdeveniments. ?from=YYYY-MM-DD&to=YYYY-MM-DD&tipus=assaig&temporada=2026&upcoming=1 */
 eventsRouter.get('/', wrap(async (req, res) => {
   const rows = await listEvents({ from: req.query.from, to: req.query.to, tipus: TIPUS.includes(req.query.tipus) ? req.query.tipus : null, temporada: req.query.temporada, upcoming: req.query.upcoming === '1', visibleOnly: !canManageEvents(req.user), limit: Math.min(500, Number(req.query.limit) || 500) });
-  res.json(await Promise.all(rows.map((ev) => withSummary(ev, req.user.id, req.user))));
+  const pre = await precarrega(rows, req.user.id);
+  res.json(await Promise.all(rows.map((ev) => withSummary(ev, req.user.id, req.user, pre))));
 }));
 
 eventsRouter.get('/temporades', wrap(async (req, res) => res.json(await temporades())));

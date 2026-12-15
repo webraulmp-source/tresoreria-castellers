@@ -16,7 +16,9 @@ setGlobalOptions({ region: 'europe-west1', memory: '512MiB', timeoutSeconds: 60,
 
 const SECRETS = ['JWT_SECRET', 'SMTP_PASS', 'VAPID_PRIVATE_KEY', 'WHATSAPP_TOKEN'];
 
-export const api = onRequest({ secrets: SECRETS }, app);
+// Instàncies sempre enceses (opcional, API_MIN_INSTANCES a server/.env): eviten l'arrencada en fred de 2-5 s
+// quan ningú ha fet servir l'app en una estona. Cada instància té un cost mensual petit a Google Cloud.
+export const api = onRequest({ secrets: SECRETS, minInstances: Math.max(0, Number(process.env.API_MIN_INSTANCES) || 0) }, app);
 
 export const recordatoris = onSchedule({ schedule: 'every 30 minutes', timeZone: 'Europe/Madrid', secrets: SECRETS }, async () => {
   await init();

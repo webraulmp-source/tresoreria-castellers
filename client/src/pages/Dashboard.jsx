@@ -8,7 +8,7 @@ import EventCard from '../components/EventCard.jsx';
 export default function Dashboard() {
   const { user, status } = useAuth();
   const ev = useLoad(() => api.get(`/esdeveniments?upcoming=1&limit=40`));
-  const dash = useLoad(() => api.get('/admin/dashboard'));
+  const dash = useLoad(() => (canSeeStats(user) ? api.get('/admin/dashboard').catch(() => null) : Promise.resolve(null)));
   const update = (r) => ev.setData((list) => list.map((e) => (e.id === r.id ? r : e)));
 
   if (ev.loading) return <Spinner />;
@@ -24,7 +24,7 @@ export default function Dashboard() {
     <div className="stack">
       <div>
         <h1>{salut}, {user.nom}!</h1>
-        <p className="muted">{status.colla} · temporada {d?.temporada || new Date().getFullYear()}</p>
+        <p className="muted">{status.colla} · temporada {d?.temporada || status.temporada || new Date().getFullYear()}</p>
       </div>
       <Alert type="error">{ev.error}</Alert>
       {!status.channels?.push && user.rol === 'admin' && <Alert type="warn">Les notificacions push no estan configurades. Ves a <Link to="/configuracio">Configuració</Link> per veure com activar-les.</Alert>}

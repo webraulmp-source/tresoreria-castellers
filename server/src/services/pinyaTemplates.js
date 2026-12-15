@@ -1,4 +1,4 @@
-import { upsertTemplate } from '../data.js';
+import { upsertTemplate, listTemplates } from '../data.js';
 
 const NIVELLS = ['Baix', 'Segon', 'Terç', 'Quart', 'Quint', 'Sisè', 'Setè', 'Vuitè'];
 const RENGLA_NOMS = {
@@ -180,7 +180,9 @@ export const BUILTIN = ['p4', 'p5', 'p6', 'p7f', '2d6', '2d7', '2d8f', '2d9fm', 
 export async function ensureBuiltinTemplates() {
   // Les plantilles integrades només es creen si no existeixen: la tècnica les pot editar
   // i, si cal, restaurar l'original des de l'editor.
-  for (const nom of BUILTIN) {
+  // Una sola consulta per saber quines falten (abans eren dues consultes per plantilla a cada arrencada del servidor)
+  const existents = new Set((await listTemplates()).map((t) => String(t.nom).toLowerCase()));
+  for (const nom of BUILTIN.filter((n) => !existents.has(n))) {
     await upsertTemplate({ nom, descripcio: descripcioCastell(nom), estructura: generatePositions(parseCastell(nom)), builtin: 1, onlyIfMissing: true });
   }
 }

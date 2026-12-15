@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { llistaAuditoria } from '../services/auditoria.js';
-import { getSetting, setSettings, allSettings, DEFAULT_SETTINGS, listTemplates, templateById, templateByNom, upsertTemplate, updateTemplate, deleteTemplate, listMembers, listEvents, attendanceByTemporada, castellsByTemporada, membersMap } from '../data.js';
+import { getSetting, setSettings, allSettings, DEFAULT_SETTINGS, listTemplates, templateById, templateByNom, upsertTemplate, updateTemplate, deleteTemplate, listMembers, listEvents, attendanceByTemporada, castellsByTemporada, membersMap, store } from '../data.js';
 import { requireAuth, requirePerm, requireAdmin } from '../auth.js';
 import { PERMISOS, PERMIS_IDS, ROLS_BASE, getRols, getPermisos } from '../permissions.js';
 import { listMembers as _lm, updateMember } from '../data.js';
@@ -99,7 +99,8 @@ adminRouter.post('/plantilles/:id/restaura', requirePerm('gestionar_pinyes'), wr
 adminRouter.delete('/plantilles/:id', requirePerm('gestionar_pinyes'), wrap(async (req, res) => { await deleteTemplate(req.params.id); res.json({ ok: true }); }));
 
 /** Resum per al tauler */
-adminRouter.get('/dashboard', wrap(async (req, res) => {
+/** Comptadors de la pantalla d'inici (junta i tècnica): només el que es mostra, amb les consultes justes */
+adminRouter.get('/dashboard', requirePerm('veure_estadistiques'), wrap(async (req, res) => {
   const temporada = await getSetting('temporada_actual');
   const today = todayStr();
   const members = await listMembers();
@@ -107,15 +108,13 @@ adminRouter.get('/dashboard', wrap(async (req, res) => {
   const events = (await listEvents({ temporada, visibleOnly: true })).filter((e) => !e.cancelat);
   const properes = events.filter((e) => e.data >= today).length;
   const fetes = events.filter((e) => e.data < today).length;
-  const att = await attendanceByTemporada(temporada);
+  // Només els presents (no tota l'assistència de la temporada): dues igualtats, sense índex compost
+  const presents = await store.query('attendance', { where: [['temporada', '==', String(temporada)], ['assistencia_real', '==', 1]] });
   const perEvent = {};
-  for (const a of att) if (a.assistencia_real === 1 && a.event_data < today) perEvent[a.event_id] = (perEvent[a.event_id] || 0) + 1;
+  for (const a of presents) if (a.event_data < today) perEvent[a.event_id] = (perEvent[a.event_id] || 0) + 1;
   const vals = Object.values(perEvent);
   const mitjana = vals.length ? Math.round(vals.reduce((s, v) => s + v, 0) / vals.length) : null;
-  const cast = {};
-  for (const c of await castellsByTemporada(temporada)) if (c.estat !== 'previst') { const k = `${c.nom}|${c.estat}`; cast[k] = (cast[k] || 0) + 1; }
-  const castells = Object.entries(cast).map(([k, n]) => { const [nom, estat] = k.split('|'); return { nom, estat, n }; }).sort((a, b) => b.n - a.n);
-  res.json({ temporada, membres, properes, fetes, mitjana_assistencia: mitjana, castells });
+  res.json({ temporada, membres, properes, fetes, mitjana_assistencia: mitjana });
 }));
 
 /** Estadístiques d'assistència per membre (tècnica/junta) */

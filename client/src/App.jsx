@@ -1,26 +1,35 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, lazy as reactLazy, Suspense, useContext, useEffect, useState } from 'react';
 import { Routes, Route, Navigate, NavLink, useLocation, Link, Outlet } from 'react-router-dom';
 import { api, aplicaColorsTipus } from './api.js';
 import { Icons, Spinner, ToastProvider, SocialLinks } from './components/ui.jsx';
 import { LoginPage, SetupPage, InvitePage, ForgotPage, ResetPage } from './pages/Auth.jsx';
 import Dashboard from './pages/Dashboard.jsx';
-import CalendarPage from './pages/Calendar.jsx';
-import EventPage from './pages/Event.jsx';
-import EventForm from './pages/EventForm.jsx';
-import PinyaPage from './pages/Pinya.jsx';
-import MembersPage from './pages/Members.jsx';
-import MemberPage from './pages/Member.jsx';
-import NotificationsPage from './pages/Notifications.jsx';
-import AttendancePage from './pages/Attendance.jsx';
-import AnaliticaPage from './pages/Analitica.jsx';
-import SettingsPage from './pages/Settings.jsx';
-import MessagePage from './pages/Message.jsx';
-import { TemplatesPage, TemplateEditorPage } from './pages/Templates.jsx';
-import OficialsPage from './pages/Oficials.jsx';
-import SuggerimentsPage from './pages/Suggeriments.jsx';
-import PatrocinadorsPage from './pages/Patrocinadors.jsx';
-import AjudaPage from './pages/Ajuda.jsx';
-import GrupsPage from './pages/Grups.jsx';
+// Les pàgines es carreguen quan s'obren: la pantalla inicial només baixa el codi de l'inici.
+// Si després d'un desplegament el fitxer d'una pàgina ja no existeix (l'app estava oberta), es recarrega un cop.
+const lazy = (carrega) => reactLazy(() => carrega().then((m) => { try { sessionStorage.removeItem('recarrega_pagina'); } catch {} return m; }).catch((e) => {
+  let ja = false; try { ja = !!sessionStorage.getItem('recarrega_pagina'); sessionStorage.setItem('recarrega_pagina', '1'); } catch {}
+  if (!ja) { window.location.reload(); return new Promise(() => {}); }
+  throw e;
+}));
+/** Després de pintar l'inici, es baixen en segon pla les pàgines més habituals perquè s'obrin a l'instant */
+const precarregaPagines = () => { for (const f of [() => import('./pages/Calendar.jsx'), () => import('./pages/Event.jsx'), () => import('./pages/Notifications.jsx'), () => import('./pages/Member.jsx')]) f().catch(() => {}); };
+const CalendarPage = lazy(() => import('./pages/Calendar.jsx'));
+const EventPage = lazy(() => import('./pages/Event.jsx'));
+const EventForm = lazy(() => import('./pages/EventForm.jsx'));
+const PinyaPage = lazy(() => import('./pages/Pinya.jsx'));
+const MembersPage = lazy(() => import('./pages/Members.jsx'));
+const MemberPage = lazy(() => import('./pages/Member.jsx'));
+const NotificationsPage = lazy(() => import('./pages/Notifications.jsx'));
+const AnaliticaPage = lazy(() => import('./pages/Analitica.jsx'));
+const SettingsPage = lazy(() => import('./pages/Settings.jsx'));
+const MessagePage = lazy(() => import('./pages/Message.jsx'));
+const TemplatesPage = lazy(() => import('./pages/Templates.jsx').then((m) => ({ default: m.TemplatesPage })));
+const TemplateEditorPage = lazy(() => import('./pages/Templates.jsx').then((m) => ({ default: m.TemplateEditorPage })));
+const OficialsPage = lazy(() => import('./pages/Oficials.jsx'));
+const SuggerimentsPage = lazy(() => import('./pages/Suggeriments.jsx'));
+const PatrocinadorsPage = lazy(() => import('./pages/Patrocinadors.jsx'));
+const AjudaPage = lazy(() => import('./pages/Ajuda.jsx'));
+const GrupsPage = lazy(() => import('./pages/Grups.jsx'));
 
 const AuthCtx = createContext(null);
 export const useAuth = () => useContext(AuthCtx);
@@ -57,6 +66,11 @@ export default function App() {
     aplicaColorsTipus(status?.colors_tipus);
     if (status?.colla) document.title = status.colla;
   }, [status]);
+  useEffect(() => {
+    if (!user) return undefined;
+    const t = setTimeout(() => (window.requestIdleCallback || ((f) => f()))(precarregaPagines), 1500);
+    return () => clearTimeout(t);
+  }, [!!user]);
   useEffect(() => {
     if (!user) return;
     const load = () => api.get('/notificacions').then((r) => setPendents(r.pendents)).catch(() => {});
@@ -178,7 +192,7 @@ function Layout() {
           {user.rol === 'admin' && <Link to="/configuracio" className="iconbtn" aria-label="Configuració">{Icons.settings}</Link>}
           <button className="iconbtn" onClick={logout} aria-label="Surt">{Icons.logout}</button>
         </header>
-        <main className="main"><Outlet /></main>
+        <main className="main"><Suspense fallback={<Spinner />}><Outlet /></Suspense></main>
       </div>
       <nav className="bottomnav">
         {nav.map(([to, l, ic]) => <NavLink key={to} to={to} end={to === '/'}>{ic}<span>{l}</span>{to === '/notificacions' && pendents > 0 && <span className="badge">{pendents}</span>}</NavLink>)}

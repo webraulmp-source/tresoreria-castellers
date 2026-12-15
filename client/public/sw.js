@@ -1,5 +1,5 @@
 /* Service worker: notificacions push + memòria cau bàsica per a funcionar sense connexió */
-const CACHE = 'colla-v2';
+const CACHE = 'colla-v3';
 
 self.addEventListener('install', (e) => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
@@ -14,7 +14,8 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
   if (url.pathname.startsWith('/assets/')) {
     // Recursos amb hash: primer memòria cau
-    e.respondWith(caches.open(CACHE).then(async (c) => (await c.match(e.request)) || fetch(e.request).then((r) => { c.put(e.request, r.clone()); return r; })));
+    // Només es desen fitxers de codi de debò: si el fitxer ja no existeix, el servidor torna la pàgina HTML i no s'ha de desar
+    e.respondWith(caches.open(CACHE).then(async (c) => (await c.match(e.request)) || fetch(e.request).then((r) => { const ct = r.headers.get('content-type') || ''; if (r.ok && !ct.includes('text/html')) c.put(e.request, r.clone()); return r; })));
     return;
   }
   // Navegació: primer xarxa, si falla, la còpia desada
