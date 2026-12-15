@@ -28,7 +28,7 @@ export default function AjudaPage() {
         <h3>Com hi entro</h3>
         <p>L'app és a <b>{url.replace(/^https?:\/\//, '')}</b>. Només cal un mòbil o un ordinador amb internet, no s'ha de descarregar res de cap botiga.</p>
         <ol>
-          <li>La junta t'envia una <b>invitació per correu</b>. Obre l'enllaç i posa't una contrasenya (mínim 8 caràcters).</li>
+          <li>La junta t'envia una <b>invitació per correu</b>. Obre l'enllaç i prem <b>Continua amb Google</b> (serveix qualsevol compte de Google, encara que tingui un altre correu) o, si ho prefereixes, posa't una contrasenya (mínim 8 caràcters).</li>
           <li>A partir de llavors entres amb el teu correu i la contrasenya, o amb <b>Entra amb Google</b> si el teu compte de Google té el mateix correu.</li>
           <li>Si l'has oblidat, prem <b>He oblidat la contrasenya</b> a la pantalla d'entrada.</li>
         </ol>

@@ -20,21 +20,21 @@ function Shell({ title, subtitle, children }) {
 }
 
 /** Botó «Continua amb Google» (Google Identity Services), només si l'app té GOOGLE_CLIENT_ID */
-function GoogleButton({ onError }) {
+function GoogleButton({ onError, invite, peu = 'o amb el correu i la contrasenya' }) {
   const { status, setUser } = useAuth();
   const ref = React.useRef(null);
   useEffect(() => {
     if (!status?.googleClientId || !ref.current) return;
     const init = () => {
       if (!window.google?.accounts?.id) return;
-      window.google.accounts.id.initialize({ client_id: status.googleClientId, callback: async (r) => { try { const u = await api.post('/auth/google', { credential: r.credential }); setUser(u.user); } catch (e) { onError(e.message); } } });
+      window.google.accounts.id.initialize({ client_id: status.googleClientId, callback: async (r) => { try { const u = await api.post('/auth/google', { credential: r.credential, ...(invite ? { invite } : {}) }); setUser(u.user); if (invite) window.history.replaceState(null, '', '/'); } catch (e) { onError(e.message); } } });
       window.google.accounts.id.renderButton(ref.current, { theme: 'outline', size: 'large', text: 'continue_with', locale: 'ca', width: 300 });
     };
     if (window.google?.accounts?.id) init();
     else { const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = init; document.head.appendChild(sc); }
   }, [status?.googleClientId]);
   if (!status?.googleClientId) return null;
-  return <><div className="google-btn" ref={ref} /><div className="center tiny muted" style={{ margin: '.25rem 0 .75rem' }}>o amb el correu i la contrasenya</div></>;
+  return <><div className="google-btn" ref={ref} /><div className="center tiny muted" style={{ margin: '.25rem 0 .75rem' }}>{peu}</div></>;
 }
 
 export function LoginPage() {
@@ -93,8 +93,9 @@ export function InvitePage() {
     try { const r = await api.post(`/auth/invite/${token}`, { password: pw }); setUser(r.user); nav('/'); } catch (e) { setError(e.message); }
   };
   return (
-    <Shell title={info ? `Hola, ${info.nom}!` : 'Invitació'} subtitle={info ? `Tria una contrasenya per al teu compte (${info.email}).` : ''}>
+    <Shell title={info ? `Hola, ${info.nom}!` : 'Invitació'} subtitle={info ? `Activa el teu compte (${info.email}): entra amb Google o tria una contrasenya.` : ''}>
       <Alert type="error">{error}</Alert>
+      {info && <GoogleButton onError={setError} invite={token} peu="o, si ho prefereixes, tria una contrasenya" />}
       {info && <form onSubmit={submit}>
         <Input label="Contrasenya" type="password" value={pw} onChange={(e) => setPw(e.target.value)} required minLength={8} autoFocus hint="Mínim 8 caràcters" />
         <Input label="Repeteix la contrasenya" type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} required />

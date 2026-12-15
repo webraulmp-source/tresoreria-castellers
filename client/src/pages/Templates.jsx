@@ -4,6 +4,7 @@ import { api, TIPUS_POSICIO, TIPUS_PINYA, GRUP_DEL_TIPUS, etiquetaDe } from '../
 import { useAuth, canManagePinyes } from '../App.jsx';
 import { Spinner, Alert, useLoad, Modal, Input, Select, useToast, Pill } from '../components/ui.jsx';
 import PinyaDiagram, { visibleEnPestanya } from '../components/PinyaDiagram.jsx';
+import { alinea, distribueix, enRecta, giraGrup, aplicaATotesLesRengles, aGraella } from '../pinyaGeom.js';
 import { TroncTable } from './Pinya.jsx';
 
 const gamma = (nom) => { const m = String(nom).match(/d(\d+)|^p\D*(\d+)/i); return m ? Number(m[1] || m[2]) : 0; };
@@ -38,7 +39,7 @@ export function TemplatesPage() {
       <div className="tpl-grid">
         {list.map((t) => (
           <Link key={t.id} to={`/plantilles/${t.id}`} className="card clickable tpl-card">
-            <div className="tpl-thumb"><PinyaDiagram posicions={t.estructura.map((p, i) => ({ ...p, id: i }))} tab="tot" showNames={false} legend={false} /></div>
+            <div className="tpl-thumb"><PinyaDiagram posicions={t.estructura.map((p, i) => ({ ...p, id: i }))} tab="tot" showNames={false} legend={false} zoomable={false} /></div>
             <div className="row between mt"><b>{t.nom}</b>{t.builtin ? <Pill>de sèrie</Pill> : <Pill type="primary">pròpia</Pill>}</div>
             <div className="tiny muted">{t.descripcio} · {t.n_posicions} caselles{['folre', 'manilles', 'puntals', 'canta', 'referencia'].filter((g) => t.estructura.some((p) => p.grup === g)).map((g) => ` · ${TABS_EXTRA.find((x) => x[0] === g)[1].toLowerCase()}`).join('')}</div>
             <div className="row mt" style={{ justifyContent: 'flex-end' }}><button className="btn sm ghost" onClick={(e) => { e.preventDefault(); esborra(t); }}>Elimina</button></div>
@@ -123,6 +124,14 @@ export function TemplateEditorPage() {
   const mirrorAll = () => push(cells.map((c) => (esTronc(c) || c.grup === 'canta' ? c : { ...c, x: +(100 - c.x).toFixed(1), rot: (360 - (c.rot || 0)) % 360 })));
   const rotate = (d) => updSel((c) => ({ ...c, rot: (((c.rot || 0) + d) % 360 + 360) % 360 }));
   const resize = (d) => updSel((c) => ({ ...c, mida: +Math.max(0.5, Math.min(2, (c.mida || 1) + d)).toFixed(2) }));
+  const [graella, setGraellaState] = useState(() => { try { return localStorage.getItem('editor_graella') === '1'; } catch { return false; } });
+  const setGraella = (v) => { setGraellaState(v); try { localStorage.setItem('editor_graella', v ? '1' : '0'); } catch {} };
+  const geom = (fn) => { const next = fn(cells, sel); if (next !== cells) push(next); };
+  const aRengles = () => {
+    const r = aplicaATotesLesRengles(cells, sel, () => newId('r'));
+    if (r.error) return toast(r.error);
+    push(r.cells); toast(`Aplicat a les altres rengles: ${r.mogudes} caselles mogudes${r.creades ? `, ${r.creades} de noves` : ''}`);
+  };
   const selectAll = () => setSel(new Set(visibles.map((c) => c.id)));
   const setField = (k, v) => updSel((c) => ({ ...c, [k]: v }));
   const setTipus = (t) => updSel((c) => ({ ...c, tipus: t, grup: GRUP_DEL_TIPUS[t] || 'pinya', etiqueta: tipusById(t)[3] }));
@@ -137,12 +146,13 @@ export function TemplateEditorPage() {
       if (mod && e.key === 'v') { e.preventDefault(); return paste(); }
       if (e.key === 'Escape') return setSel(new Set());
       if (!sel.size) return;
-      const step = e.shiftKey ? 10 : 1;
+      const step = graella ? (e.shiftKey ? 10 : 2.5) : (e.shiftKey ? 10 : 1);
       if (e.key === 'ArrowLeft') { e.preventDefault(); updSel((c) => ({ ...c, x: Math.max(0, c.x - step) })); }
       if (e.key === 'ArrowRight') { e.preventDefault(); updSel((c) => ({ ...c, x: Math.min(100, c.x + step) })); }
       if (e.key === 'ArrowUp') { e.preventDefault(); updSel((c) => ({ ...c, y: Math.max(0, c.y - step) })); }
       if (e.key === 'ArrowDown') { e.preventDefault(); updSel((c) => ({ ...c, y: Math.min(100, c.y + step) })); }
       if (e.key === 'r' || e.key === 'R') rotate(e.shiftKey ? -15 : 15);
+      if (e.key === 'g' || e.key === 'G') geom((c, s) => giraGrup(c, s, e.shiftKey ? -15 : 15));
       if (e.key === '+' || e.key === '=') resize(0.1);
       if (e.key === '-') resize(-0.1);
       if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); del(); }
@@ -164,6 +174,7 @@ export function TemplateEditorPage() {
   const onMove = (pid, x, y) => {
     if (!dragStart.current) { dragStart.current = { cells, pid, from: cells.find((c) => c.id === pid) }; }
     const ids = sel.has(pid) ? sel : new Set([pid]);
+    if (graella) { x = aGraella(x); y = aGraella(y); }
     const dx = x - dragStart.current.from.x, dy = y - dragStart.current.from.y;
     setCells(dragStart.current.cells.map((c) => (ids.has(c.id) ? { ...c, x: +Math.max(0, Math.min(100, c.x + dx)).toFixed(1), y: +Math.max(0, Math.min(100, c.y + dy)).toFixed(1) } : c)));
   };
@@ -241,6 +252,22 @@ export function TemplateEditorPage() {
         <button className="chip" onClick={selectAll} title="Selecciona tot (Ctrl+A)">Tot</button>
         <button className="chip" onClick={del} disabled={!selected.length} style={{ color: 'var(--bad)' }} title="Elimina (Supr)">🗑</button>
       </div>
+      {esPinyaTab && (
+        <div className="ed-tools">
+          <span className="tiny muted">Disposició:</span>
+          <button className="chip" onClick={() => geom((c, s) => alinea(c, s, 'h'))} disabled={selected.length < 2} title="Mateixa alçada">⇹ Alinea en fila</button>
+          <button className="chip" onClick={() => geom((c, s) => alinea(c, s, 'v'))} disabled={selected.length < 2} title="Mateixa columna">⇳ Alinea en columna</button>
+          <button className="chip" onClick={() => geom((c, s) => distribueix(c, s, 'h'))} disabled={selected.length < 3} title="Mateixa distància en horitzontal">↔ Distribueix</button>
+          <button className="chip" onClick={() => geom((c, s) => distribueix(c, s, 'v'))} disabled={selected.length < 3} title="Mateixa distància en vertical">↕ Distribueix</button>
+          <button className="chip" onClick={() => geom(enRecta)} disabled={selected.length < 3} title="En línia recta entre les dues més allunyades, a la mateixa distància (per a rengles inclinades)">⟋ En recta</button>
+          <span className="sep" />
+          <button className="chip" onClick={() => geom((c, s) => giraGrup(c, s, -15))} disabled={!selected.length} title="Gira el grup al voltant del seu centre (Maj+G)">↺ Grup</button>
+          <button className="chip" onClick={() => geom((c, s) => giraGrup(c, s, 15))} disabled={!selected.length} title="Gira el grup al voltant del seu centre (G)">↻ Grup</button>
+          <button className="chip" onClick={aRengles} disabled={!selected.length} title="Aplica la disposició d'aquesta rengla a totes les altres, girada al seu lloc">⟳ A totes les rengles</button>
+          <span className="sep" />
+          <button className={`chip ${graella ? 'active' : ''}`} onClick={() => setGraella(!graella)} title="Les caselles s'enganxen a la graella en moure-les">▦ Graella</button>
+        </div>
+      )}
 
       <div className="editor-layout">
         <div className="card">
@@ -261,7 +288,7 @@ export function TemplateEditorPage() {
               </div>
             </div>
           )}
-          {esPinyaTab && <PinyaDiagram posicions={cells} tab={diagramTab} selectedIds={sel} onSelect={onSelect} onMarquee={onMarquee} onBackground={() => setSel(new Set())} showNames={false} draggable onMove={onMove} onMoveEnd={onMoveEnd}
+          {esPinyaTab && <PinyaDiagram posicions={cells} tab={diagramTab} selectedIds={sel} onSelect={onSelect} onMarquee={onMarquee} onBackground={() => setSel(new Set())} showNames={false} draggable onMove={onMove} onMoveEnd={onMoveEnd} graella={graella}
             hint={tab === 'referencia' ? 'Les referències (escenari, església, ajuntament…) es veuen a totes les pestanyes i no s\'hi col·loca ningú: serveixen perquè la gent se situï.' : 'Toca per seleccionar, arrossega per moure. Arrossega pel fons per seleccionar-ne diverses (Maj: afegeix).'} />}
         </div>
         <div className="card editor-panel">
@@ -303,6 +330,8 @@ export function TemplateEditorPage() {
             <div>Arrossega una casella per moure-la. <span className="kbd">Maj</span> + clic per seleccionar-ne diverses. Arrossega pel fons per seleccionar-ne un grup (<span className="kbd">Maj</span>: afegeix).</div>
             <div><span className="kbd">←↑→↓</span> mou 1 punt (<span className="kbd">Maj</span>: 10). <span className="kbd">R</span> gira 15°. <span className="kbd">−</span> i <span className="kbd">+</span>: més petites o més grans.</div>
             <div><span className="kbd">Ctrl/Cmd + C</span> copia, <span className="kbd">+ X</span> talla i <span className="kbd">+ V</span> enganxa, també a una altra plantilla. <span className="kbd">+ D</span> duplica, <span className="kbd">+ Z</span> desfà, <span className="kbd">+ S</span> desa, <span className="kbd">+ A</span> ho selecciona tot.</div>
+            <div><span className="kbd">G</span> gira el grup seleccionat al voltant del seu centre (<span className="kbd">Maj</span>: a l'altra banda). <span className="kbd">Ctrl</span> + roda: zoom.</div>
+            <div><b>Disposició</b>: alinea en fila o en columna, distribueix a la mateixa distància o posa en recta (per a rengles inclinades). <b>A totes les rengles</b>: retoca una rengla, selecciona-la i aplica-la a les altres, girada al seu lloc. <b>Graella</b>: les caselles s'enganxen a la graella en moure-les.</div>
             <div><span className="kbd">Supr</span> esborra. <span className="kbd">Esc</span> desfà la selecció.</div>
             <div className="muted">Les pestanyes <b>Folre</b>, <b>Manilles</b> i <b>Puntals</b> s'afegeixen amb «Nova pestanya»; <b>Qui canta</b> són posicions sense lloc a la pinya, i les <b>Referències</b> (escenari, església…) ajuden la gent a situar-se.</div>
           </div>

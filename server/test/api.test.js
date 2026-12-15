@@ -582,3 +582,39 @@ test('analítica del tronc: castells fets per cada membre', async () => {
   assert.equal((await call('GET', '/api/admin/analitica/tronc')).status, 403);
   cookie = adminCookie;
 });
+
+test('activar el compte amb Google des de la invitació (encara que el correu sigui un altre)', async () => {
+  const { config } = await import('../src/config.js');
+  const realFetch = globalThis.fetch; const abans = config.googleClientId;
+  config.googleClientId = 'client-prova';
+  globalThis.fetch = async (url, opts) => {
+    if (String(url).startsWith('https://oauth2.googleapis.com/tokeninfo')) {
+      const cred = new URL(url).searchParams.get('id_token');
+      const [sub, email] = cred.split('|');
+      return new Response(JSON.stringify({ aud: 'client-prova', email_verified: 'true', sub, email }), { status: 200 });
+    }
+    return realFetch(url, opts);
+  };
+  try {
+    const adminCookie = cookie;
+    const m = await call('POST', '/api/membres', { nom: 'Convidada', email: 'convidada@outlook.com' });
+    const inv = await call('POST', `/api/membres/${m.body.id}/invite`); const tok = inv.body.url.split('/invitacio/')[1];
+    cookie = '';
+    // sense invitació, un Google amb un altre correu no troba el membre
+    assert.equal((await call('POST', '/api/auth/google', { credential: 'sub-1|convidada@gmail.com' })).status, 404);
+    // amb la invitació, el compte queda activat i vinculat a aquest Google
+    const r = await call('POST', '/api/auth/google', { credential: 'sub-1|convidada@gmail.com', invite: tok });
+    assert.equal(r.status, 200); assert.equal(r.body.user.id, m.body.id);
+    assert.equal((await call('GET', `/api/auth/invite/${tok}`)).status, 404); // la invitació ja no serveix
+    // a partir d'ara entra amb Google directament
+    cookie = '';
+    const r2 = await call('POST', '/api/auth/google', { credential: 'sub-1|convidada@gmail.com' }); assert.equal(r2.status, 200); assert.equal(r2.body.user.id, m.body.id);
+    // un Google que ja és d'un altre membre no es pot vincular a una altra invitació
+    cookie = adminCookie;
+    const m2 = await call('POST', '/api/membres', { nom: 'Segona', email: 'segona@exemple.cat' });
+    const tok2 = (await call('POST', `/api/membres/${m2.body.id}/invite`)).body.url.split('/invitacio/')[1];
+    cookie = '';
+    assert.equal((await call('POST', '/api/auth/google', { credential: 'sub-1|convidada@gmail.com', invite: tok2 })).status, 400);
+    cookie = adminCookie;
+  } finally { globalThis.fetch = realFetch; config.googleClientId = abans; }
+});

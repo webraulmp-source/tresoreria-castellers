@@ -19,7 +19,7 @@ correu electrònic, notificacions push o WhatsApp.
   d'emergència, observacions mèdiques, talla de camisa) i les **dades de la tècnica** (posicions habituals, mides
   i instruments), que només canvia qui té el permís. Tema clar, fosc o automàtic.
 - **Mapa**: cada activitat pot tenir un enllaç de Google Maps, amb mapa incrustat i botó «Com arribar-hi».
-- **Entrar amb Google** (opcional) i **comptes vinculats**: el pare, la mare o el tutor responen l'assistència i
+- **Entrar amb Google** (opcional, també directament des de la invitació, amb qualsevol compte de Google) i **comptes vinculats**: el pare, la mare o el tutor responen l'assistència i
   confirmen l'arribada de la canalla des del seu propi compte.
 - **Sincronització de calendari** amb iPhone/iPad/Mac, Google Calendar, Outlook o qualsevol app (feed iCal personal
   que inclou la resposta d'assistència i la posició a la pinya de cada activitat).
@@ -32,6 +32,12 @@ correu electrònic, notificacions push o WhatsApp.
   senceres, que es poden retocar o crear de nou: tipus amb color, mida i gir,
   selecció múltiple arrossegant, copiar i enganxar entre plantilles, pestanyes de folre, manilles i puntals,
   **referències** (escenari, església…) perquè la gent se situï, i **qui canta** el castell sense ocupar lloc a la pinya.
+- **Col·locar la gent a la pinya**: llista de qui ve i encara no està col·locat, per arrossegar a la casella (o
+  tocar la persona i després la casella, al mòbil); intercanviar arrossegant una casella sobre una altra, també a la
+  taula del tronc; suggeriments per posició habitual i alçada del pis; buidar la pinya o el tronc; copiar la gent
+  d'un altre castell; zoom i pantalla completa.
+- **Editor de plantilles**: alinear, distribuir i posar en recta, girar un grup, aplicar una rengla a totes les
+  altres (girada al seu lloc), graella magnètica i zoom.
 - **Pissarra ordenable**: les proves es reordenen arrossegant (o amb fletxes al mòbil), cada prova té una durada
   estimada i, amb «Hores en cadena», l'hora de cada prova surt de l'anterior més la seva durada.
 - **Pinyes en esborrany**: cada pinya d'una activitat només la veu la tècnica fins que la publica; en publicar-la

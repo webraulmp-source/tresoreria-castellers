@@ -84,14 +84,25 @@ authRouter.post('/google', wrap(async (req, res) => {
   if (!r.ok) return res.status(401).json({ error: 'La credencial de Google no és vàlida' });
   const info = await r.json();
   if (info.aud !== config.googleClientId || info.email_verified !== 'true') return res.status(401).json({ error: 'La credencial de Google no és vàlida per a aquesta app' });
-  const m = await memberByEmail(info.email);
-  if (!m) return res.status(404).json({ error: `No hi ha cap membre amb el correu ${info.email}. Demana a la junta que t'hi afegeixi amb aquest correu.` });
+  // Des de la invitació: l'enllaç demostra que és la persona convidada, encara que el compte de Google tingui un altre correu
+  const inviteToken = String(req.body?.invite || '');
+  let m;
+  if (inviteToken) {
+    m = await memberBy('invite_token', inviteToken);
+    if (!m || !m.actiu) return res.status(404).json({ error: 'Invitació no vàlida o caducada' });
+    const altre = (await memberBy('google_sub', info.sub)) || (await memberByEmail(info.email));
+    if (altre && altre.id !== m.id) return res.status(400).json({ error: `El compte de Google ${info.email} ja és d'un altre membre de la colla. Tria una contrasenya o fes servir un altre compte de Google.` });
+  } else {
+    m = (await memberBy('google_sub', info.sub)) || (await memberByEmail(info.email)) || (await memberBy('google_email', String(info.email).toLowerCase()));
+  }
+  if (!m) return res.status(404).json({ error: `No hi ha cap membre amb el correu ${info.email}. Demana a la junta que t'hi afegeixi amb aquest correu, o entra des de l'enllaç de la invitació.` });
   if (!m.actiu) return res.status(403).json({ error: 'Aquest compte està donat de baixa' });
   if (m.bloquejat) return res.status(403).json({ error: 'L\'accés d\'aquest compte està bloquejat. Parla amb l\'administració de la colla.' });
-  // Si encara no tenia compte, l'entrada amb Google el deixa activat (sense contrasenya)
-  const patch = { google_sub: info.sub, invite_token: null };
-  if (!m.password_hash) patch.password_hash = null;
+  // L'entrada amb Google deixa el compte activat sense haver de triar contrasenya, i el vincula al compte de Google
+  const patch = { google_sub: info.sub, google_email: String(info.email).toLowerCase(), invite_token: null };
+  if (!m.email) patch.email = String(info.email).toLowerCase();
   const fresh = await updateMember(m.id, patch);
+  res.locals.audit = { accio: inviteToken ? 'Ha activat el compte amb Google des de la invitació' : 'Ha entrat amb Google' };
   setSessionCookie(res, signSession(fresh));
   res.json({ user: await meWithLinks(fresh) });
 }));
