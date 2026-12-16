@@ -36,6 +36,7 @@ export const config = {
     phoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID || '',
     template: process.env.WHATSAPP_TEMPLATE || '',
     templateLang: process.env.WHATSAPP_TEMPLATE_LANG || 'ca',
+    apiVersion: process.env.WHATSAPP_API_VERSION || 'v23.0',
   },
   reminderHour: Number(process.env.REMINDER_HOUR ?? 19),
   googleClientId: process.env.GOOGLE_CLIENT_ID || '',

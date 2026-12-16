@@ -17,7 +17,7 @@ export async function sendWhatsApp(phone, { title, text, url }) {
     return { simulated: true };
   }
   const to = String(phone).replace(/[^\d]/g, '');
-  const endpoint = `https://graph.facebook.com/v20.0/${config.whatsapp.phoneNumberId}/messages`;
+  const endpoint = `https://graph.facebook.com/${config.whatsapp.apiVersion}/${config.whatsapp.phoneNumberId}/messages`;
   const body = config.whatsapp.template
     ? {
       messaging_product: 'whatsapp', to, type: 'template',
