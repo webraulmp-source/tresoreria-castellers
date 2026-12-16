@@ -8,6 +8,9 @@ export function whatsappEnabled() { return !!(config.whatsapp.token && config.wh
  * accepta missatges de plantilla aprovada. Si WHATSAPP_TEMPLATE està definit s'usa
  * una plantilla amb dos paràmetres de cos: {{1}} títol i {{2}} text.
  */
+/** Meta rebutja paràmetres de plantilla amb salts de línia, tabulacions o més de 4 espais seguits */
+export const paramPlantilla = (s, max = 900) => String(s ?? '').replace(/\s*[\r\n\t]+\s*/g, ' · ').replace(/ {4,}/g, '   ').trim().slice(0, max) || '-';
+
 export async function sendWhatsApp(phone, { title, text, url }) {
   if (!whatsappEnabled()) {
     console.log(`[whatsapp:simulat] a ${phone} — ${title}\n${text}`);
@@ -21,7 +24,7 @@ export async function sendWhatsApp(phone, { title, text, url }) {
       template: {
         name: config.whatsapp.template,
         language: { code: config.whatsapp.templateLang },
-        components: [{ type: 'body', parameters: [{ type: 'text', text: title }, { type: 'text', text: text + (url ? `\n${url}` : '') }] }],
+        components: [{ type: 'body', parameters: [{ type: 'text', text: paramPlantilla(title, 200) }, { type: 'text', text: paramPlantilla(`${text}${url ? ` ${url}` : ''}`) }] }],
       },
     }
     : { messaging_product: 'whatsapp', to, type: 'text', text: { body: `*${title}*\n${text}${url ? `\n${url}` : ''}` } };

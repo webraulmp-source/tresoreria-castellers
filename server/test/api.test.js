@@ -618,3 +618,17 @@ test('activar el compte amb Google des de la invitació (encara que el correu si
     cookie = adminCookie;
   } finally { globalThis.fetch = realFetch; config.googleClientId = abans; }
 });
+
+test('WhatsApp per plantilla: paràmetres sense salts de línia', async () => {
+  const { config } = await import('../src/config.js');
+  const { sendWhatsApp } = await import('../src/services/whatsapp.js');
+  const abans = { ...config.whatsapp }; const realFetch = globalThis.fetch; let enviat = null;
+  Object.assign(config.whatsapp, { token: 't', phoneNumberId: '123', template: 'avis_colla', templateLang: 'ca' });
+  globalThis.fetch = async (url, opts) => { enviat = { url, body: JSON.parse(opts.body) }; return new Response('{"messages":[{"id":"x"}]}', { status: 200 }); };
+  try {
+    await sendWhatsApp('+34 600 111 222', { title: 'Demà assaig', text: 'Assaig a les 20:30\nLocal de la colla', url: 'https://app/esdeveniments/1' });
+    assert.ok(enviat.url.includes('/123/messages')); assert.equal(enviat.body.to, '34600111222'); assert.equal(enviat.body.template.name, 'avis_colla');
+    const [p1, p2] = enviat.body.template.components[0].parameters.map((p) => p.text);
+    assert.equal(p1, 'Demà assaig'); assert.ok(!/[\n\t]/.test(p2)); assert.ok(p2.includes('Local de la colla') && p2.includes('https://app/esdeveniments/1'));
+  } finally { globalThis.fetch = realFetch; Object.assign(config.whatsapp, abans); }
+});
