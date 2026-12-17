@@ -6,6 +6,7 @@ import { getRols } from '../permissions.js';
 import { token, str, bool, intOrNull, isEmail, normPhone, nomMostrar, todayStr, hashToken, nowIso } from '../util.js';
 import { sendMail, textToHtml, mailBranding } from '../services/mail.js';
 import { prefsOf, NOTIF_TYPES, channelStatus } from '../services/notify.js';
+import { enviaInvitacio } from '../services/invitacio.js';
 
 export const membersRouter = Router();
 membersRouter.use(requireAuth);
@@ -165,23 +166,13 @@ membersRouter.delete('/:id', requireAdmin, wrap(async (req, res) => {
 membersRouter.post('/:id/invite', requirePerm('gestionar_membres'), wrap(async (req, res) => {
   const m = await memberById(req.params.id);
   if (!m) return res.status(404).json({ error: 'Membre no trobat' });
-  if (!isEmail(m.email)) return res.status(400).json({ error: 'Aquest membre no té un correu electrònic vàlid' });
-  // Només per activar un compte nou: qui ja en té entra amb la seva contrasenya, amb Google o amb «He oblidat la contrasenya»
-  if (teCompte(m)) return res.status(400).json({ error: 'Aquest membre ja té compte. Si no pot entrar, que faci servir «He oblidat la contrasenya».' });
-  if (m.rol === 'admin' && req.user.rol !== 'admin') return res.status(403).json({ error: 'Només l\'administració pot convidar un administrador' });
-  // Token nou a cada enviament (les invitacions anteriors deixen de valer), desat només com a hash i vàlid 7 dies
-  const t = token();
-  await updateMember(m.id, { invite_token: null, invite_hash: hashToken(t), invite_expires: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString() });
-  const url = `${config.appUrl}/invitacio/${t}`;
-  const colla = await getSetting('nom_colla');
-  const text = `Hola ${m.nom},\n\n${req.user.nom} t'ha convidat a l'aplicació de ${colla}. Amb ella podràs veure el calendari d'assaigs i actuacions, confirmar si vens, consultar la teva posició a la pinya i mantenir les teves dades de contacte al dia.\n\nPer crear el teu compte, obre aquest enllaç i tria una contrasenya:\n\n${url}`;
-  let simulated = false;
+  // (si ja té compte o no té correu, el missatge d'error és aquest i no el del rol)
+  if (m.rol === 'admin' && req.user.rol !== 'admin' && isEmail(m.email) && !teCompte(m)) return res.status(403).json({ error: 'Només l\'administració pot convidar un administrador' });
   try {
-    const r = await sendMail({ to: m.email, subject: `[${colla}] Invitació a l'aplicació de la colla`, text, html: textToHtml(text, { title: 'Benvingut/da a l\'app de la colla', url, urlLabel: 'Crea el meu compte', ...(await mailBranding()) }) });
-    simulated = !!r?.simulated;
-  } catch (e) { return res.status(500).json({ error: `No s'ha pogut enviar el correu: ${e.message}`, url }); }
-  // l'enllaç només es mostra quan no s'ha pogut enviar per correu (per passar-l'hi per un altre canal)
-  res.json({ ok: true, simulated, ...(simulated ? { url } : {}) });
+    const { simulated, url } = await enviaInvitacio(m, req.user);
+    // l'enllaç només es mostra quan no s'ha pogut enviar per correu (per passar-l'hi per un altre canal)
+    res.json({ ok: true, simulated, ...(simulated ? { url } : {}) });
+  } catch (e) { if (!e.status) throw e; res.status(e.status).json({ error: e.message, ...(e.url ? { url: e.url } : {}) }); }
 }));
 
 /** Un administrador pot fixar una contrasenya temporal */

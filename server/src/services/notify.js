@@ -12,6 +12,9 @@ export const NOTIF_TYPES = {
   recordatori: 'Recordatoris abans de cada activitat',
   pinya: 'Assignació a una pinya o canvi de posició',
   missatge: 'Missatges de la junta i la tècnica',
+  enquesta: 'Enquestes i votacions noves',
+  autoritzacio: 'Autoritzacions pendents d\'acceptar',
+  inscripcio: 'Sol·licituds d\'alta noves (junta)',
 };
 export const DEFAULT_PREFS = {
   canals: { email: true, push: true, whatsapp: false },
