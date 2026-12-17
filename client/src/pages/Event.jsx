@@ -4,6 +4,7 @@ import { api, TIPUS, fmtLong, cap, todayStr } from '../api.js';
 import { useAuth, canManageEvents, canManagePinyes, canSend } from '../App.jsx';
 import { Spinner, Alert, useLoad, Modal, Avatar, Pill, Tabs, Textarea, Select, useToast, Input } from '../components/ui.jsx';
 import { Rsvp, Counts } from '../components/EventCard.jsx';
+import CotxesTab, { cotxeActiu } from '../components/Cotxes.jsx';
 
 const APAT_NOM = { esmorzar: 'Esmorzar', dinar: 'Dinar', berenar: 'Berenar', sopar: 'Sopar' };
 const ESTAT = { previst: ['Previst', ''], descarregat: ['Descarregat', 'ok'], carregat: ['Carregat', 'warn'], intent: ['Intent', 'bad'], intent_desmuntat: ['Intent desmuntat', 'bad'] };
@@ -14,7 +15,7 @@ export default function EventPage() {
   const nav = useNavigate();
   const toast = useToast();
   const ev = useLoad(() => api.get(`/esdeveniments/${id}`), [id]);
-  const [tab, setTab] = useState('info');
+  const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get('tab') || 'info'); // ?tab=cotxes des dels avisos
   const [comment, setComment] = useState(null);
   const [newCastell, setNewCastell] = useState('');
   const [msg, setMsg] = useState(null);
@@ -104,6 +105,7 @@ export default function EventPage() {
   };
 
   const tabs = [['info', 'Informació'], ['assistencia', `Assistència (${e.assistencia.si})`], ['castells', e.tipus === 'assaig' ? `Pissarra${e.castells.length ? ` (${e.castells.length})` : ''}` : `Castells i músics${e.castells.length ? ` (${e.castells.length})` : ''}`],
+    ...(cotxeActiu(e) ? [['cotxes', '🚗 Cotxes']] : []),
     ...((e.apat || e.autocar) && staff ? [['inscripcions', `${e.apat ? APAT_NOM[e.apat.tipus] : ''}${e.apat && e.autocar ? ' i ' : ''}${e.autocar ? 'autocar' : ''} (${(e.inscripcions_resum?.apat?.total || 0) + (e.inscripcions_resum?.autocar?.places || 0)})`]] : [])];
 
   return (
@@ -203,6 +205,7 @@ export default function EventPage() {
       {tab === 'info' && (e.apat || e.autocar) && !e.cancelat && <InscripcioCards e={e} onChange={(r) => ev.setData({ ...e, ...r })} />}
       {tab === 'assistencia' && <AttendanceTab e={e} staff={staff} reload={ev.reload} />}
       {tab === 'inscripcions' && <InscripcionsTab e={e} />}
+      {tab === 'cotxes' && cotxeActiu(e) && <CotxesTab e={e} />}
 
       {tab === 'castells' && (
         <div className="stack">

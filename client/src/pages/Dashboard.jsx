@@ -4,6 +4,7 @@ import { api, todayStr } from '../api.js';
 import { useAuth, isStaff, canSeeStats, canManageEvents, canManageMembers, canSend } from '../App.jsx';
 import { Spinner, Alert, useLoad } from '../components/ui.jsx';
 import EventCard from '../components/EventCard.jsx';
+import { AnuncisDash, AniversarisDash } from '../components/Socis.jsx';
 
 export default function Dashboard() {
   const { user, status } = useAuth();
@@ -37,6 +38,9 @@ export default function Dashboard() {
           <EventCard ev={list[0]} onChange={update} />
         </div>
       )}
+
+      <AnuncisDash />
+      <AniversarisDash />
 
       {pendents.length > 0 && (
         <div>

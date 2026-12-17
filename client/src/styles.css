@@ -495,3 +495,28 @@ label.chip { cursor: pointer; user-select: none; }
 @keyframes panellIn { from { transform: translateY(100%); } to { transform: translateY(0); } }
 @keyframes fonsIn { from { opacity: 0; } to { opacity: 1; } }
 @media (min-width: 900px) { .panell-fons { display: none; } }
+
+/* ── Socis: anuncis, aniversaris i compartir cotxe ── */
+.punt-nou { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--primary); margin-right: .45rem; vertical-align: middle; flex-shrink: 0; }
+.punt-buit { display: inline-block; width: 9px; flex-shrink: 0; }
+.sidenav .punt-nou.menu { margin: 0 0 0 auto; background: #ffb300; }
+.bottomnav button { position: relative; }
+.bottomnav .punt-nou.mes { position: absolute; top: 6px; right: calc(50% - 16px); margin: 0; background: #ffb300; }
+.text-enllacos { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.text-enllacos a { text-decoration: underline; }
+.anunci { display: flex; flex-direction: column; gap: .3rem; }
+.anunci.fixat { border-left: 4px solid var(--primary); }
+.anunci.caducat { opacity: .65; }
+.anunci .btn { align-self: flex-start; }
+.anunci-img { display: block; width: 100%; max-height: 380px; object-fit: cover; border-radius: 10px; margin-top: .4rem; background: var(--line); }
+.anuncis-dash .list-item { gap: .5rem; }
+.anuncis-dash .resum { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: pre-line; }
+.aniversaris .list-item { gap: .6rem; }
+.aniversaris .list-item.avui b { color: var(--primary); }
+.aniversaris .pastis { font-size: 1.2rem; }
+.cotxes .card + .card { margin-top: 0; }
+.cotxe.meu { box-shadow: var(--shadow), inset 0 0 0 2px var(--primary-soft); }
+.cotxe-tel { display: block; margin-top: .1rem; }
+.cotxe-tel a { white-space: nowrap; }
+.cotxe-meu b { font-weight: 600; }
+.sidenav.estret a > span.punt-nou.menu { display: block; position: absolute; top: 5px; right: 12px; }

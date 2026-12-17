@@ -6,7 +6,9 @@ import { Alert, Input, Select, Textarea, Spinner, useToast, Switch, Tabs } from 
 const MENUS = [['basal', 'Normal'], ['vegetaria', 'Vegetarià'], ['vega', 'Vegà'], ['sense_gluten', 'Sense gluten'], ['sense_lactosa', 'Sense lactosa']];
 const APAT0 = { actiu: 0, tipus: 'dinar', lloc: '', hora: '', preu: '', preu_convidat: '', limit: '', menus: MENUS.map((m) => m[0]), convidats: 1, notes: '' };
 const AUTOCAR0 = { actiu: 0, sortida_lloc: '', sortida_hora: '', tornada_hora: '', places: '', preu: '', limit: '', convidats: 1, notes: '' };
-const EMPTY = { apat: null, autocar: null, titol: '', tipus: 'actuacio', data: '', hora_inici: '', hora_fi: '', lloc: '', adreca: '', poblacio: '', descripcio: '', convocatoria_hora: '', convocatoria_lloc: '', transport: '', castells_previstos: '', assistencia_oberta: 1, limit_confirmacio: '', visible: 1, maps_url: '' };
+const EMPTY = { apat: null, autocar: null, titol: '', tipus: 'actuacio', data: '', hora_inici: '', hora_fi: '', lloc: '', adreca: '', poblacio: '', descripcio: '', convocatoria_hora: '', convocatoria_lloc: '', transport: '', castells_previstos: '', assistencia_oberta: 1, limit_confirmacio: '', visible: 1, maps_url: '', compartir_cotxe: 1 };
+/** Compartir cotxe: per defecte, a les actuacions i diades */
+const cotxeDefecte = (tipus) => (['actuacio', 'diada'].includes(tipus) ? 1 : 0);
 const DIES = [['1', 'Dilluns'], ['2', 'Dimarts'], ['3', 'Dimecres'], ['4', 'Dijous'], ['5', 'Divendres'], ['6', 'Dissabte'], ['0', 'Diumenge']];
 
 export default function EventForm() {
@@ -19,6 +21,7 @@ export default function EventForm() {
   const [error, setError] = useState('');
   const [notificar, setNotificar] = useState(!id);
   const [mode, setMode] = useState('una');
+  const [cotxeTocat, setCotxeTocat] = useState(false);
   const [rec, setRec] = useState({ titol: 'Assaig', dies: ['2', '5'], hora_inici: '20:30', hora_fi: '22:30', lloc: '', from: todayStr(), to: '' });
 
   useEffect(() => {
@@ -28,7 +31,7 @@ export default function EventForm() {
       }).catch(() => {});
       return;
     }
-    api.get(`/esdeveniments/${id}`).then((e) => { setF({ ...EMPTY, ...Object.fromEntries(Object.keys(EMPTY).map((k) => [k, e[k] ?? ''])), apat: e.apat || null, autocar: e.autocar || null }); setLoading(false); }).catch((e) => { setError(e.message); setLoading(false); });
+    api.get(`/esdeveniments/${id}`).then((e) => { setF({ ...EMPTY, ...Object.fromEntries(Object.keys(EMPTY).map((k) => [k, e[k] ?? ''])), apat: e.apat || null, autocar: e.autocar || null, compartir_cotxe: e.compartir_cotxe ?? cotxeDefecte(e.tipus) }); setLoading(false); }).catch((e) => { setError(e.message); setLoading(false); });
   }, [id]);
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -55,7 +58,7 @@ export default function EventForm() {
         <form onSubmit={submit} className="card">
           <Input label="Títol" value={f.titol} onChange={set('titol')} required autoFocus placeholder="Diada de la colla" />
           <div className="grid2">
-            <Select label="Tipus" value={f.tipus} onChange={set('tipus')} options={Object.entries(TIPUS).map(([k, t]) => [k, t.label])} />
+            <Select label="Tipus" value={f.tipus} onChange={(e) => setF({ ...f, tipus: e.target.value, ...(!id && !cotxeTocat ? { compartir_cotxe: cotxeDefecte(e.target.value) } : {}) })} options={Object.entries(TIPUS).map(([k, t]) => [k, t.label])} />
             <Input label="Data" type="date" value={f.data} onChange={set('data')} required />
             <Input label="Hora d'inici" type="time" value={f.hora_inici} onChange={set('hora_inici')} />
             <Input label="Hora de final" type="time" value={f.hora_fi} onChange={set('hora_fi')} />
@@ -117,6 +120,8 @@ export default function EventForm() {
               <Input label="Notes de l'autocar" value={f.autocar.notes || ''} onChange={(e) => setF({ ...f, autocar: { ...f.autocar, notes: e.target.value } })} />
             </div>
           ) : null}
+          <h3 className="mt">Compartir cotxe</h3>
+          <Switch label="Els membres poden compartir cotxe" desc="Pestanya «🚗 Cotxes» a l'activitat: qui porta cotxe ofereix places i qui en necessita s'hi apunta. Per defecte, a les actuacions i diades." checked={!!Number(f.compartir_cotxe)} onChange={(v) => { setCotxeTocat(true); setF({ ...f, compartir_cotxe: v ? 1 : 0 }); }} />
           <h3 className="mt">Visibilitat i avisos</h3>
           <Switch label="Visible per a tots els membres" desc="Desactiva-ho per deixar-ho com a esborrany" checked={!!f.visible} onChange={(v) => setF({ ...f, visible: v ? 1 : 0 })} />
           <Switch label={id ? 'Avisar a tothom dels canvis' : 'Avisar a tothom de la nova activitat'} desc="Per app, correu, push o WhatsApp segons les preferències de cadascú" checked={notificar} onChange={setNotificar} />
