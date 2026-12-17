@@ -1,4 +1,4 @@
-import React, { createContext, lazy as reactLazy, Suspense, useContext, useEffect, useState } from 'react';
+import React, { createContext, lazy as reactLazy, Suspense, useContext, useEffect, useRef, useState } from 'react';
 import { Routes, Route, Navigate, NavLink, useLocation, Link, Outlet } from 'react-router-dom';
 import { api, aplicaColorsTipus } from './api.js';
 import { Icons, Spinner, ToastProvider, SocialLinks } from './components/ui.jsx';
@@ -151,11 +151,11 @@ function menuSeccions(user) {
       ...(can(user, 'gestionar_patrocinadors') ? [['/patrocinadors', 'Patrocinadors', Icons.star]] : []),
     ]],
     ['Tècnica', [
-      ...(canManagePinyes(user) ? [['/troncs', 'Catàleg de troncs', Icons.pinya], ['/plantilles', 'Plantilles', Icons.pinya], ['/castells-objectiu', 'Castells objectiu', Icons.pinya]] : []),
+      ...(canManagePinyes(user) ? [['/troncs', 'Catàleg de troncs', Icons.pinya], ['/plantilles', 'Plantilles', Icons.plantilla], ['/castells-objectiu', 'Castells objectiu', Icons.objectiu]] : []),
     ]],
     ['Administració', [
       ...(user.rol === 'admin' ? [['/configuracio', 'Configuració', Icons.settings]] : []),
-      ...(can(user, 'veure_registre') ? [['/registres', 'Registres', Icons.settings]] : []),
+      ...(can(user, 'veure_registre') ? [['/registres', 'Registres', Icons.llista]] : []),
     ]],
   ].filter(([, items]) => items.length);
 }
@@ -166,7 +166,13 @@ function Layout() {
   // Seccions del menú plegades (es recorda al dispositiu)
   const [plegades, setPlegades] = useState(() => { try { return new Set(JSON.parse(localStorage.getItem('menu_plegat') || '[]')); } catch { return new Set(); } });
   const plega = (t) => { const s = new Set(plegades); s.has(t) ? s.delete(t) : s.add(t); setPlegades(s); try { localStorage.setItem('menu_plegat', JSON.stringify([...s])); } catch {} };
-  useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
+  // Menú lateral estret (només icones) per guanyar espai a l'ordinador; es recorda al dispositiu
+  const [estret, setEstret] = useState(() => { try { return localStorage.getItem('menu_lateral_estret') === '1'; } catch { return false; } });
+  const canviaEstret = () => { const v = !estret; setEstret(v); try { localStorage.setItem('menu_lateral_estret', v ? '1' : '0'); } catch {} };
+  // Panell «Més» del mòbil (puja des de baix)
+  const [full, setFull] = useState(false);
+  const inici = useRef(null);
+  useEffect(() => { window.scrollTo(0, 0); setFull(false); }, [loc.pathname]);
   // Barra inferior del mòbil: el més habitual i «Més», que obre el menú sencer (el mateix que el lateral)
   const nav = [
     ['/', 'Inici', Icons.home],
@@ -178,17 +184,18 @@ function Layout() {
   const seccions = menuSeccions(user);
   return (
     <div className="app">
-      <nav className="sidenav">
+      <nav className={`sidenav ${estret ? 'estret' : ''}`}>
+        <button type="button" className="plega-menu" onClick={canviaEstret} title={estret ? 'Mostra el menú' : 'Amaga el menú (només icones)'} aria-label={estret ? 'Mostra el menú' : 'Amaga el menú'}>{estret ? '»' : '«'}</button>
         <div className="brand"><img src="/logo-small.png" alt="" /><span>{status.colla}</span></div>
         {seccions.map(([titol, items]) => (
           <div key={titol || 'general'} className={`sec ${titol && plegades.has(titol) ? 'plegada' : ''}`}>
-            {titol && <button type="button" className="sec-title" onClick={() => plega(titol)} aria-expanded={!plegades.has(titol)}>{titol}<span className="chev">{plegades.has(titol) ? '▸' : '▾'}</span></button>}
-            {!(titol && plegades.has(titol)) && items.map(([to, l, ic]) => <NavLink key={to} to={to} end={to === '/'}>{ic}<span>{l}</span>{to === '/notificacions' && pendents > 0 && <span className="pill warn" style={{ marginLeft: 'auto' }}>{pendents}</span>}</NavLink>)}
+            {titol && !estret && <button type="button" className="sec-title" onClick={() => plega(titol)} aria-expanded={!plegades.has(titol)}>{titol}<span className="chev">{plegades.has(titol) ? '▸' : '▾'}</span></button>}
+            {!(titol && plegades.has(titol) && !estret) && items.map(([to, l, ic]) => <NavLink key={to} to={to} end={to === '/'} title={estret ? l : undefined}>{ic}<span>{l}</span>{to === '/notificacions' && pendents > 0 && <span className="pill warn" style={{ marginLeft: 'auto' }}>{pendents}</span>}</NavLink>)}
           </div>
         ))}
         <div className="spacer" />
-        <SocialLinks links={status.links} />
-        <a href="#" onClick={(e) => { e.preventDefault(); logout(); }}>{Icons.logout}<span>Surt</span></a>
+        {!estret && <SocialLinks links={status.links} />}
+        <a href="#" title={estret ? 'Surt' : undefined} onClick={(e) => { e.preventDefault(); logout(); }}>{Icons.logout}<span>Surt</span></a>
       </nav>
       <div className="grow" style={{ minWidth: 0 }}>
         {user.suplantat_per && (
@@ -205,10 +212,12 @@ function Layout() {
         </header>
         <main className="main"><Suspense fallback={<Spinner />}><Outlet /></Suspense></main>
       </div>
-      <nav className="bottomnav">
+      {/* Lliscar cap amunt sobre la barra obre el panell amb la resta del menú */}
+      <nav className="bottomnav" onTouchStart={(e) => { inici.current = e.touches[0].clientY; }} onTouchMove={(e) => { if (inici.current !== null && inici.current - e.touches[0].clientY > 30) { inici.current = null; setFull(true); } }} onTouchEnd={() => { inici.current = null; }}>
         {nav.map(([to, l, ic]) => <NavLink key={to} to={to} end={to === '/'}>{ic}<span>{l}</span>{to === '/notificacions' && pendents > 0 && <span className="badge">{pendents}</span>}</NavLink>)}
-        <Link to="/menu" className={!aLaBarra(loc.pathname) ? 'active' : ''}>{Icons.menu}<span>Més</span></Link>
+        <button type="button" className={!aLaBarra(loc.pathname) || full ? 'active' : ''} onClick={() => setFull(!full)} aria-expanded={full}>{Icons.menu}<span>Més</span></button>
       </nav>
+      {full && <PanellMes onClose={() => setFull(false)} />}
     </div>
   );
 }
@@ -233,6 +242,58 @@ function MenuPage() {
       ))}
       {status.links && Object.keys(status.links).length > 0 && <div className="card"><SocialLinks links={status.links} /></div>}
       <button className="btn secondary block" onClick={logout}>Surt</button>
+    </div>
+  );
+}
+
+/**
+ * Panell «Més» del mòbil: puja des de la barra inferior amb les icones de totes les opcions del menú.
+ * Es tanca tocant fora, amb Esc o lliscant-lo cap avall.
+ */
+function PanellMes({ onClose }) {
+  const { user, status, pendents, logout } = useAuth();
+  const ref = useRef(null);
+  const drag = useRef(null);
+  useEffect(() => {
+    const h = (e) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', h);
+    const abans = document.body.style.overflow; document.body.style.overflow = 'hidden';
+    return () => { window.removeEventListener('keydown', h); document.body.style.overflow = abans; };
+  }, [onClose]);
+  const comenca = (e) => { drag.current = { y: e.touches[0].clientY, dy: 0, scroll: ref.current.scrollTop }; };
+  const mou = (e) => {
+    const d = drag.current; if (!d || d.scroll > 0) return;
+    d.dy = Math.max(0, e.touches[0].clientY - d.y);
+    ref.current.style.transform = `translateY(${d.dy}px)`;
+  };
+  const acaba = () => {
+    const d = drag.current; drag.current = null; if (!d) return;
+    if (d.dy > 90) onClose(); else ref.current.style.transform = '';
+  };
+  return (
+    <div className="panell-fons" onClick={onClose}>
+      <div className="panell-mes" ref={ref} onClick={(e) => e.stopPropagation()} onTouchStart={comenca} onTouchMove={mou} onTouchEnd={acaba}>
+        <div className="nansa" aria-hidden="true" />
+        <Link to="/perfil" className="menu-perfil">
+          <span className="avatar">{(user.nom || '?')[0]}</span>
+          <div className="grow"><b>{user.nom} {user.cognoms}</b><div className="small muted">El meu perfil</div></div>
+          <span className="muted">›</span>
+        </Link>
+        {menuSeccions(user).map(([titol, items]) => (
+          <div key={titol || 'general'} className="panell-sec">
+            {titol && <div className="menu-sec-titol">{titol}</div>}
+            <div className="panell-icones">
+              {items.filter(([to]) => to !== '/perfil').map(([to, l, ic]) => (
+                <NavLink key={to} to={to} end={to === '/'} className="panell-icona">
+                  <span className="ic">{ic}{to === '/notificacions' && pendents > 0 && <span className="badge">{pendents}</span>}</span><span className="tx">{l}</span>
+                </NavLink>
+              ))}
+            </div>
+          </div>
+        ))}
+        {status.links && Object.keys(status.links).length > 0 && <SocialLinks links={status.links} />}
+        <button className="btn secondary block" onClick={logout}>Surt</button>
+      </div>
     </div>
   );
 }
