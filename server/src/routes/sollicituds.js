@@ -47,7 +47,9 @@ sollicitudsRouter.get('/formulari', wrap(async (req, res) => res.json({ oberta: 
 sollicitudsRouter.post('/formulari', wrap(async (req, res) => {
   const b = req.body || {};
   if (!(await oberta())) return res.status(403).json({ error: 'Ara mateix el formulari d\'inscripció està tancat. Posa\'t en contacte amb la colla.' });
-  const ip = hashToken(`ip:${req.ip || ''}`);
+  // Darrere de Firebase Hosting, req.ip pot ser el mateix per a tothom: es fa servir la primera IP de X-Forwarded-For
+  // (es pot falsejar, però el límit global i el del correu continuen protegint)
+  const ip = hashToken(`ip:${String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || ''}`);
   for (const [tipus, clau, lim] of [['alta_ip', ip, LIMIT_IP], ['alta_global', 'tots', LIMIT_GLOBAL]]) {
     const e = await estatLimit(tipus, clau, lim);
     if (e.bloquejat) return res.status(429).json({ error: `Massa sol·licituds. Torna-ho a provar d'aquí a ${e.falten_min} minuts.` });
