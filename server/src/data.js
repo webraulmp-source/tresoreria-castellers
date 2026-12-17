@@ -133,7 +133,7 @@ export async function updateEvent(id, patch) {
 }
 export async function deleteEvent(id) {
   id = String(id);
-  for (const c of ['attendance', 'castells', 'reminders_sent', 'inscripcions']) {
+  for (const c of ['attendance', 'castells', 'reminders_sent', 'inscripcions', 'cotxes']) {
     await enParallel(await store.query(c, { where: [['event_id', '==', id]] }), (r) => store.delete(c, r.id));
   }
   await store.delete('events', id);

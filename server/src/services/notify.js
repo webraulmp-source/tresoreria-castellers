@@ -12,6 +12,8 @@ export const NOTIF_TYPES = {
   recordatori: 'Recordatoris abans de cada activitat',
   pinya: 'Assignació a una pinya o canvi de posició',
   missatge: 'Missatges de la junta i la tècnica',
+  cotxe: 'Compartir cotxe: algú s\'apunta al teu cotxe o canvia el teu lloc',
+  anunci: 'Anuncis del tauler (només quan qui publica tria avisar)',
 };
 export const DEFAULT_PREFS = {
   canals: { email: true, push: true, whatsapp: false },
