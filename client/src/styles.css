@@ -308,7 +308,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .troncs-barra .cerca { flex: 1; min-width: 200px; max-width: 360px; padding: .45rem .6rem; border: 1px solid var(--line); border-radius: 10px; background: var(--input); color: var(--text); }
 .troncs-cos { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; align-items: start; }
 @media (min-width: 900px) { .troncs-cos.amb-panell { grid-template-columns: minmax(0, 1fr) 220px; } .troncs-panell { position: sticky; top: 3.5rem; } }
-.troncs-graella { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: .6rem; align-items: start; }
+.troncs-graella { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: .6rem; align-items: start; }
 .tronc-card { padding: .5rem .55rem; margin: 0 !important; }
 .tronc-card.drop { outline: 2px dashed var(--primary); }
 .tronc-cap { display: flex; align-items: center; gap: .35rem; cursor: grab; }
@@ -335,6 +335,12 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .troncs-panell { display: flex; flex-direction: column; gap: .4rem; }
 .troncs-panell input { padding: .4rem .55rem; border: 1px solid var(--line); border-radius: 8px; background: var(--input); color: var(--text); }
 @media (min-width: 900px) { .troncs-panell .pendents-llista { max-height: calc(100vh - 9rem); } }
+/* Mòbil: la barra queda sota la capçalera de l'app i la llista de gent, a dalt (en horitzontal) */
+@media (max-width: 899px) {
+  .troncs-barra { top: calc(env(safe-area-inset-top) + 58px); }
+  .pantalla-completa .troncs-barra { top: 0; }
+  .troncs-panell { order: -1; }
+}
 .save-bar { position: sticky; bottom: calc(var(--nav-h) + .5rem + env(safe-area-inset-bottom)); display: flex; justify-content: space-between; align-items: center; gap: .75rem; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: .6rem .9rem; box-shadow: var(--shadow); z-index: 5; }
 @media (min-width: 900px) { .save-bar { bottom: 1rem; } }
 .paleta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: .3rem; }
@@ -436,3 +442,14 @@ code.inline { background: var(--soft); padding: .1rem .4rem; border-radius: 5px;
 @media (max-width: 600px) { .prova { flex-wrap: wrap; } .prova .hora { width: 80px; } }
 .perms th.center, .perms td.center { text-align: center; }
 .perms th { white-space: nowrap; }
+
+/* Importació: forats (caselles buides amb avís) i resum */
+.pos.forat { border: 2px dashed var(--bad); background: rgba(198, 40, 40, .08); }
+.pos.forat::after { content: '!'; position: absolute; top: -6px; right: -6px; width: 16px; height: 16px; border-radius: 50%; background: var(--bad); color: #fff; font-size: 11px; line-height: 16px; text-align: center; font-weight: 700; }
+.tronc-tbl .cell.forat { outline: 2px dashed var(--bad); outline-offset: -2px; background: rgba(198, 40, 40, .06); }
+.avisos-imp { display: flex; flex-direction: column; gap: .35rem; }
+.avis-imp { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; padding-top: .35rem; border-top: 1px solid rgba(0, 0, 0, .08); }
+.avis-imp .grow { min-width: 12rem; }
+.resum-imp { padding: .6rem .75rem; border: 1px solid var(--line); border-radius: 10px; margin-bottom: .6rem; background: var(--input); }
+.mt-xs { margin-top: .35rem; }
+label.chip { cursor: pointer; user-select: none; }

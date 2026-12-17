@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { store, eventById, castellById, createCastell, savePositions } from '../data.js';
+import { store, eventById, castellById, tramById, TRAM_PREFIX } from '../data.js';
+import { importa, creaProva } from '../services/importacio.js';
 import { requireAuth, requirePerm } from '../auth.js';
 import { str, nowIso } from '../util.js';
 import { parseCastell, generatePositions, descripcioCastell } from '../services/pinyaTemplates.js';
@@ -94,38 +95,28 @@ troncsRouter.delete('/:id', wrap(async (req, res) => {
 }));
 
 /**
- * Importa el tronc a una prova d'una activitat: { event_id, castell_id? , crear?: true, hora?, nomes_lliures? }.
- * Les posicions es fan correspondre pel nom (Baix 1, Segon dreta…) i, si no, pel pis i la rengla.
- * Una persona només pot ocupar una posició per castell: si ja hi era en una altra, s'hi mou.
+ * Importa el tronc a una prova d'una activitat o a un castell objectiu: { event_id, castell_id? | crear?: true, hora? }.
+ * El que ja està pintat mana: no se sobreescriu cap casella ni es mou ningú que ja sigui al castell; si cal, la casella
+ * queda buida amb un avís (vegeu services/importacio.js). Retorna el resum (col·locats, forats, ocupades…).
  */
 troncsRouter.post('/:id/importa', wrap(async (req, res) => {
   const t = await store.get(COL, req.params.id);
   if (!t) return res.status(404).json({ error: 'Tronc no trobat' });
-  const ev = await eventById(req.body?.event_id);
+  const eid = String(req.body?.event_id || '');
+  let ev;
+  if (eid.startsWith(TRAM_PREFIX)) { const tr = await tramById(eid.slice(TRAM_PREFIX.length)); ev = tr && { id: TRAM_PREFIX + tr.id, titol: tr.nom, temporada: tr.nom, data: '' }; }
+  else ev = await eventById(eid);
   if (!ev) return res.status(404).json({ error: 'Activitat no trobada' });
   let c;
   if (req.body?.crear) {
     const hora = str(req.body.hora);
     if (hora && !/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)) return res.status(400).json({ error: 'Hora no vàlida' });
-    const spec = parseCastell(t.castell);
-    c = await createCastell(ev, { nom: t.castell, posicions: generatePositions(spec), hora, durada: 5 });
+    c = await creaProva(ev, { nom: t.castell, hora });
   } else {
     c = await castellById(req.body?.castell_id);
     if (!c || c.event_id !== String(ev.id)) return res.status(404).json({ error: 'Prova no trobada en aquesta activitat' });
   }
-  const pos = c.posicions.map((p) => ({ ...p }));
-  const perNom = new Map(pos.filter(esTronc).map((p) => [p.nom, p]));
-  const perLloc = new Map(pos.filter(esTronc).map((p) => [`${p.nivell}|${p.rengla}`, p]));
-  let copiats = 0, sensePlaca = 0;
-  for (const s of t.posicions.filter((p) => p.member_id)) {
-    const d = perNom.get(s.nom) || perLloc.get(`${s.nivell}|${s.rengla}`);
-    if (!d) { sensePlaca++; continue; }
-    if (req.body?.nomes_lliures && d.member_id && d.member_id !== s.member_id) continue;
-    for (const q of pos) if (q.member_id === s.member_id && q.id !== d.id) q.member_id = null;
-    d.member_id = s.member_id; copiats++;
-  }
-  await savePositions(c, pos);
-  res.locals.audit = { accio: `Ha importat el tronc «${t.nom}» a una prova`, detall: `${c.nom}: ${copiats} persones`, event: ev };
-  res.json({ event_id: ev.id, castell_id: c.id, castell: c.nom, copiats, sense_placa: sensePlaca });
+  const { resum } = await importa({ desti: c, font: t.posicions, parts: ['tronc'], origen: `${t.nom} (catàleg de troncs)`, falques: t.falques });
+  res.locals.audit = { accio: `Ha importat el tronc «${t.nom}» a una prova`, detall: `${c.nom}: ${resum.colocats} col·locats, ${resum.forats.length} forats`, event: String(ev.id).startsWith(TRAM_PREFIX) ? null : ev };
+  res.json({ event_id: ev.id, castell_id: c.id, castell: c.nom, resum });
 }));
-

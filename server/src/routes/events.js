@@ -4,11 +4,12 @@ import { getSetting, eventById, listEvents, temporades, createEvent, updateEvent
   castellsByEvent, castellById, createCastell, updateCastell, deleteCastell, savePositions, newPosition, castellWithMembers,
   MENUS, inscripcioOf, inscripcionsByEvent, upsertInscripcio, vinculatsOf, store,
   templateById, templateByNom, activeMemberIds, tramById, groupById, groupMembers, canActFor, disponibilitat, INSTRUMENTS, TRAM_PREFIX } from '../data.js';
-import { requireAuth, requirePerm, can, canManageEvents, canManagePinyes, canSeeTronc } from '../auth.js';
-import { str, bool, intOrNull, todayStr, addDays, fmtDataLlarga, nomMostrar, token } from '../util.js';
+import { requireAuth, requirePerm, can, canManageEvents, canManagePinyes, canSeeTronc, esPosicioTronc } from '../auth.js';
+import { str, bool, intOrNull, todayStr, addDays, fmtDataLlarga, fmtData, nomMostrar, token } from '../util.js';
 import { notify } from '../services/notify.js';
 import { TIPUS_LABEL, buildCalendar } from '../services/ics.js';
-import { parseCastell, generatePositions, descripcioCastell } from '../services/pinyaTemplates.js';
+import { descripcioCastell } from '../services/pinyaTemplates.js';
+import { importa, desfesImportacio, creaProva, ordenaPerHora, PARTS } from '../services/importacio.js';
 
 export const eventsRouter = Router();
 eventsRouter.use(requireAuth);
@@ -146,8 +147,9 @@ async function loadOwner(req, res) {
     if (!t) { res.status(404).json({ error: 'Tram no trobat' }); return null; }
     return { id: TRAM_PREFIX + t.id, titol: t.nom, data: '', temporada: t.nom, visible: 1, cancelat: 0, isTram: true };
   }
+  // les activitats ocultes només les veu qui les gestiona o prepara les pinyes
   const ev = await eventById(req.params.id);
-  if (!ev) { res.status(404).json({ error: 'Activitat no trobada' }); return null; }
+  if (!ev || (!ev.visible && !canManageEvents(req.user) && !canManagePinyes(req.user))) { res.status(404).json({ error: 'Activitat no trobada' }); return null; }
   return ev;
 }
 
@@ -171,11 +173,11 @@ eventsRouter.get('/:id', wrap(async (req, res) => {
       const m = members.get(a.member_id);
       return { member_id: a.member_id, resposta: a.resposta, comentari: staff || a.member_id === req.user.id ? a.comentari : '', assistencia_real: a.assistencia_real ?? null,
         hora_arribada_prevista: a.hora_arribada_prevista || '', hora_sortida_prevista: a.hora_sortida_prevista || '', hora_arribada: a.hora_arribada ?? null, updated_at: a.updated_at,
-        nom: m.nom, cognoms: m.cognoms, malnom: m.malnom, posicio_tronc: m.posicio_tronc || '', es_canalla: m.es_canalla, nom_mostrar: nomMostrar(m) };
+        nom: m.nom, cognoms: m.cognoms, malnom: m.malnom, posicio_tronc: canSeeTronc(req.user) ? m.posicio_tronc || '' : '', es_canalla: m.es_canalla, nom_mostrar: nomMostrar(m) };
     }).sort((a, b) => a.resposta.localeCompare(b.resposta) || a.nom.localeCompare(b.nom, 'ca'));
     if (staff) {
       const answered = new Set(att.map((a) => a.member_id));
-      out.sense_resposta = (await listMembers()).filter((m) => !answered.has(m.id)).map((m) => ({ member_id: m.id, nom: m.nom, cognoms: m.cognoms, malnom: m.malnom, telefon: m.telefon, posicio_tronc: m.posicio_tronc || '', es_canalla: m.es_canalla, nom_mostrar: nomMostrar(m) }));
+      out.sense_resposta = (await listMembers()).filter((m) => !answered.has(m.id)).map((m) => ({ member_id: m.id, nom: m.nom, cognoms: m.cognoms, malnom: m.malnom, telefon: m.telefon, posicio_tronc: canSeeTronc(req.user) ? m.posicio_tronc || '' : '', es_canalla: m.es_canalla, nom_mostrar: nomMostrar(m) }));
     }
   }
   res.json(out);
@@ -237,8 +239,7 @@ eventsRouter.delete('/:id', requirePerm('gestionar_activitats'), wrap(async (req
 
 /** Fitxer .ics d'una sola activitat */
 eventsRouter.get('/:id/ics', wrap(async (req, res) => {
-  const ev = await eventById(req.params.id);
-  if (!ev) return res.status(404).json({ error: 'Activitat no trobada' });
+  const ev = await loadEvent(req, res); if (!ev) return;
   res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="activitat-${ev.id}.ics"`);
   res.send(await buildCalendar([ev], { name: ev.titol }));
@@ -386,14 +387,18 @@ async function ambDisponibilitat(c, ownerId) {
   const presents = [...att.values()].filter((a) => disponibilitat(a, c.hora || '').estat === 'ok').length;
   return { ...c, posicions, conflictes, presents_a_lhora: presents };
 }
-const outCastell = async (c, ownerId = c.event_id) => { const w = await castellWithMembers(c); return w && { ...(await ambDisponibilitat({ ...w, descripcio: descripcioCastell(w.nom) }, ownerId)), member_ids: undefined }; };
+const outCastell = async (c, ownerId = c.event_id) => {
+  const w = await castellWithMembers(c); if (!w) return w;
+  const desfer = c.importacio_anterior ? { origen: c.importacio_anterior.origen, at: c.importacio_anterior.at } : null;
+  return { ...(await ambDisponibilitat({ ...w, descripcio: descripcioCastell(w.nom) }, ownerId)), member_ids: undefined, importacio_anterior: undefined, avisos: c.avisos || [], desfer };
+};
 /** Els castellers veuen la pinya però no el tronc: s'amaga qui va a cada posició del tronc i del pom (tret de la seva) i els avisos de disponibilitat */
 function perRol(c, user) {
   if (!c || canSeeTronc(user)) return c;
-  const posicions = c.posicions.map((p) => (['tronc', 'canalla'].includes(p.grup) && p.member_id && p.member_id !== user.id
+  const posicions = c.posicions.map((p) => (esPosicioTronc(p) && p.member_id && p.member_id !== user.id
     ? { ...p, member_id: null, member_nom: null, alcada_cm: null, alcada_espatlla_cm: null, alcada_mans_cm: null, ocult: true, disponibilitat: undefined, disponibilitat_text: undefined }
-    : { ...p, disponibilitat: undefined, disponibilitat_text: undefined }));
-  return { ...c, posicions, conflictes: [], tronc_ocult: true };
+    : { ...p, alcada_cm: null, alcada_espatlla_cm: null, alcada_mans_cm: null, disponibilitat: undefined, disponibilitat_text: undefined }));
+  return { ...c, posicions, conflictes: [], avisos: [], desfer: null, tronc_ocult: true };
 }
 async function loadCastell(req, res) {
   const c = await castellById(req.params.cid);
@@ -456,33 +461,20 @@ eventsRouter.put('/:id/pissarra', requirePerm('gestionar_pinyes'), wrap(async (r
   if (canvis.size) res.locals.audit = { accio: b.ids ? 'Ha reordenat la pissarra' : 'Ha canviat les hores de la pissarra', detall: `${canvis.size} proves`, event: ev };
   res.json(await pissarraOut(ev, req.user));
 }));
-/** Renumera l'ordre de les proves segons l'hora (les que no en tenen, al final, en l'ordre que tenien) */
-async function ordenaPerHora(eventId) {
-  const l = (await castellsByEvent(eventId)).sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99') || a.ordre - b.ordre);
-  for (let i = 0; i < l.length; i++) if (l[i].ordre !== i + 1) await updateCastell(l[i].id, { ordre: i + 1 });
-}
-
 /** Nou castell: a partir d'una plantilla (pel nom o template_id) o copiant un castell existent (copia_de), p. ex. un castell objectiu */
 eventsRouter.post('/:id/castells', requirePerm('gestionar_pinyes'), wrap(async (req, res) => {
   const ev = await loadOwner(req, res); if (!ev) return;
   let nom = str(req.body.nom);
-  let positions = null, tpl = null;
+  let posicions = null;
   if (req.body.copia_de) {
     const src = await castellById(req.body.copia_de);
     if (!src) return res.status(404).json({ error: 'El castell a copiar no existeix' });
     nom = nom || src.nom;
-    positions = src.posicions.map((p) => ({ ...p, member_id: req.body.sense_gent ? null : p.member_id }));
+    posicions = src.posicions.map((p) => ({ ...p, member_id: req.body.sense_gent ? null : p.member_id }));
   }
   if (!nom) return res.status(400).json({ error: 'Cal el nom del castell (p. ex. 3d7)' });
-  if (!positions) {
-    tpl = req.body.template_id ? await templateById(req.body.template_id) : await templateByNom(nom);
-    positions = tpl ? tpl.estructura : [];
-    if (!tpl) { const spec = parseCastell(nom); if (spec) positions = generatePositions(spec); }
-  }
-  const spec = parseCastell(nom);
-  let hora = str(req.body.hora); if (hora && !/^\d{2}:\d{2}$/.test(hora)) return res.status(400).json({ error: 'Hora no vàlida' });
-  const c = await createCastell(ev, { nom, notes: str(req.body.notes), template_id: tpl?.id || null, posicions: positions, hora, durada: intOrNull(req.body.durada) ?? 5, neta: req.body.neta !== undefined ? bool(req.body.neta) : (spec?.neta ? 1 : 0) });
-  if (hora && !String(ev.id).startsWith(TRAM_PREFIX)) await ordenaPerHora(ev.id);
+  const hora = str(req.body.hora); if (hora && !/^\d{2}:\d{2}$/.test(hora)) return res.status(400).json({ error: 'Hora no vàlida' });
+  const c = await creaProva(ev, { nom, template_id: req.body.template_id || null, posicions, hora, notes: str(req.body.notes), durada: intOrNull(req.body.durada) ?? 5, neta: req.body.neta !== undefined ? bool(req.body.neta) : undefined });
   res.status(201).json(await outCastell(c, ev.id));
 }));
 
@@ -533,20 +525,73 @@ eventsRouter.delete('/:id/castells/:cid', requirePerm('gestionar_pinyes'), wrap(
   res.json({ ok: true });
 }));
 
+/** Grups de posició vàlids (els mateixos que a l'editor de plantilles) */
+const GRUPS_POSICIO = ['pinya', 'folre', 'manilles', 'puntals', 'baixos', 'tronc', 'canalla', 'canta', 'referencia'];
+/** Comprova que tots els membres que es volen col·locar existeixen i són actius */
+async function membresValids(ids) {
+  const uniq = [...new Set(ids.filter(Boolean).map(String))];
+  if (!uniq.length) return true;
+  const m = await membersMap(uniq);
+  return uniq.every((id) => m.get(id)?.actiu);
+}
+
 /** Afegir una posició manualment */
 eventsRouter.post('/:id/castells/:cid/posicions', requirePerm('gestionar_pinyes'), wrap(async (req, res) => {
   const c = await loadCastell(req, res); if (!c) return;
   const nom = str(req.body.nom);
   if (!nom) return res.status(400).json({ error: 'Cal el nom de la posició' });
+  const grup = GRUPS_POSICIO.includes(req.body.grup) ? req.body.grup : 'pinya';
+  const mid = grup !== 'referencia' && req.body.member_id ? String(req.body.member_id) : null;
+  if (mid && !(await membresValids([mid]))) return res.status(400).json({ error: 'Aquest membre no existeix o és de baixa' });
   const ordre = c.posicions.reduce((m, p) => Math.max(m, p.ordre), 0) + 1;
-  const p = newPosition({ nom, grup: str(req.body.grup) || 'pinya', tipus: str(req.body.tipus).slice(0, 20), etiqueta: str(req.body.etiqueta).slice(0, 14), rengla: str(req.body.rengla), ordre, x: Number(req.body.x) || 50, y: Number(req.body.y) || 85, nivell: intOrNull(req.body.nivell) || 0, member_id: req.body.member_id ? String(req.body.member_id) : null });
-  res.status(201).json(await outCastell(await savePositions(c, [...c.posicions, p]), req.params.id));
+  const p = newPosition({ nom, grup, tipus: str(req.body.tipus).slice(0, 20), etiqueta: str(req.body.etiqueta).slice(0, 14), rengla: str(req.body.rengla), ordre, x: Number(req.body.x) || 50, y: Number(req.body.y) || 85, nivell: intOrNull(req.body.nivell) || 0, member_id: mid });
+  // un membre només pot ocupar una posició per castell (com en assignar-lo)
+  const pos = c.posicions.map((q) => (mid && q.member_id === mid ? { ...q, member_id: null } : q));
+  res.status(201).json(await outCastell(await savePositions(c, [...pos, p]), req.params.id));
+}));
+
+/**
+ * Importar gent a aquesta prova: { origen: { tipus: 'castell'|'cataleg', id }, parts: ['tronc','canalla','pinya'], simula?: bool }
+ * El que ja està pintat mana (vegeu services/importacio.js). Amb simula, només retorna què passaria.
+ */
+eventsRouter.post('/:id/castells/:cid/importa', requirePerm('gestionar_pinyes'), wrap(async (req, res) => {
+  const c = await loadCastell(req, res); if (!c) return;
+  const o = req.body?.origen || {};
+  const parts = (Array.isArray(req.body?.parts) ? req.body.parts : []).filter((p) => PARTS.includes(p));
+  if (!parts.length) return res.status(400).json({ error: 'Tria què vols importar: tronc, canalla i/o pinya' });
+  let font, origen, falques = null;
+  if (o.tipus === 'cataleg') {
+    const t = await store.get('troncs', String(o.id || ''));
+    if (!t) return res.status(404).json({ error: 'Tronc no trobat al catàleg' });
+    font = t.posicions; falques = t.falques; origen = `${t.nom} (catàleg de troncs)`;
+  } else {
+    const src = await castellById(o.id);
+    if (!src) return res.status(404).json({ error: 'La prova d\'origen no existeix' });
+    if (src.id === c.id) return res.status(400).json({ error: 'No es pot importar una prova a ella mateixa' });
+    font = src.posicions; falques = src.falques?.complet || null;
+    if (src.event_id.startsWith(TRAM_PREFIX)) { const t = await tramById(src.event_id.slice(TRAM_PREFIX.length)); origen = `${src.nom} · ${t?.nom || 'castells objectiu'} (objectiu)`; }
+    else { const e = await eventById(src.event_id); origen = `${src.nom}${src.hora ? ` de les ${src.hora}` : ''} · ${e ? `${etiqueta(e).toLowerCase()} del ${fmtData(e.data)}` : 'una altra activitat'}`; }
+  }
+  const simula = !!req.body?.simula;
+  const r = await importa({ desti: c, font, parts, origen, falques, simula });
+  if (!simula) res.locals.audit = { accio: `Ha importat ${parts.join(', ')} al ${c.nom}`, detall: `De ${origen}: ${r.resum.colocats} col·locats, ${r.resum.forats.length} forats`, event: c.event_id.startsWith(TRAM_PREFIX) ? null : await eventById(c.event_id) };
+  res.json({ castell: perRol(await outCastell(r.castell, req.params.id), req.user), resum: r.resum, origen, simula });
+}));
+
+/** Desfer l'última importació d'aquesta prova */
+eventsRouter.post('/:id/castells/:cid/importa/desfes', requirePerm('gestionar_pinyes'), wrap(async (req, res) => {
+  const c = await loadCastell(req, res); if (!c) return;
+  const r = await desfesImportacio(c);
+  if (!r) return res.status(400).json({ error: 'No hi ha cap importació per desfer' });
+  res.locals.audit = { accio: `Ha desfet la importació al ${c.nom}`, detall: c.importacio_anterior.origen };
+  res.json(await outCastell(r, req.params.id));
 }));
 
 /** Assignar/desassignar membres a posicions: { assignacions: [{position_id, member_id|null, x?, y?, nom?, eliminar?}], notificar: bool } */
 eventsRouter.put('/:id/castells/:cid/posicions', requirePerm('gestionar_pinyes'), wrap(async (req, res) => {
   const c = await loadCastell(req, res); if (!c) return;
   const items = Array.isArray(req.body.assignacions) ? req.body.assignacions : [];
+  if (!(await membresValids(items.map((i) => i.member_id)))) return res.status(400).json({ error: 'Algun dels membres no existeix o és de baixa' });
   let pos = c.posicions.map((p) => ({ ...p }));
   const changed = new Set();
   for (const it of items) {
@@ -563,7 +608,9 @@ eventsRouter.put('/:id/castells/:cid/posicions', requirePerm('gestionar_pinyes')
     if (it.y !== undefined) p.y = Number(it.y);
     if (it.nom !== undefined && str(it.nom)) p.nom = str(it.nom);
   }
-  const saved = await savePositions(c, pos);
+  // avisos d'importació que la tècnica descarta: { descarta_avisos: [position_id] }
+  const descarta = new Set((Array.isArray(req.body.descarta_avisos) ? req.body.descarta_avisos : []).map(String));
+  const saved = await castellWithMembers(await savePositions(c, pos, descarta.size ? { avisos: (c.avisos || []).filter((a) => !descarta.has(a.position_id)) } : {}));
   const nomsCanviats = [...changed].map((mid) => saved.posicions.find((q) => q.member_id === mid)).filter(Boolean).map((p) => `${p.member_nom || p.member_id} → ${p.nom}`);
   res.locals.audit = { accio: `Ha canviat posicions del ${c.nom}`, detall: nomsCanviats.length ? nomsCanviats.join(' · ') : items.some((i) => i.eliminar) ? 'ha eliminat posicions' : items.some((i) => i.x !== undefined) ? 'ha mogut posicions' : 'ha alliberat posicions', event: c.event_id.startsWith(TRAM_PREFIX) ? null : await eventById(c.event_id) };
   if (req.body.notificar && changed.size && !c.event_id.startsWith(TRAM_PREFIX) && esPublicat(c)) {

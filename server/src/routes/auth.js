@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { config } from '../config.js';
-import { getSetting, memberBy, memberByEmail, memberById, createMember, updateMember, countAdmins, vinculatsOf } from '../data.js';
+import { getSetting, memberBy, memberByEmail, memberById, createMember, updateMember, calConfigurar, vinculatsOf } from '../data.js';
 import { nomMostrar } from '../util.js';
 import { getRols, permisosDe } from '../permissions.js';
 import { hashPassword, checkPassword, signSession, signImpersonation, setSessionCookie, clearSessionCookie, publicMember, requireAuth } from '../auth.js';
@@ -17,12 +17,12 @@ const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 
 /** Estat inicial: cal crear el primer administrador? */
 authRouter.get('/status', wrap(async (req, res) => {
-  res.json({ needsSetup: (await countAdmins()) === 0, colla: await getSetting('nom_colla'), color: await getSetting('color_primari'), colors_tipus: await getSetting('colors_tipus'), temporada: await getSetting('temporada_actual'), channels: channelStatus(), vapidPublicKey: config.vapid.publicKey, googleClientId: config.googleClientId, links: await enllacos(), rols: await getRols() });
+  res.json({ needsSetup: await calConfigurar(), colla: await getSetting('nom_colla'), color: await getSetting('color_primari'), colors_tipus: await getSetting('colors_tipus'), temporada: await getSetting('temporada_actual'), channels: channelStatus(), vapidPublicKey: config.vapid.publicKey, googleClientId: config.googleClientId, links: await enllacos(), rols: await getRols() });
 }));
 
 /** Primer administrador (només si no n'hi ha cap) */
 authRouter.post('/setup', wrap(async (req, res) => {
-  if ((await countAdmins()) > 0) return res.status(400).json({ error: 'L\'aplicació ja està configurada' });
+  if (!(await calConfigurar())) return res.status(400).json({ error: 'L\'aplicació ja està configurada' });
   const { nom, cognoms = '', email, password } = req.body || {};
   if (!nom || !isEmail(email) || !password || password.length < 8) return res.status(400).json({ error: 'Nom, correu vàlid i contrasenya de mínim 8 caràcters' });
   const existing = await memberByEmail(email);

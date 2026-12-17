@@ -139,6 +139,7 @@ export function TemplateEditorPage() {
   useEffect(() => {
     const h = (e) => {
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+      if (error || !tpl || !canManagePinyes(user)) return; // encara no s'ha carregat (les accions no existeixen)
       const mod = e.ctrlKey || e.metaKey;
       if (mod && e.key === 'z') { e.preventDefault(); return undo(); }
       if (mod && e.key === 'a') { e.preventDefault(); return selectAll(); }
@@ -162,6 +163,20 @@ export function TemplateEditorPage() {
     };
     window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h);
   });
+
+  // Canvis sense desar: avisa abans de tancar la pestanya o de sortir per un enllaç (menú, «‹ Plantilles»…)
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const tanca = (e) => { e.preventDefault(); e.returnValue = ''; };
+    const clic = (e) => {
+      const a = e.target.closest?.('a[href]'); if (!a || a.target === '_blank') return;
+      const url = new URL(a.href, window.location.href);
+      if (url.origin !== window.location.origin || url.pathname === window.location.pathname) return;
+      if (!confirm('Tens canvis sense desar a la plantilla. Vols sortir igualment?')) { e.preventDefault(); e.stopPropagation(); }
+    };
+    window.addEventListener('beforeunload', tanca); document.addEventListener('click', clic, true);
+    return () => { window.removeEventListener('beforeunload', tanca); document.removeEventListener('click', clic, true); };
+  }, [dirty]);
 
   if (error) return <Alert type="error">{error}</Alert>;
   if (!tpl) return <Spinner />;

@@ -1,7 +1,7 @@
 import { config } from '../config.js';
 import { getSetting } from '../data.js';
 
-const esc = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+const esc = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 const pad = (n) => String(n).padStart(2, '0');
 
 function fold(line) {

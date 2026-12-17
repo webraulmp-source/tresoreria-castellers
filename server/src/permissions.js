@@ -11,7 +11,7 @@ export const PERMISOS = [
   ['veure_tronc', 'Veure qui va al tronc', 'Les posicions del tronc i del pom de dalt amb els noms, les alçades i la taula del tronc. Sense ell es veu la pinya i només la pròpia posició.'],
   ['veure_dades_personals', 'Veure les dades personals de tothom', 'Adreça, DNI, data de naixement, contacte d\'emergència i observacions mèdiques dels altres membres.'],
   ['gestionar_activitats', 'Gestionar activitats', 'Crear i editar activitats, cancel·lar-les, passar llista, respondre per altres i enviar missatges d\'activitat.'],
-  ['gestionar_pinyes', 'Preparar castells i pinyes', 'Castells de cada activitat, pissarra, posicions, plantilles i castells oficials.'],
+  ['gestionar_pinyes', 'Preparar castells i pinyes', 'Castells de cada activitat, pissarra, posicions, plantilles, castells objectiu i catàleg de troncs. Inclou veure el tronc.'],
   ['assignar_posicions', 'Gestionar les dades de tècnica de cada membre', 'Posició al tronc, posicions habituals a la pinya, mides i instruments de la fitxa de cada membre. Els membres no s\'ho poden canviar ells mateixos.'],
   ['gestionar_membres', 'Gestionar membres', 'Alta i baixa de membres, rols, invitacions, comptes vinculats i exportació.'],
   ['enviar_missatges', 'Enviar missatges a la colla', 'Missatges generals i grups d\'avisos.'],

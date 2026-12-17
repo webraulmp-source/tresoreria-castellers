@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { llistaAuditoria } from '../services/auditoria.js';
-import { getSetting, setSettings, allSettings, DEFAULT_SETTINGS, listTemplates, templateById, templateByNom, upsertTemplate, updateTemplate, deleteTemplate, listMembers, listEvents, attendanceByTemporada, castellsByTemporada, membersMap, store } from '../data.js';
-import { requireAuth, requirePerm, requireAdmin } from '../auth.js';
+import { getSetting, setSettings, allSettings, DEFAULT_SETTINGS, listTemplates, templateById, templateByNom, upsertTemplate, updateTemplate, deleteTemplate, listMembers, listEvents, attendanceByTemporada, castellsByTemporada, membersMap, store, teCompte } from '../data.js';
+import { requireAuth, requirePerm, requireAdmin, canSeeTronc } from '../auth.js';
 import { PERMISOS, PERMIS_IDS, ROLS_BASE, getRols, getPermisos } from '../permissions.js';
 import { listMembers as _lm, updateMember } from '../data.js';
 import { channelStatus } from '../services/notify.js';
@@ -104,7 +104,7 @@ adminRouter.get('/dashboard', requirePerm('veure_estadistiques'), wrap(async (re
   const temporada = await getSetting('temporada_actual');
   const today = todayStr();
   const members = await listMembers();
-  const membres = { n: members.length, amb_compte: members.filter((m) => m.password_hash).length, canalla: members.filter((m) => m.es_canalla).length };
+  const membres = { n: members.length, amb_compte: members.filter(teCompte).length, canalla: members.filter((m) => m.es_canalla).length };
   const events = (await listEvents({ temporada, visibleOnly: true })).filter((e) => !e.cancelat);
   const properes = events.filter((e) => e.data >= today).length;
   const fetes = events.filter((e) => e.data < today).length;
@@ -134,7 +134,7 @@ adminRouter.get('/assistencia', requirePerm('veure_estadistiques'), wrap(async (
   }
   const rows = (await listMembers()).map((m) => {
     const s = per[m.id] || { confirmats: 0, assistits: 0, absents: 0 };
-    return { id: m.id, nom: m.nom, cognoms: m.cognoms, malnom: m.malnom, posicio_tronc: m.posicio_tronc || '', es_canalla: m.es_canalla, nom_mostrar: nomMostrar(m), total: events.length, ...s, percentatge: events.length ? Math.round((100 * s.assistits) / events.length) : 0 };
+    return { id: m.id, nom: m.nom, cognoms: m.cognoms, malnom: m.malnom, posicio_tronc: canSeeTronc(req.user) ? m.posicio_tronc || '' : '', es_canalla: m.es_canalla, nom_mostrar: nomMostrar(m), total: events.length, ...s, percentatge: events.length ? Math.round((100 * s.assistits) / events.length) : 0 };
   });
   rows.sort((a, b) => b.assistits - a.assistits || a.nom.localeCompare(b.nom, 'ca'));
   res.json(rows);

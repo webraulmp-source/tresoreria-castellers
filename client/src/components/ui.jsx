@@ -1,4 +1,4 @@
-import React, { useEffect, useState, createContext, useContext } from 'react';
+import React, { useEffect, useRef, useState, createContext, useContext } from 'react';
 import { initials } from '../api.js';
 
 export function Spinner() { return <div className="spinner" />; }
@@ -42,14 +42,20 @@ export function Tabs({ tabs, value, onChange }) {
   return <div className="tabs">{tabs.map(([k, l]) => <button type="button" key={k} className={value === k ? 'active' : ''} onClick={() => onChange(k)}>{l}</button>)}</div>;
 }
 
-/** Hook senzill per carregar dades */
+/**
+ * Hook senzill per carregar dades. En canviar les dependències es torna a carregar des de zero (loading);
+ * amb reload() es refresca sense buidar la pantalla (les dades es mantenen fins que arriben les noves).
+ */
 export function useLoad(fn, deps = []) {
   const [state, set] = useState({ data: null, error: null, loading: true });
   const [tick, setTick] = useState(0);
+  const ultimTick = useRef(tick);
   useEffect(() => {
     let alive = true;
-    set((s) => ({ ...s, loading: true, error: null }));
-    fn().then((data) => alive && set({ data, error: null, loading: false })).catch((e) => alive && set({ data: null, error: e.message, loading: false }));
+    const refresc = ultimTick.current !== tick; ultimTick.current = tick;
+    set((s) => (refresc && s.data !== null ? { ...s, refreshing: true } : { ...s, loading: true, error: null }));
+    fn().then((data) => alive && set({ data, error: null, loading: false, refreshing: false }))
+      .catch((e) => alive && set((s) => (refresc && s.data !== null ? { ...s, refreshing: false } : { data: null, error: e.message, loading: false, refreshing: false })));
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, tick]);

@@ -74,11 +74,19 @@ export async function deleteMember(id) {
   for (const c of await store.query('castells', { where: [['member_ids', 'array-contains', id]] })) {
     await store.update('castells', c.id, { posicions: c.posicions.map((p) => (p.member_id === id ? { ...p, member_id: null } : p)), member_ids: c.member_ids.filter((m) => m !== id) });
   }
+  // i del catàleg de troncs
+  for (const t of await store.query('troncs')) {
+    if (t.posicions?.some((p) => p.member_id === id)) await store.update('troncs', t.id, { posicions: t.posicions.map((p) => (p.member_id === id ? { ...p, member_id: null } : p)) });
+  }
   await store.delete('members', id);
 }
-export async function countAdmins() { return (await store.query('members', { where: [['rol', '==', 'admin']] })).filter((m) => m.actiu && m.password_hash).length; }
+/** Té compte per entrar a l'app: amb contrasenya o amb Google */
+export const teCompte = (m) => !!(m && (m.password_hash || m.google_sub));
+export async function countAdmins() { return (await store.query('members', { where: [['rol', '==', 'admin']] })).filter((m) => m.actiu && !m.bloquejat && teCompte(m)).length; }
+/** Cal crear el primer administrador? Només en una instal·lació nova: quan encara ningú no té compte */
+export async function calConfigurar() { return !(await store.query('members', {})).some(teCompte); }
 export async function activeMemberIds({ withAccount = false } = {}) {
-  return (await listMembers()).filter((m) => !withAccount || m.password_hash).map((m) => m.id);
+  return (await listMembers()).filter((m) => !withAccount || teCompte(m)).map((m) => m.id);
 }
 
 // ── Esdeveniments ─────────────────────────────────────────
@@ -174,9 +182,15 @@ export async function createCastell(ev, { nom, notes = '', template_id = null, p
   return castellById(id);
 }
 export async function updateCastell(id, patch) { await store.update('castells', String(id), patch); return castellById(id); }
-export async function savePositions(castell, posicions) {
+/**
+ * Desa les posicions d'un castell. `extra` pot portar altres camps (avisos, importacio_anterior, falques).
+ * Els avisos d'importació («forats») només es mantenen mentre la casella existeix i és buida.
+ */
+export async function savePositions(castell, posicions, extra = {}) {
   const member_ids = [...new Set(posicions.map((p) => p.member_id).filter(Boolean))];
-  await store.update('castells', castell.id, { posicions, member_ids });
+  const buides = new Set(posicions.filter((p) => !p.member_id).map((p) => p.id));
+  const avisos = (extra.avisos ?? castell.avisos ?? []).filter((a) => buides.has(a.position_id));
+  await store.update('castells', castell.id, { ...extra, posicions, member_ids, avisos });
   return castellById(castell.id);
 }
 export const deleteCastell = (id) => store.delete('castells', String(id));

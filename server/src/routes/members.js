@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { config } from '../config.js';
-import { getSetting, memberById, memberByEmail, listMembers, createMember, updateMember, deleteMember, countAdmins, listEvents, attendanceByMember, pushSubsOf, vinculatsOf, canActFor } from '../data.js';
-import { requireAuth, requirePerm, requireAdmin, canManageMembers, canSeeMembers, can, publicMember, hashPassword } from '../auth.js';
+import { getSetting, memberById, memberByEmail, listMembers, createMember, updateMember, deleteMember, countAdmins, listEvents, attendanceByMember, pushSubsOf, vinculatsOf, canActFor, teCompte } from '../data.js';
+import { requireAuth, requirePerm, requireAdmin, canManageMembers, canSeeMembers, canSeeTronc, can, publicMember, hashPassword } from '../auth.js';
 import { getRols } from '../permissions.js';
 import { token, str, bool, intOrNull, isEmail, normPhone, nomMostrar, todayStr } from '../util.js';
 import { sendMail, textToHtml, mailBranding } from '../services/mail.js';
@@ -45,21 +45,23 @@ async function sanitize(body, allowed, isAdmin) {
   return out;
 }
 
-/** Vista reduïda per a la resta de membres (sense dades sensibles) */
-function compactMember(m) {
+/** Vista reduïda per a la resta de membres (sense dades sensibles). La posició al tronc i les mides només per a qui pot veure el tronc. */
+function compactMember(m, user) {
+  const tecnica = canSeeTronc(user);
   return {
     id: m.id, nom: m.nom, cognoms: m.cognoms, malnom: m.malnom, nom_mostrar: nomMostrar(m), rol: m.rol, actiu: m.actiu,
-    posicio_tronc: m.posicio_tronc || '', posicions_pinya: JSON.parse(m.posicions_pinya || '[]'), instruments: m.instruments || [], es_canalla: m.es_canalla,
-    telefon: m.telefon, email: m.email, te_compte: !!(m.password_hash || m.google_sub), alcada_cm: m.alcada_cm ?? null, alcada_espatlla_cm: m.alcada_espatlla_cm ?? null, alcada_mans_cm: m.alcada_mans_cm ?? null,
+    posicio_tronc: tecnica ? m.posicio_tronc || '' : '', posicions_pinya: tecnica ? JSON.parse(m.posicions_pinya || '[]') : [], instruments: m.instruments || [], es_canalla: m.es_canalla,
+    telefon: m.telefon, email: m.email, te_compte: teCompte(m),
+    alcada_cm: tecnica ? m.alcada_cm ?? null : null, alcada_espatlla_cm: tecnica ? m.alcada_espatlla_cm ?? null : null, alcada_mans_cm: tecnica ? m.alcada_mans_cm ?? null : null,
   };
 }
-const fullMember = (m) => ({ ...publicMember(m), instruments: m.instruments || [], nom_mostrar: nomMostrar(m), te_compte: !!(m.password_hash || m.google_sub), tutors: m.tutors || (m.tutor_id ? [m.tutor_id] : []) });
+const fullMember = (m) => ({ ...publicMember(m), instruments: m.instruments || [], nom_mostrar: nomMostrar(m), te_compte: teCompte(m), tutors: m.tutors || (m.tutor_id ? [m.tutor_id] : []) });
 
 membersRouter.get('/', wrap(async (req, res) => {
   let rows = await listMembers({ inactius: req.query.inactius === '1' && canManageMembers(req.user) });
   // sense permís de veure els membres: només un mateix i els comptes vinculats (per poder respondre per ells)
   if (!canSeeMembers(req.user)) { const meus = new Set([req.user.id, ...(await vinculatsOf(req.user.id)).map((v) => v.id)]); rows = rows.filter((m) => meus.has(m.id)); }
-  res.json(rows.map((m) => (can(req.user, 'veure_dades_personals') ? fullMember(m) : compactMember(m))));
+  res.json(rows.map((m) => (can(req.user, 'veure_dades_personals') ? fullMember(m) : compactMember(m, req.user))));
 }));
 
 /** Exportació CSV (junta/admin) */
@@ -78,7 +80,7 @@ membersRouter.get('/:id', wrap(async (req, res) => {
   if (!m) return res.status(404).json({ error: 'Membre no trobat' });
   const self = m.id === req.user.id;
   if (!self && !canSeeMembers(req.user) && !(await canActFor(req.user.id, m.id))) return res.status(403).json({ error: 'No tens permís per veure els altres membres' });
-  if (!self && !can(req.user, 'veure_dades_personals')) return res.json(compactMember(m));
+  if (!self && !can(req.user, 'veure_dades_personals')) return res.json(compactMember(m, req.user));
   const out = { ...fullMember(m), pending_invite: !!m.invite_token };
   const tutorIds = [...new Set([...(m.tutors || []), ...(m.tutor_id ? [m.tutor_id] : [])])];
   out.tutors_info = (await Promise.all(tutorIds.map(memberById))).filter(Boolean).map((t) => ({ id: t.id, nom_mostrar: nomMostrar(t) }));

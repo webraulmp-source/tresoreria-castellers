@@ -40,7 +40,12 @@ correu electrònic, notificacions push o WhatsApp.
   altres (girada al seu lloc), graella magnètica i zoom.
 - **Catàleg de troncs** (tècnica): tauler a pantalla completa amb tots els troncs que es poden portar a plaça, sense
   lligar-los a cap activitat: cerca per tronc o persona, grups, arrossegar gent, falques, desfer, i importar cada tronc
-  a la prova que es vulgui (o copiar-lo des de la pinya d'una prova).
+  a la prova que es vulgui (activitat o castell objectiu).
+- **Importar a una prova** (⇪ Importa, a la pinya): tronc, canalla i/o pinya, per separat, d'una altra prova de
+  l'activitat, d'un altre dia («la darrera vegada que vam fer el 4d7»), d'un castell objectiu o del catàleg. El que ja
+  està pintat mana: no es sobreescriu cap casella ni es mou ningú; si la persona prevista ja hi és en un altre lloc o
+  ha dit que no ve, la casella queda buida amb un avís («forat») per resoldre-la. Previsualització abans d'importar i
+  «Desfés la importació». A la pinya, Ctrl+Z desfà l'últim canvi.
 - **Pissarra ordenable**: les proves es reordenen arrossegant (o amb fletxes al mòbil), cada prova té una durada
   estimada i, amb «Hores en cadena», l'hora de cada prova surt de l'anterior més la seva durada.
 - **Pinyes en esborrany**: cada pinya d'una activitat només la veu la tècnica fins que la publica; en publicar-la

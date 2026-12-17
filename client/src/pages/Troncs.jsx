@@ -4,7 +4,7 @@ import { api, todayStr, fmtShort, TIPUS } from '../api.js';
 import { useAuth, canManagePinyes } from '../App.jsx';
 import { Spinner, Alert, useLoad, Modal, Input, Avatar, Pill, useToast } from '../components/ui.jsx';
 import { DRAG_MEMBRE } from '../components/PinyaDiagram.jsx';
-import { TroncTable } from './Pinya.jsx';
+import { TroncTable, ResumImportacio } from './Pinya.jsx';
 
 const DRAG_TRONC = 'application/x-colla-tronc';
 const NOM_NIVELL = { 1: 'baix', 2: 'segon', 3: 'terç', 4: 'quart', 5: 'quint' };
@@ -46,6 +46,7 @@ export default function TroncsPage() {
   useEffect(() => {
     const h = (e) => {
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+      if (!troncs || members.loading || !canManagePinyes(user)) return; // encara no s'ha carregat (les accions no existeixen)
       if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); desfes(); }
       if (e.key === 'Escape') { setArmat(null); }
     };
@@ -166,7 +167,7 @@ export default function TroncsPage() {
                 <div className="tronc-accions">
                   <input className="tronc-grup" list="grups-troncs" placeholder="grup…" defaultValue={t.grup || ''} key={`g-${t.id}-${t.grup}`} onBlur={(e) => canviaGrup(t, e.target.value.trim())} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
                   <span className="grow" />
-                  <button className="icona" title="Importa a una prova d'una activitat" onClick={() => setImporta({ tronc: t, data: todayStr(), event: '', castells: null, desti: '', hora: '', nomes_lliures: false })}>⇪</button>
+                  <button className="icona" title="Importa a una prova d'una activitat" onClick={() => setImporta({ tronc: t, data: todayStr(), event: '', castells: null, desti: '', hora: '' })}>⇪</button>
                   <button className="icona" title="Duplica" onClick={() => duplica(t)}>⧉</button>
                   <button className="icona" title="Buida (treu tothom)" onClick={() => buida(t)}>⌫</button>
                   <button className="icona" title="Elimina" style={{ color: 'var(--bad)' }} onClick={() => elimina(t)}>✕</button>
@@ -224,36 +225,67 @@ export default function TroncsPage() {
         </Modal>
       )}
 
-      {importa && <ImportaModal estat={importa} setEstat={setImporta} onFet={(r) => { setImporta(null); toast(`${r.copiats} persones copiades al ${r.castell}${r.sense_placa ? ` (${r.sense_placa} sense posició equivalent)` : ''}`); if (confirm('Vols obrir la prova ara?')) nav(`/esdeveniments/${r.event_id}/pinyes/${r.castell_id}`); }} />}
+      {importa && <ImportaModal estat={importa} setEstat={setImporta} obre={(r) => { setImporta(null); nav(`/esdeveniments/${r.event_id}/pinyes/${r.castell_id}`); }} />}
     </div>
   );
 }
 
 /** Importar un tronc a una prova: tria el dia, l'activitat i la prova (o una de nova) */
-function ImportaModal({ estat, setEstat, onFet }) {
+function ImportaModal({ estat, setEstat, obre }) {
   const toast = useToast();
   const events = useLoad(() => api.get(`/esdeveniments?from=${estat.data}&to=${sumaDies(estat.data, 45)}&limit=60`), [estat.data]);
+  const trams = useLoad(() => api.get('/trams').catch(() => []));
+  const [previ, setPrevi] = useState(null);
+  const [ocupat, setOcupat] = useState(false);
   useEffect(() => {
-    if (!estat.event) return;
-    api.get(`/esdeveniments/${estat.event}/castells`).then((l) => setEstat((s) => ({ ...s, castells: l, desti: l.find((c) => c.nom === s.tronc.castell)?.id || 'nova' }))).catch((e) => toast(e.message));
+    if (!estat.event) return undefined;
+    let viu = true; // si es canvia d'activitat abans que arribi la resposta, s'ignora
+    api.get(`/esdeveniments/${estat.event}/castells`).then((l) => viu && setEstat((s) => (s && s.event === estat.event ? { ...s, castells: l, desti: l.find((c) => c.nom === s.tronc.castell)?.id || 'nova' } : s))).catch((e) => toast(e.message));
+    return () => { viu = false; };
   }, [estat.event]);
+  // previsualització a una prova existent
+  useEffect(() => {
+    if (!estat.event || !estat.desti || estat.desti === 'nova' || estat.fet) { setPrevi(null); return undefined; }
+    let viu = true; setPrevi('…');
+    api.post(`/esdeveniments/${estat.event}/castells/${estat.desti}/importa`, { origen: { tipus: 'cataleg', id: estat.tronc.id }, parts: ['tronc'], simula: true })
+      .then((r) => viu && setPrevi(r.resum)).catch((e) => viu && setPrevi({ error: e.message }));
+    return () => { viu = false; };
+  }, [estat.event, estat.desti]);
   const fes = async () => {
+    setOcupat(true);
     try {
-      const body = estat.desti === 'nova' ? { event_id: estat.event, crear: true, hora: estat.hora } : { event_id: estat.event, castell_id: estat.desti, nomes_lliures: estat.nomes_lliures };
-      onFet(await api.post(`/troncs/${estat.tronc.id}/importa`, body));
+      const body = estat.desti === 'nova' ? { event_id: estat.event, crear: true, hora: estat.hora } : { event_id: estat.event, castell_id: estat.desti };
+      const r = await api.post(`/troncs/${estat.tronc.id}/importa`, body);
+      setEstat((s) => ({ ...s, fet: r }));
     } catch (e) { toast(e.message); }
+    setOcupat(false);
   };
+  if (estat.fet) {
+    const r = estat.fet;
+    return (
+      <Modal title={`Importat al ${r.castell}`} onClose={() => setEstat(null)}>
+        <ResumImportacio resum={r.resum} />
+        {r.resum.forats.length > 0 && <p className="tiny muted">Els forats queden marcats a la prova amb un avís, per resoldre'ls allà.</p>}
+        <div className="row"><button className="btn" onClick={() => obre(r)}>Obre la prova</button><button className="btn ghost" onClick={() => setEstat(null)}>Tanca</button></div>
+      </Modal>
+    );
+  }
+  const triaActivitat = (eid) => setEstat({ ...estat, event: eid, castells: null, desti: '' });
   return (
     <Modal title={`Importa «${estat.tronc.nom}» a una prova`} onClose={() => setEstat(null)}>
-      <Input label="A partir del dia" type="date" value={estat.data} onChange={(e) => setEstat({ ...estat, data: e.target.value, event: '', castells: null })} />
+      <Input label="A partir del dia" type="date" value={estat.data} onChange={(e) => setEstat({ ...estat, data: e.target.value, event: '', castells: null, desti: '' })} />
       <div className="field"><label>Activitat</label>
         {events.loading ? <Spinner /> : (
           <div className="picker list" style={{ maxHeight: 220 }}>
             {(events.data || []).map((ev) => { const t = TIPUS[ev.tipus] || TIPUS.altres; return (
-              <div key={ev.id} className={`list-item ${estat.event === ev.id ? 'sel' : ''}`} onClick={() => setEstat({ ...estat, event: ev.id, castells: null })} style={estat.event === ev.id ? { background: 'var(--primary-soft)' } : undefined}>
+              <div key={ev.id} className={`list-item ${estat.event === ev.id ? 'sel' : ''}`} onClick={() => triaActivitat(ev.id)} style={estat.event === ev.id ? { background: 'var(--primary-soft)' } : undefined}>
                 <span className="typedot" style={{ background: t.color }} /><div className="grow"><div className="title">{ev.titol}</div><div className="tiny muted">{fmtShort(ev.data)}{ev.hora_inici ? ` · ${ev.hora_inici}` : ''} · {t.label}</div></div>
               </div>); })}
             {(events.data || []).length === 0 && <div className="empty">Cap activitat en els 45 dies següents.</div>}
+            {(trams.data || []).map((t) => (
+              <div key={t.owner_id} className={`list-item ${estat.event === t.owner_id ? 'sel' : ''}`} onClick={() => triaActivitat(t.owner_id)} style={estat.event === t.owner_id ? { background: 'var(--primary-soft)' } : undefined}>
+                <span className="typedot" style={{ background: 'var(--muted)' }} /><div className="grow"><div className="title">{t.nom}</div><div className="tiny muted">Castells objectiu</div></div>
+              </div>))}
           </div>
         )}
       </div>
@@ -264,13 +296,13 @@ function ImportaModal({ estat, setEstat, onFet }) {
               <label key={c.id} className="check"><input type="radio" name="desti" checked={estat.desti === c.id} onChange={() => setEstat({ ...estat, desti: c.id })} /> {c.nom}{c.hora ? ` · ${c.hora}` : ''} <span className="tiny muted">({c.posicions.filter((p) => (p.grup === 'baixos' || p.grup === 'tronc') && p.member_id).length} al tronc)</span></label>
             ))}
             <label className="check"><input type="radio" name="desti" checked={estat.desti === 'nova'} onChange={() => setEstat({ ...estat, desti: 'nova' })} /> Nova prova: <b>{estat.tronc.castell}</b>
-              {estat.desti === 'nova' && <input type="time" value={estat.hora} onChange={(e) => setEstat({ ...estat, hora: e.target.value })} style={{ marginLeft: '.5rem', padding: '.2rem', border: '1px solid var(--line)', borderRadius: 6 }} />}</label>
+              {estat.desti === 'nova' && !String(estat.event).startsWith('tram:') && <input type="time" value={estat.hora} onChange={(e) => setEstat({ ...estat, hora: e.target.value })} style={{ marginLeft: '.5rem', padding: '.2rem', border: '1px solid var(--line)', borderRadius: 6 }} />}</label>
           </div>
-          {estat.desti && estat.desti !== 'nova' && <label className="check mt"><input type="checkbox" checked={estat.nomes_lliures} onChange={(e) => setEstat({ ...estat, nomes_lliures: e.target.checked })} /> Només a les posicions lliures (no treu ningú)</label>}
         </div>
       )}
-      <button className="btn block mt" onClick={fes} disabled={!estat.event || !estat.desti}>Importa</button>
-      <div className="tiny muted mt">La gent es posa a les posicions equivalents (Baix 1, Segon 1…). Si algú ja era en una altra posició del castell, s'hi mou. La pinya i el pom no es toquen.</div>
+      <ResumImportacio resum={previ} previ />
+      <button className="btn block mt" onClick={fes} disabled={ocupat || !estat.event || !estat.desti || (previ && (previ === '…' || previ.error))}>{ocupat ? 'Important…' : 'Importa'}</button>
+      <div className="tiny muted mt">La gent es posa a les posicions equivalents (Baix 1, Segon 1…). El que ja està pintat a la prova mana: no es treu ningú ni es mou ningú que ja hi sigui; si cal, la casella queda buida amb un avís. La pinya i el pom no es toquen.</div>
     </Modal>
   );
 }

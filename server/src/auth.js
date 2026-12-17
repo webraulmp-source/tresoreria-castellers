@@ -94,7 +94,10 @@ export const isAdmin = (u) => u && u.rol === 'admin';
 export const canManageMembers = (u) => can(u, 'gestionar_membres');
 export const canManageEvents = (u) => can(u, 'gestionar_activitats');
 export const canManagePinyes = (u) => can(u, 'gestionar_pinyes');
-export const canSeeTronc = (u) => can(u, 'veure_tronc');
+/** Veu qui va al tronc i les mides de tothom: amb el permís, o perquè prepara les pinyes o gestiona les dades de tècnica */
+export const canSeeTronc = (u) => can(u, 'veure_tronc') || can(u, 'gestionar_pinyes') || can(u, 'assignar_posicions');
+/** Posicions que només veu qui pot veure el tronc: tronc, pom de dalt, canta i el baix de l'agulla (mateix criteri que l'app) */
+export const esPosicioTronc = (p) => ['tronc', 'canalla', 'canta'].includes(p.grup) || (p.grup === 'baixos' && p.rengla === 'agulla');
 /** Pot veure el directori de membres: amb el permís, o perquè ho necessita per gestionar (pinyes, activitats, missatges…) */
 export const canSeeMembers = (u) => ['veure_membres', 'gestionar_membres', 'gestionar_pinyes', 'gestionar_activitats', 'enviar_missatges', 'assignar_posicions'].some((p) => can(u, p));
 /** Gent «de gestió»: qui té algun permís de gestió */
