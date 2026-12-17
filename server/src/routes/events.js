@@ -360,6 +360,9 @@ eventsRouter.post('/:id/passar-llista', requirePerm('gestionar_activitats'), wra
   const ev = await eventById(req.params.id);
   if (!ev) return res.status(404).json({ error: 'Activitat no trobada' });
   const items = Array.isArray(req.body.llista) ? req.body.llista : [req.body];
+  // només membres que existeixen (evita registres d'assistència sense membre)
+  const existents = await membersMap(items.map((it) => it.member_id));
+  if (!items.length || items.some((it) => !it.member_id || !existents.has(String(it.member_id)))) return res.status(400).json({ error: 'Falta el membre o no existeix' });
   for (const it of items) {
     const present = it.present === null || it.present === undefined ? null : bool(it.present);
     const cur = await attendanceOf(ev.id, it.member_id);
@@ -373,9 +376,9 @@ eventsRouter.post('/:id/passar-llista', requirePerm('gestionar_activitats'), wra
 
 // ── Castells i pinyes ──────────────────────────────────────
 /** Afegeix a cada posició assignada l'estat de disponibilitat del membre a l'hora del castell, i un resum de conflictes */
-async function ambDisponibilitat(c, ownerId) {
+async function ambDisponibilitat(c, ownerId, attPre = null) {
   if (ownerId.startsWith(TRAM_PREFIX)) return c;
-  const att = new Map((await attendanceByEvent(ownerId)).map((a) => [a.member_id, a]));
+  const att = attPre || new Map((await attendanceByEvent(ownerId)).map((a) => [a.member_id, a]));
   const conflictes = [];
   const posicions = c.posicions.map((p) => {
     if (!p.member_id) return p;
@@ -387,10 +390,17 @@ async function ambDisponibilitat(c, ownerId) {
   const presents = [...att.values()].filter((a) => disponibilitat(a, c.hora || '').estat === 'ok').length;
   return { ...c, posicions, conflictes, presents_a_lhora: presents };
 }
-const outCastell = async (c, ownerId = c.event_id) => {
-  const w = await castellWithMembers(c); if (!w) return w;
+/** L'assistència de l'activitat i els membres de totes les proves, en dues consultes (en lloc d'unes quantes per prova) */
+async function precarregaCastells(castells, ownerId) {
+  const att = ownerId.startsWith(TRAM_PREFIX) ? null : new Map((await attendanceByEvent(ownerId)).map((a) => [a.member_id, a]));
+  const membres = await membersMap(castells.flatMap((c) => c.member_ids || []));
+  return { att, membres };
+}
+/** Castell per a l'app. `pre` (opcional): { att, membres } ja carregats per a totes les proves de l'activitat */
+const outCastell = async (c, ownerId = c.event_id, pre = null) => {
+  const w = await castellWithMembers(c, pre?.membres); if (!w) return w;
   const desfer = c.importacio_anterior ? { origen: c.importacio_anterior.origen, at: c.importacio_anterior.at } : null;
-  return { ...(await ambDisponibilitat({ ...w, descripcio: descripcioCastell(w.nom) }, ownerId)), member_ids: undefined, importacio_anterior: undefined, avisos: c.avisos || [], desfer };
+  return { ...(await ambDisponibilitat({ ...w, descripcio: descripcioCastell(w.nom) }, ownerId, pre?.att)), member_ids: undefined, importacio_anterior: undefined, avisos: c.avisos || [], desfer };
 };
 /** Els castellers veuen la pinya però no el tronc: s'amaga qui va a cada posició del tronc i del pom (tret de la seva) i els avisos de disponibilitat */
 function perRol(c, user) {
@@ -408,12 +418,16 @@ async function loadCastell(req, res) {
 
 eventsRouter.get('/:id/castells', wrap(async (req, res) => {
   const owner = await loadOwner(req, res); if (!owner) return;
-  res.json((await Promise.all(castellsVisibles(await castellsByEvent(owner.id), req.user).map((c) => outCastell(c, owner.id)))).map((c) => perRol(c, req.user)));
+  const castells = castellsVisibles(await castellsByEvent(owner.id), req.user);
+  const pre = await precarregaCastells(castells, owner.id);
+  res.json((await Promise.all(castells.map((c) => outCastell(c, owner.id, pre)))).map((c) => perRol(c, req.user)));
 }));
 
 /** Pissarra de l'assaig: les proves en l'ordre de la pissarra, amb qui no hi serà a cada una */
 async function pissarraOut(ev, user) {
-  const castells = await Promise.all(castellsVisibles(await castellsByEvent(ev.id), user).map((c) => outCastell(c, ev.id)));
+  const visibles = castellsVisibles(await castellsByEvent(ev.id), user);
+  const pre = await precarregaCastells(visibles, ev.id);
+  const castells = await Promise.all(visibles.map((c) => outCastell(c, ev.id, pre)));
   castells.sort((a, b) => a.ordre - b.ordre || (a.hora || '99').localeCompare(b.hora || '99'));
   return castells.map((c) => ({ id: c.id, nom: c.nom, descripcio: c.descripcio, estat: c.estat, hora: c.hora || '', durada: c.durada || 0, neta: c.neta || 0, publicat: esPublicat(c) ? 1 : 0, notes: c.notes, ordre: c.ordre,
     total: c.posicions.length, assignats: c.posicions.filter((p) => p.member_id).length, conflictes: canSeeTronc(user) ? c.conflictes : [], presents_a_lhora: c.presents_a_lhora }));
@@ -494,10 +508,7 @@ eventsRouter.put('/:id/castells/:cid', requirePerm('gestionar_pinyes'), wrap(asy
     if (patch.publicat && !esPublicat(c) && req.body.notificar && !c.event_id.startsWith(TRAM_PREFIX)) {
       const ev = await eventById(c.event_id);
       const w = await castellWithMembers(c);
-      for (const p of w.posicions.filter((q) => q.member_id)) {
-        await notify({ memberIds: [p.member_id], tipus: 'pinya', titol: `La teva posició al ${c.nom}: ${p.nom}`, cos: `${etiqueta(ev)} «${ev.titol}» del ${fmtDataLlarga(ev.data)}: vas de ${p.nom} al ${descripcioCastell(c.nom)}.`, url: `/esdeveniments/${c.event_id}/pinyes/${c.id}`, event: ev });
-        avisats++;
-      }
+      avisats = await avisaPosicions(c, ev, w.posicions.filter((q) => q.member_id), 'La teva posició');
     }
     res.locals.audit = { accio: patch.publicat ? `Ha publicat la pinya del ${c.nom}` : `Ha despublicat la pinya del ${c.nom}`, detall: avisats ? `${avisats} avisats` : '' };
   }
@@ -615,14 +626,19 @@ eventsRouter.put('/:id/castells/:cid/posicions', requirePerm('gestionar_pinyes')
   res.locals.audit = { accio: `Ha canviat posicions del ${c.nom}`, detall: nomsCanviats.length ? nomsCanviats.join(' · ') : items.some((i) => i.eliminar) ? 'ha eliminat posicions' : items.some((i) => i.x !== undefined) ? 'ha mogut posicions' : 'ha alliberat posicions', event: c.event_id.startsWith(TRAM_PREFIX) ? null : await eventById(c.event_id) };
   if (req.body.notificar && changed.size && !c.event_id.startsWith(TRAM_PREFIX) && esPublicat(c)) {
     const ev = await eventById(c.event_id);
-    for (const mid of changed) {
-      const p = saved.posicions.find((q) => q.member_id === mid);
-      await notify({ memberIds: [mid], tipus: 'pinya', titol: `Tens posició al ${c.nom}: ${p?.nom || ''}`,
-        cos: `${etiqueta(ev)} «${ev.titol}» del ${fmtDataLlarga(ev.data)}: vas de ${p?.nom || 'posició assignada'} al ${descripcioCastell(c.nom)}.`, url: `/esdeveniments/${c.event_id}/pinyes/${c.id}`, event: ev });
-    }
+    await avisaPosicions(c, ev, [...changed].map((mid) => saved.posicions.find((q) => q.member_id === mid)).filter(Boolean), 'Tens posició');
   }
   res.json(await outCastell(saved, req.params.id));
 }));
+
+/** Avisa cada persona de la seva posició (missatge personal), de 10 en 10 en paral·lel. Retorna quantes. */
+async function avisaPosicions(c, ev, posicions, prefix) {
+  for (let i = 0; i < posicions.length; i += 10) {
+    await Promise.all(posicions.slice(i, i + 10).map((p) => notify({ memberIds: [p.member_id], tipus: 'pinya', titol: `${prefix} al ${c.nom}: ${p.nom}`,
+      cos: `${etiqueta(ev)} «${ev.titol}» del ${fmtDataLlarga(ev.data)}: vas de ${p.nom} al ${descripcioCastell(c.nom)}.`, url: `/esdeveniments/${c.event_id}/pinyes/${c.id}`, event: ev })));
+  }
+  return posicions.length;
+}
 
 /** Notificar a tots els assignats d'un castell la seva posició */
 eventsRouter.post('/:id/castells/:cid/notificar', requirePerm('gestionar_pinyes'), wrap(async (req, res) => {
@@ -630,11 +646,5 @@ eventsRouter.post('/:id/castells/:cid/notificar', requirePerm('gestionar_pinyes'
   if (c.event_id.startsWith(TRAM_PREFIX)) return res.status(400).json({ error: 'Els castells objectiu no s\'avisen; copia\'l a una activitat' });
   if (!esPublicat(c)) return res.status(400).json({ error: 'Publica la pinya primer: fins llavors els castellers no la veuen' });
   const ev = await eventById(c.event_id);
-  let n = 0;
-  for (const p of c.posicions.filter((q) => q.member_id)) {
-    await notify({ memberIds: [p.member_id], tipus: 'pinya', titol: `La teva posició al ${c.nom}: ${p.nom}`,
-      cos: `${etiqueta(ev)} «${ev.titol}» del ${fmtDataLlarga(ev.data)}: vas de ${p.nom} al ${descripcioCastell(c.nom)}.`, url: `/esdeveniments/${c.event_id}/pinyes/${c.id}`, event: ev });
-    n++;
-  }
-  res.json({ notificats: n });
+  res.json({ notificats: await avisaPosicions(c, ev, c.posicions.filter((q) => q.member_id), 'La teva posició') });
 }));

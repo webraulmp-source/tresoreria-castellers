@@ -54,12 +54,13 @@ export async function notify({ memberIds, tipus, titol, cos, url = '', force = f
   // Resum de l'activitat relacionada, desat amb la notificació perquè la safata el mostri sense consultes
   const ev = event ? { event_id: event.id, event_titol: event.titol, event_tipus: event.tipus, event_data: event.data, event_hora: event.hora_inici || '', event_lloc: event.lloc || '' } : {};
 
-  for (const m of members) {
-    if (m.bloquejat) continue; // sense accés a l'app: tampoc avisos
+  /** Envia a un membre per tots els seus canals (en paral·lel) i ho registra */
+  const enviaA = async (m) => {
+    if (m.bloquejat) return; // sense accés a l'app: tampoc avisos
     const prefs = prefsOf(m);
     // Safata d'entrada dins l'app: sempre
     await insertLog({ member_id: m.id, canal: 'app', tipus, titol, cos, url, estat: 'enviat', error: '', ...ev });
-    if (!force && tipus in NOTIF_TYPES && !prefs.tipus[tipus]) continue;
+    if (!force && tipus in NOTIF_TYPES && !prefs.tipus[tipus]) return;
 
     const tasks = [];
     if (prefs.canals.email && isEmail(m.email)) {
@@ -74,19 +75,23 @@ export async function notify({ memberIds, tipus, titol, cos, url = '', force = f
     if (prefs.canals.whatsapp && m.telefon) {
       tasks.push(['whatsapp', () => sendWhatsApp(m.telefon, { title: `${colla} · ${titol}`, text: cos, url: fullUrl })]);
     }
-    for (const [canal, fn] of tasks) {
+    await Promise.all(tasks.map(async ([canal, fn]) => {
       try {
         const r = await fn();
-        const estat = r?.skipped ? 'omès' : 'enviat';
-        await insertLog({ member_id: m.id, canal, tipus, titol, cos, url, estat, error: r?.skipped || '' });
+        // sense el canal configurat (SMTP, push, WhatsApp) no s'envia res: consta com a omès
+        const motiu = r?.simulated ? 'canal no configurat' : r?.skipped || '';
+        const estat = motiu ? 'omès' : 'enviat';
+        await insertLog({ member_id: m.id, canal, tipus, titol, cos, url, estat, error: motiu });
         if (estat === 'enviat') results[canal]++;
       } catch (e) {
         results.errors++;
         await insertLog({ member_id: m.id, canal, tipus, titol, cos, url, estat: 'error', error: String(e.message || e).slice(0, 500) });
         console.error(`[notify:${canal}] membre ${m.id}:`, e.message);
       }
-    }
-  }
+    }));
+  };
+  // De 10 en 10: prou ràpid per a enviaments a tota la colla i sense saturar el correu
+  for (let i = 0; i < members.length; i += 10) await Promise.all(members.slice(i, i + 10).map(enviaA));
   return results;
 }
 

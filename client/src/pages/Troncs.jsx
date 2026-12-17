@@ -48,7 +48,7 @@ export default function TroncsPage() {
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
       if (!troncs || members.loading || !canManagePinyes(user)) return; // encara no s'ha carregat (les accions no existeixen)
       if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); desfes(); }
-      if (e.key === 'Escape') { setArmat(null); }
+      if (e.key === 'Escape' && !document.querySelector('.modal')) { if (armat) setArmat(null); else if (fsc) setFscP(false); }
     };
     window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h);
   });
@@ -59,8 +59,17 @@ export default function TroncsPage() {
   // ── Desar amb desfer ──
   const guarda = async (t, abans) => {
     if (abans) hist.current = [...hist.current.slice(-60), abans];
+    const actual = troncs.find((x) => x.id === t.id);
     setTroncs((l) => l.map((x) => (x.id === t.id ? t : x)));
-    try { await api.put(`/troncs/${t.id}`, { nom: t.nom, grup: t.grup, falques: t.falques, posicions: t.posicions.map((p) => ({ id: p.id, member_id: p.member_id })) }); }
+    // només les caselles que han canviat: si una altra persona de la tècnica edita el mateix tronc, no se li esborren els canvis
+    const canviades = t.posicions.filter((p) => (actual?.posicions.find((q) => q.id === p.id)?.member_id || null) !== (p.member_id || null));
+    const cos = {};
+    if (!actual || actual.nom !== t.nom) cos.nom = t.nom;
+    if (!actual || actual.grup !== t.grup) cos.grup = t.grup;
+    if (!actual || JSON.stringify(actual.falques || {}) !== JSON.stringify(t.falques || {})) cos.falques = t.falques;
+    if (canviades.length) cos.posicions = canviades.map((p) => ({ id: p.id, member_id: p.member_id || null }));
+    if (!Object.keys(cos).length) return;
+    try { await api.put(`/troncs/${t.id}`, cos); }
     catch (e) { toast(e.message); llista.reload(); }
   };
   const desfes = async () => {
@@ -158,8 +167,9 @@ export default function TroncsPage() {
                 onDragOver={(e) => { if (e.dataTransfer.types.includes(DRAG_TRONC)) { e.preventDefault(); e.currentTarget.classList.add('drop'); } }}
                 onDragLeave={(e) => e.currentTarget.classList.remove('drop')}
                 onDrop={(e) => { if (!e.dataTransfer.types.includes(DRAG_TRONC)) return; e.preventDefault(); e.currentTarget.classList.remove('drop'); reordena(dragTronc.current, t.id); }}>
-                <div className="tronc-cap" draggable onDragStart={(e) => { dragTronc.current = t.id; e.dataTransfer.setData(DRAG_TRONC, t.id); e.dataTransfer.effectAllowed = 'move'; }} title="Arrossega per canviar l'ordre">
-                  <span className="grip">⋮⋮</span>
+                <div className="tronc-cap">
+                  <span className="grip" draggable title="Arrossega per canviar l'ordre"
+                    onDragStart={(e) => { dragTronc.current = t.id; e.dataTransfer.setData(DRAG_TRONC, t.id); e.dataTransfer.effectAllowed = 'move'; const card = e.currentTarget.closest('.tronc-card'); if (card) e.dataTransfer.setDragImage(card, 24, 18); }}>⋮⋮</span>
                   <input className="tronc-nom" defaultValue={t.nom} key={`${t.id}-${t.nom}`} onBlur={(e) => reanomena(t, e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
                   <Pill>{t.castell}</Pill>
                   <span className="tiny muted">{ple}/{t.posicions.length}</span>

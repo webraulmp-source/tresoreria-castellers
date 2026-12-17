@@ -102,7 +102,6 @@ authRouter.post('/google', wrap(async (req, res) => {
   const patch = { google_sub: info.sub, google_email: String(info.email).toLowerCase(), invite_token: null };
   if (!m.email) patch.email = String(info.email).toLowerCase();
   const fresh = await updateMember(m.id, patch);
-  res.locals.audit = { accio: inviteToken ? 'Ha activat el compte amb Google des de la invitació' : 'Ha entrat amb Google' };
   setSessionCookie(res, signSession(fresh));
   res.json({ user: await meWithLinks(fresh) });
 }));

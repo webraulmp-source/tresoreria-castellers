@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { listGroups, groupById, createGroup, updateGroup, deleteGroup, groupMembers } from '../data.js';
+import { listGroups, groupById, createGroup, updateGroup, deleteGroup, groupMembers, listMembers } from '../data.js';
 import { requireAuth, requirePerm } from '../auth.js';
 import { str, nomMostrar } from '../util.js';
 
@@ -14,8 +14,9 @@ const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 /** Els grups on soc jo */
 grupsRouter.get('/meus', wrap(async (req, res) => {
   const meus = [];
+  const actius = await listMembers();
   for (const g of await listGroups()) {
-    const members = await groupMembers(g);
+    const members = await groupMembers(g, actius);
     if (members.some((m) => m.id === req.user.id)) meus.push({ id: g.id, nom: g.nom, descripcio: g.descripcio || '', tipus: g.tipus || 'estatic', n: members.length });
   }
   res.json(meus);
@@ -33,12 +34,12 @@ grupsRouter.post('/:id/surt', wrap(async (req, res) => {
 
 grupsRouter.use(requirePerm('enviar_missatges'));
 
-async function out(g) {
-  const members = await groupMembers(g);
+async function out(g, actius = null) {
+  const members = await groupMembers(g, actius);
   return { ...g, tipus: g.tipus || 'estatic', rols: g.rols || [], canalla: !!g.canalla, instruments: g.instruments || [], exclosos: g.exclosos || [], membres: members.map((m) => ({ id: m.id, nom_mostrar: nomMostrar(m) })), n: members.length };
 }
 const camps = (b) => ({ descripcio: str(b.descripcio), tipus: b.tipus, member_ids: Array.isArray(b.member_ids) ? b.member_ids : [], rols: Array.isArray(b.rols) ? b.rols : [], canalla: !!b.canalla, instruments: Array.isArray(b.instruments) ? b.instruments : [] });
-grupsRouter.get('/', wrap(async (req, res) => res.json(await Promise.all((await listGroups()).map(out)))));
+grupsRouter.get('/', wrap(async (req, res) => { const actius = await listMembers(); res.json(await Promise.all((await listGroups()).map((g) => out(g, actius)))); }));
 grupsRouter.post('/', wrap(async (req, res) => {
   const nom = str(req.body?.nom);
   if (!nom) return res.status(400).json({ error: 'Cal un nom per al grup' });

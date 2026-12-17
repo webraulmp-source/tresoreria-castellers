@@ -32,12 +32,12 @@ correu electrònic, notificacions push o WhatsApp.
   senceres, que es poden retocar o crear de nou: tipus amb color, mida i gir,
   selecció múltiple arrossegant, copiar i enganxar entre plantilles, pestanyes de folre, manilles i puntals,
   **referències** (escenari, església…) perquè la gent se situï, i **qui canta** el castell sense ocupar lloc a la pinya.
+  Eines de disposició: alinear, distribuir i posar en recta, girar un grup, aplicar una rengla a totes les altres
+  (girada al seu lloc), graella magnètica i zoom. Avisa si surts amb canvis sense desar.
 - **Col·locar la gent a la pinya**: llista de qui ve i encara no està col·locat, per arrossegar a la casella (o
   tocar la persona i després la casella, al mòbil); intercanviar arrossegant una casella sobre una altra, també a la
-  taula del tronc; suggeriments per posició habitual i alçada del pis; buidar la pinya o el tronc; copiar la gent
-  d'un altre castell; zoom i pantalla completa.
-- **Editor de plantilles**: alinear, distribuir i posar en recta, girar un grup, aplicar una rengla a totes les
-  altres (girada al seu lloc), graella magnètica i zoom.
+  taula del tronc; suggeriments per posició habitual i alçada del pis; buidar la pinya o el tronc; desfer (Ctrl+Z);
+  zoom i pantalla completa (també a les proves netes).
 - **Catàleg de troncs** (tècnica): tauler a pantalla completa amb tots els troncs que es poden portar a plaça, sense
   lligar-los a cap activitat: cerca per tronc o persona, grups, arrossegar gent, falques, desfer, i importar cada tronc
   a la prova que es vulgui (activitat o castell objectiu).
@@ -193,11 +193,11 @@ docker compose up -d --build   # http://localhost:3000, dades a ./data (fitxer J
 |---|---|---|
 | Correu | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Gmail amb contrasenya d'aplicació, Brevo, Mailgun, el correu de l'hosting… Sense SMTP, els correus només s'escriuen al log. |
 | Push | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Genera les claus amb `npx web-push generate-vapid-keys`. Cal HTTPS. A l'iPhone, l'app s'ha d'afegir a la pantalla d'inici. |
-| WhatsApp | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE` | Compte de WhatsApp Business a Meta (Cloud API). Per enviar avisos a qui no ha escrit en les últimes 24 h, Meta exigeix una plantilla aprovada amb dos paràmetres (títol i text). |
+| WhatsApp | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE`, `WHATSAPP_TEMPLATE_LANG` (per defecte `ca`), `WHATSAPP_API_VERSION` (per defecte `v23.0`) | Compte de WhatsApp Business a Meta (Cloud API). Per enviar avisos a qui no ha escrit en les últimes 24 h, Meta exigeix una plantilla aprovada amb dos paràmetres (títol i text). |
 | Recordatoris | `REMINDER_HOUR` | Hora (0-23) dels recordatoris del dia abans. |
 
-L'estat de cada canal es veu a **Configuració → Canals d'avís**, i tots els enviaments queden al
-**Registre d'enviaments**.
+L'estat de cada canal es veu a **Configuració → Canals d'avís**, i tots els enviaments queden a
+**Registres → Enviaments** (si un canal no està configurat, hi consta com a «omès»).
 
 ### Entrar amb Google
 
@@ -232,7 +232,7 @@ server/src/
   seed.js                 dades de demostració
 client/src/
   App.jsx                 rutes i disposició (barra inferior al mòbil, lateral a l'ordinador)
-  pages/                  Inici, Calendari, Activitat, Formulari, Pinya, Plantilles (llista i editor), Castells objectiu, Grups, Membres, Membre/Perfil, Notificacions, Analítica (assistència i castells), Missatge, Suggeriments, Configuració
+  pages/                  Inici, Calendari, Activitat, Formulari, Pinya, Plantilles (llista i editor), Catàleg de troncs, Castells objectiu, Grups, Membres, Membre/Perfil, Notificacions, Analítica (assistència i castells), Missatge, Suggeriments, Patrocinadors, Ajuda, Configuració i Registres
   components/             targeta d'activitat amb «Vinc/Potser/No», elements d'interfície
 client/public/            manifest PWA, service worker, icones
 firebase.json             Hosting (client/dist + rewrite /api → funció), Functions (server/), Firestore

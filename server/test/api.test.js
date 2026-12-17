@@ -699,3 +699,14 @@ test('permisos: un casteller no veu les mides ni el tronc dels altres; la config
   cookie = adminCookie;
   const st = await call('GET', '/api/auth/status'); assert.equal(st.body.needsSetup, false);
 });
+
+test('enviaments: sense canal configurat consten com a omesos; passar llista exigeix un membre', async () => {
+  const r = await call('POST', '/api/notificacions/enviar', { titol: 'Prova', cos: 'Hola', member_ids: [martaId] });
+  assert.equal(r.status, 200);
+  const log = (await call('GET', '/api/notificacions/registre')).body.filter((x) => x.titol === 'Prova');
+  const correus = log.filter((x) => x.canal === 'email');
+  assert.ok(correus.length > 0); assert.ok(correus.every((x) => x.estat === 'omès' && x.error === 'canal no configurat'));
+  const ev = await call('POST', '/api/esdeveniments', { titol: 'Llista', tipus: 'assaig', data: '2031-05-05' });
+  assert.equal((await call('POST', `/api/esdeveniments/${ev.body.id}/passar-llista`, { present: true })).status, 400);
+  assert.equal((await call('POST', `/api/esdeveniments/${ev.body.id}/passar-llista`, { member_id: martaId, present: true })).status, 200);
+});

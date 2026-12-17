@@ -25,7 +25,7 @@ export async function sendPushToMember(memberId, payload) {
   if (!pushEnabled()) return { simulated: true };
   const subs = await pushSubsOf(memberId);
   if (!subs.length) return { skipped: 'sense subscripcions' };
-  let sent = 0;
+  let sent = 0, primerError = null;
   for (const s of subs) {
     try {
       await webpush.sendNotification(
@@ -38,10 +38,11 @@ export async function sendPushToMember(memberId, payload) {
       if (e.statusCode === 404 || e.statusCode === 410) {
         await deletePushSubById(s.id);
       } else {
-        throw e;
+        primerError ||= e; // un dispositiu que falla no impedeix provar els altres
       }
     }
   }
+  if (!sent && primerError) throw primerError;
   if (!sent) return { skipped: 'subscripcions caducades' };
   return { sent };
 }

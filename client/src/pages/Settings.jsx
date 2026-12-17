@@ -12,18 +12,14 @@ export default function SettingsPage() {
   const toast = useToast();
   const [tab, setTab] = useState('colla');
   const data = useLoad(() => api.get('/admin/settings'));
-  const log = useLoad(() => (tab === 'registre' ? api.get('/notificacions/registre') : Promise.resolve(null)), [tab]);
-  const canvis = useLoad(() => (tab === 'canvis' ? api.get('/admin/auditoria') : Promise.resolve(null)), [tab]);
-  const [cq, setCq] = useState('');
-  const [cRol, setCRol] = useState('');
-  const tpl = useLoad(() => api.get('/admin/plantilles'));
+  const { user } = useAuth();
   const [s, setS] = useState(null);
-  const [newTpl, setNewTpl] = useState('');
   const rolsData = useLoad(() => api.get('/admin/rols'));
   const [rp, setRp] = useState(null); // { rols, permisos }
   const [nouRol, setNouRol] = useState(null);
   useEffect(() => { if (rolsData.data && !rp) setRp({ rols: rolsData.data.rols, permisos: rolsData.data.permisos }); }, [rolsData.data]);
   useEffect(() => { if (data.data) setS(data.data.settings); }, [data.data]);
+  if (user?.rol !== 'admin') return <div className="alert error">La configuració és només per a l'administració.</div>;
   if (!s) return <Spinner />;
   const ch = data.data.channels;
   const save = async () => {
@@ -31,13 +27,12 @@ export default function SettingsPage() {
     try { await api.put('/admin/settings', s); await refreshStatus(); toast('Configuració desada'); } catch (e) { toast(e.message); }
   };
   const set = (k) => (e) => setS({ ...s, [k]: e.target.value });
-  const addTpl = async () => { try { await api.post('/admin/plantilles', { nom: newTpl }); setNewTpl(''); tpl.reload(); toast('Plantilla creada'); } catch (e) { toast(e.message); } };
   const runReminders = async () => { try { const r = await api.post('/notificacions/recordatoris/executa'); toast(`Recordatoris executats: ${r.enviats.length}`); } catch (e) { toast(e.message); } };
 
   return (
     <div className="stack" style={{ maxWidth: 760 }}>
       <h1>Configuració</h1>
-      <Tabs tabs={[['colla', 'La colla'], ['rols', 'Rols i permisos'], ['canals', 'Canals d\'avís'], ['plantilles', 'Plantilles de pinya'], ['registre', 'Enviaments'], ['canvis', 'Registre de canvis']]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['colla', 'La colla'], ['rols', 'Rols i permisos'], ['canals', 'Canals d\'avís']]} value={tab} onChange={setTab} />
 
       {tab === 'colla' && (
         <div className="stack">
@@ -166,23 +161,38 @@ export default function SettingsPage() {
         </div>
       )}
 
-      {tab === 'plantilles' && (
-        <div className="card">
-          <p className="small muted">Quan crees un castell en una activitat, es fa servir la plantilla del mateix nom; si no n'hi ha, es genera automàticament. Pots afegir-ne de noves (p. ex. 4d9f, 3d9f, 7d7).</p>
-          <div className="row mb"><input value={newTpl} onChange={(e) => setNewTpl(e.target.value)} placeholder="3d8" style={{ padding: '.5rem', border: '1px solid var(--line)', borderRadius: 10 }} /><button className="btn sm" onClick={addTpl} disabled={!newTpl.trim()}>Genera la plantilla</button></div>
-          <div className="list">{(tpl.data || []).map((t) => <div key={t.id} className="list-item"><div className="grow"><b>{t.nom}</b> <span className="muted small">{t.descripcio} · {t.n_posicions} posicions</span></div>{!t.builtin && <button className="btn sm ghost" onClick={async () => { await api.del(`/admin/plantilles/${t.id}`); tpl.reload(); }}>✕</button>}</div>)}</div>
-        </div>
-      )}
 
+    </div>
+  );
+}
+
+/** Registres (permís «veure_registre»): què s'ha enviat a qui i per quin canal, i qui ha fet què */
+export function RegistresPage() {
+  const { user } = useAuth();
+  const toast = useToast();
+  const [tab, setTab] = useState('canvis');
+  const esAdmin = user?.rol === 'admin';
+  const log = useLoad(() => (tab === 'registre' ? api.get('/notificacions/registre') : Promise.resolve(null)), [tab]);
+  const canvis = useLoad(() => (tab === 'canvis' ? api.get('/admin/auditoria') : Promise.resolve(null)), [tab]);
+  const rolsData = useLoad(() => api.get('/admin/rols').catch(() => ({ rols: [] })));
+  const config = useLoad(() => (esAdmin ? api.get('/admin/settings').then((r) => r.settings) : Promise.resolve(null)));
+  const [s, setS] = useState(null);
+  useEffect(() => { if (config.data) setS(config.data); }, [config.data]);
+  const [cq, setCq] = useState('');
+  const [cRol, setCRol] = useState('');
+  return (
+    <div className="stack" style={{ maxWidth: 900 }}>
+      <h1>Registres</h1>
+      <Tabs tabs={[['canvis', 'Registre de canvis'], ['registre', 'Enviaments']]} value={tab} onChange={setTab} />
       {tab === 'canvis' && (
         <div className="stack">
-          <div className="card">
+          {esAdmin && <div className="card">
             <h3>Rols dels quals es registren els canvis</h3>
             <p className="small muted">Cada cop que algú amb un d'aquests rols fa un canvi (respon l'assistència, confirma l'arribada, col·loca algú a una pinya, edita una activitat…) queda anotat aquí amb qui, quan i què. Sense cap rol marcat es registra tothom.</p>
             {s && <div className="row">{(rolsData.data?.rols || []).map((r) => { const on = (s.auditoria_rols || []).includes(r.id); return <button key={r.id} className={`chip ${on ? 'active' : ''}`} onClick={() => setS({ ...s, auditoria_rols: on ? (s.auditoria_rols || []).filter((x) => x !== r.id) : [...(s.auditoria_rols || []), r.id] })}>{r.nom}</button>; })}
               <span className="small muted">{!(s?.auditoria_rols || []).length ? 'tothom' : ''}</span>
               <button className="btn sm" onClick={async () => { try { const r = await api.put('/admin/settings', { auditoria_rols: s.auditoria_rols || [] }); setS(r.settings); toast('Desat'); } catch (e) { toast(e.message); } }}>Desa</button></div>}
-          </div>
+          </div>}
           <div className="card tbl-wrap">
             <div className="row mb">
               <input placeholder="Cerca per nom, acció o activitat…" value={cq} onChange={(e) => setCq(e.target.value)} style={{ flex: 1, minWidth: 180, padding: '.5rem', border: '1px solid var(--line)', borderRadius: 10 }} />

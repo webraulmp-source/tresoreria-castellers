@@ -12,7 +12,8 @@ import { setGlobalOptions } from 'firebase-functions/v2';
 import { app, init } from './app.js';
 import { runReminders } from './services/scheduler.js';
 
-setGlobalOptions({ region: 'europe-west1', memory: '512MiB', timeoutSeconds: 60, maxInstances: 5 });
+// 5 minuts: prou perquè un avís a tota la colla (correu + push) acabi encara que el servidor de correu vagi lent
+setGlobalOptions({ region: 'europe-west1', memory: '512MiB', timeoutSeconds: 300, maxInstances: 5 });
 
 const SECRETS = ['JWT_SECRET', 'SMTP_PASS', 'VAPID_PRIVATE_KEY', 'WHATSAPP_TOKEN'];
 

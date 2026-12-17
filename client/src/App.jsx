@@ -22,6 +22,7 @@ const MemberPage = lazy(() => import('./pages/Member.jsx'));
 const NotificationsPage = lazy(() => import('./pages/Notifications.jsx'));
 const AnaliticaPage = lazy(() => import('./pages/Analitica.jsx'));
 const SettingsPage = lazy(() => import('./pages/Settings.jsx'));
+const RegistresPage = lazy(() => import('./pages/Settings.jsx').then((m) => ({ default: m.RegistresPage })));
 const MessagePage = lazy(() => import('./pages/Message.jsx'));
 const TemplatesPage = lazy(() => import('./pages/Templates.jsx').then((m) => ({ default: m.TemplatesPage })));
 const TemplateEditorPage = lazy(() => import('./pages/Templates.jsx').then((m) => ({ default: m.TemplateEditorPage })));
@@ -112,6 +113,7 @@ export default function App() {
               <Route path="/assistencia" element={<Navigate to="/analitica" replace />} />
               <Route path="/missatge" element={<MessagePage />} />
               <Route path="/configuracio" element={<SettingsPage />} />
+              <Route path="/registres" element={<RegistresPage />} />
               <Route path="/plantilles" element={<TemplatesPage />} />
               <Route path="/plantilles/:id" element={<TemplateEditorPage />} />
               <Route path="/castells-objectiu" element={<OficialsPage />} />
@@ -165,6 +167,7 @@ function Layout() {
     ]],
     ['Administració', [
       ...(user.rol === 'admin' ? [['/configuracio', 'Configuració', Icons.settings]] : []),
+      ...(can(user, 'veure_registre') ? [['/registres', 'Registres', Icons.settings]] : []),
     ]],
   ].filter(([, items]) => items.length);
   return (

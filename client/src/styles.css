@@ -312,7 +312,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .tronc-card { padding: .5rem .55rem; margin: 0 !important; }
 .tronc-card.drop { outline: 2px dashed var(--primary); }
 .tronc-cap { display: flex; align-items: center; gap: .35rem; cursor: grab; }
-.tronc-cap .grip { color: var(--muted); letter-spacing: -2px; user-select: none; }
+.tronc-cap .grip { cursor: grab; padding: 0 .15rem; color: var(--muted); letter-spacing: -2px; user-select: none; }
 .tronc-nom { flex: 1; min-width: 0; font-weight: 800; font-size: 1rem; border: 1px solid transparent; border-radius: 6px; padding: .1rem .3rem; background: transparent; color: var(--primary); }
 .tronc-nom:hover, .tronc-nom:focus { border-color: var(--line); background: var(--input); }
 .tronc-accions { display: flex; align-items: center; gap: .2rem; margin: .15rem 0 .25rem; }

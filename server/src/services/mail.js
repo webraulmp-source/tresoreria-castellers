@@ -10,6 +10,7 @@ function getTransporter() {
       host: config.smtp.host,
       port: config.smtp.port,
       secure: config.smtp.secure,
+      pool: true, maxConnections: 3, // els enviaments massius reaprofiten connexions (Gmail limita les simultànies)
       auth: config.smtp.user ? { user: config.smtp.user, pass: config.smtp.pass } : undefined,
     });
   }

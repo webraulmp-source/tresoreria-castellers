@@ -328,7 +328,7 @@ export default function PinyaPage() {
         <Modal title={sel.nom} onClose={() => setSel(null)}>
           {sel.member_id && <div className="list-item"><Avatar name={sel.member_nom} /><div className="grow"><b>{sel.member_nom}</b><div className="tiny muted">{mesures(sel) || 'sense mides'}</div>{sel.disponibilitat && sel.disponibilitat !== 'ok' && <Pill type={sel.disponibilitat === 'no' ? 'bad' : sel.disponibilitat === 'sense' ? '' : 'warn'}>{sel.disponibilitat_text}</Pill>}</div>
             {editable && <button className="btn sm secondary" onClick={() => { setArmat({ memberId: sel.member_id, nom: sel.member_nom, fromPos: sel.id }); setSel(null); }} title="Toca després una altra casella per moure-hi aquesta persona o intercanviar-la">⇄ Mou</button>}
-            {editable && <button className="btn sm ghost" onClick={() => assign(sel.id, null)}>Treure</button>}</div>}
+            {editable && <button className="btn sm ghost" onClick={() => assign(sel.id, null)}>Treu</button>}</div>}
           {editable && (() => { const sg = suggeriments(sel); return sg.length ? (
             <div className="mt">
               <div className="tiny muted">Suggeriments{sg[0].objectiu ? ` · el pis fa ~${sg[0].objectiu} cm` : ''}</div>
@@ -494,7 +494,8 @@ export function ResumImportacio({ resum, previ = false }) {
  * falques: { rengla: [cm, cm] } sota la primera persona de cada rengla; falquesCm: mides disponibles.
  */
 export function TroncTable({ posicions, sel, setSel, userId, mode = 'complet', falques = {}, falquesCm = [], onFalques, marcats, forats, onDropMembre, onDropPosicio, compacte = false }) {
-  // La cel·la es crea a cada render: el destí es marca a l'element (classList) per no re-renderitzar durant l'arrossegament
+  // cell() és una funció (no un component) perquè les cel·les no es tornin a muntar a cada render;
+  // el destí d'arrossegar es marca a l'element (classList) per no re-renderitzar durant l'arrossegament
   const acceptaDrop = !!(onDropMembre || onDropPosicio);
   const raw = posicions.filter((p) => ['baixos', 'tronc', 'canalla'].includes(p.grup));
   if (!raw.length) return null;
@@ -519,10 +520,10 @@ export function TroncTable({ posicions, sel, setSel, userId, mode = 'complet', f
   const topLevel = [...nivells].reverse().find((n) => rengles.every((r) => acum[r][n]?.complet));
   const tops = topLevel ? Object.fromEntries(rengles.map((r) => [r, acum[r][topLevel].sum])) : null;
   const maxTop = tops ? Math.max(...Object.values(tops)) : 0;
-  const Cell = ({ p, extra }) => {
+  const cell = (p, extra = null) => {
     const h = alcadaUtil(p);
     return (
-      <div className={`cell ${sel?.id === p.id ? 'sel' : ''} ${p.member_id === userId ? 'me' : ''} ${marcats?.has(p.id) ? 'marcat' : ''} ${!p.member_id && forats?.has(p.id) ? 'forat' : ''}`} onClick={() => setSel?.(p)} title={!p.member_id && forats?.has(p.id) ? `${p.nom} · ⚠ ${forats.get(p.id)}` : p.nom}
+      <div key={p.id} className={`cell ${sel?.id === p.id ? 'sel' : ''} ${p.member_id === userId ? 'me' : ''} ${marcats?.has(p.id) ? 'marcat' : ''} ${!p.member_id && forats?.has(p.id) ? 'forat' : ''}`} onClick={() => setSel?.(p)} title={!p.member_id && forats?.has(p.id) ? `${p.nom} · ⚠ ${forats.get(p.id)}` : p.nom}
         draggable={acceptaDrop && !!p.member_id} onDragStart={acceptaDrop && p.member_id ? (e) => { e.dataTransfer.setData(DRAG_POSICIO, p.id); e.dataTransfer.effectAllowed = 'move'; } : undefined}
         onDragOver={acceptaDrop ? (e) => { const t = e.dataTransfer.types; if (t.includes(DRAG_MEMBRE) || t.includes(DRAG_POSICIO)) { e.preventDefault(); e.currentTarget.classList.add('drop'); } } : undefined}
         onDragLeave={acceptaDrop ? (e) => e.currentTarget.classList.remove('drop') : undefined}
@@ -544,14 +545,14 @@ export function TroncTable({ posicions, sel, setSel, userId, mode = 'complet', f
       <tr key={n}>
         <td className="lvl">{nomesCanalla ? (canalla[0].nom.startsWith('Dos') ? 'Dosos' : canalla[0].nom.replace(/ .*/, '')) : nomNivell}</td>
         {nomesCanalla
-          ? <td colSpan={rengles.length}><div className="row" style={{ justifyContent: 'center' }}>{canalla.map((p) => <Cell key={p.id} p={p} />)}</div></td>
+          ? <td colSpan={rengles.length}><div className="row" style={{ justifyContent: 'center' }}>{canalla.map((p) => cell(p))}</div></td>
           : rengles.map((r, i) => {
             const p = perRengla[i];
             if (!p) return <td key={r} />;
             const a = acum[r][n];
-            return <td key={r}><Cell p={p} extra={a?.h ? <div className="acum">{compacte ? 'Σ' : 'acum.'} {a.sum}{a.complet ? '' : '*'}</div> : null} /></td>;
+            return <td key={r}>{cell(p, a?.h ? <div className="acum">{compacte ? 'Σ' : 'acum.'} {a.sum}{a.complet ? '' : '*'}</div> : null)}</td>;
           })}
-        <td>{diff !== null && <span className={`diff ${diff > 10 ? 'bad' : diff > 5 ? 'warn' : ''}`}>{diff} cm</span>}{canalla.length > 0 && !nomesCanalla && <div className="row" style={{ justifyContent: 'center' }}>{canalla.map((p) => <Cell key={p.id} p={p} />)}</div>}</td>
+        <td>{diff !== null && <span className={`diff ${diff > 10 ? 'bad' : diff > 5 ? 'warn' : ''}`}>{diff} cm</span>}{canalla.length > 0 && !nomesCanalla && <div className="row" style={{ justifyContent: 'center' }}>{canalla.map((p) => cell(p))}</div>}</td>
       </tr>
     );
   });

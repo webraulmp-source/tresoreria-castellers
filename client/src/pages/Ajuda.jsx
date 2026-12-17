@@ -1,8 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { useAuth } from '../App.jsx';
+import { useAuth, canManagePinyes } from '../App.jsx';
 
-/** Manual per als castellers: instal·lar l'app, avisos i accions bàsiques */
+/** Manual: per als castellers (instal·lar l'app, avisos i accions bàsiques) i, per a la tècnica, com preparar les proves */
 const SECCIONS = [
   ['entrar', 'Com hi entro'],
   ['instal', 'Posa-la al mòbil'],
@@ -16,13 +16,14 @@ const SECCIONS = [
 ];
 
 export default function AjudaPage() {
-  const { status } = useAuth();
+  const { status, user } = useAuth();
+  const tecnica = canManagePinyes(user);
   const url = window.location.origin;
   const colla = status?.colla || 'la colla';
   return (
     <div className="stack ajuda" style={{ maxWidth: 760 }}>
       <div><h1>Ajuda</h1><p className="muted small" style={{ margin: 0 }}>Com fer servir l'app de {colla}, en pocs passos.</p></div>
-      <div className="row" style={{ gap: '.3rem' }}>{SECCIONS.map(([id, l]) => <a key={id} href={`#${id}`} className="chip">{l}</a>)}</div>
+      <div className="row" style={{ gap: '.3rem' }}>{SECCIONS.map(([id, l]) => <a key={id} href={`#${id}`} className="chip">{l}</a>)}{tecnica && <a href="#tecnica" className="chip active">Per a la tècnica</a>}</div>
 
       <section className="card" id="entrar">
         <h3>Com hi entro</h3>
@@ -135,6 +136,37 @@ export default function AjudaPage() {
         </ol>
         <p className="small muted">Per a una sola activitat, dins l'activitat prem «Afegir al calendari».</p>
       </section>
+
+      {tecnica && <>
+        <section className="card" id="tecnica">
+          <h3>Per a la tècnica: preparar les proves</h3>
+          <p>Aquesta part només la veu qui prepara castells i pinyes.</p>
+          <h4>Catàleg de troncs</h4>
+          <p>A <Link to="/troncs">Tècnica → Catàleg de troncs</Link> hi ha tots els troncs que podeu portar a plaça, sense lligar-los a cap assaig ni actuació. És un tauler per fer i desfer ràpid:</p>
+          <ul>
+            <li><b>+ Nou tronc</b> i escriu el castell (4d6, 3d7a, pd4…). Posa-li un nom («4d6 titular») i un grup per filtrar (titulars, assaig…).</li>
+            <li>Arrossega la gent de la llista a les caselles, o toca la persona i després la casella. Dins del mateix tronc s'intercanvien; d'un tronc a un altre es copien.</li>
+            <li><b>Ctrl+Z</b> desfà. El cercador troba un tronc o una persona (i marca on surt). <b>⧉</b> duplica un tronc per provar variants.</li>
+          </ul>
+          <h4>Importar a una prova</h4>
+          <p>Des del catàleg (<b>⇪</b> a cada tronc) o des de la pinya d'una prova (<b>⇪ Importa</b>) pots portar gent d'un altre lloc: d'una altra prova del mateix dia, de la darrera vegada que vau fer aquest castell, d'un castell objectiu o del catàleg. Tries què vols portar: <b>tronc</b>, <b>canalla</b> i/o <b>pinya</b>, per separat.</p>
+          <ul>
+            <li>Abans de confirmar veus què passarà: quanta gent es col·locarà i quins forats quedaran.</li>
+            <li><b>El que ja està pintat mana.</b> No es treu ningú d'una casella ni es mou ningú que ja sigui al castell.</li>
+            <li>Si la persona prevista ja és en un altre lloc del castell, o ha dit que no ve, la casella queda <b>buida i marcada en vermell</b> (un «forat»). A dalt de la pinya surt la llista de forats amb botons per resoldre'ls: moure-hi la persona, posar-la igualment, triar algú altre o descartar l'avís.</li>
+            <li><b>↶ Desfés la importació</b> deixa la prova com estava abans d'importar.</li>
+          </ul>
+          <h4>Pinya, publicació i avisos</h4>
+          <ul>
+            <li>La pinya és un <b>esborrany</b> fins que prems <b>Publica la pinya</b>: llavors els castellers la veuen i, si vols, reben un avís amb la seva posició.</li>
+            <li>A la llista <b>Per col·locar</b> hi ha qui ha dit que ve i encara no té lloc. En triar una casella surten suggeriments per posició habitual i alçada.</li>
+            <li>Les caselles amb un <b>!</b> taronja o vermell són de gent que arriba tard, marxa abans o no ve.</li>
+            <li>A la <b>pissarra</b> de l'assaig ordenes les proves arrossegant-les, amb l'hora i la durada de cadascuna.</li>
+          </ul>
+          <h4>Plantilles i castells objectiu</h4>
+          <p>Les <Link to="/plantilles">plantilles</Link> són el dibuix de cada castell; quan crees una prova es fa servir la plantilla del mateix nom. Els <Link to="/castells-objectiu">castells objectiu</Link> són els castells que prepareu per a un tram de la temporada, amb la gent que hi aniria.</p>
+        </section>
+      </>}
 
       <section className="card" id="problemes">
         <h3>Problemes habituals</h3>

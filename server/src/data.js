@@ -58,6 +58,12 @@ export async function listMembers({ inactius = false } = {}) {
 export async function membersMap(ids) {
   const uniq = [...new Set((ids || []).filter(Boolean).map(String))];
   const out = new Map();
+  if (uniq.length > 15) {
+    // molts membres (una pinya, una llista): una sola consulta de tots és més barata que una lectura per membre
+    const tots = new Map((await store.query('members')).map((m) => [m.id, m]));
+    for (const id of uniq) if (tots.has(id)) out.set(id, tots.get(id));
+    return out;
+  }
   await Promise.all(uniq.map(async (id) => { const m = await memberById(id); if (m) out.set(id, m); }));
   return out;
 }
@@ -108,17 +114,33 @@ export async function createEvent(obj) {
   const id = await store.add('events', { hora_inici: '', hora_fi: '', lloc: '', adreca: '', poblacio: '', descripcio: '', convocatoria_hora: '', convocatoria_lloc: '', transport: '', castells_previstos: '', assistencia_oberta: 1, limit_confirmacio: null, visible: 1, cancelat: 0, serie_id: null, maps_url: '', ...obj, created_at: now(), updated_at: now() });
   return eventById(id);
 }
-export async function updateEvent(id, patch) { await store.update('events', String(id), { ...patch, updated_at: now() }); return eventById(id); }
+/** Executa fn per a cada element, n a la vegada (escriptures massives a Firestore sense fer-les d'una en una) */
+export async function enParallel(items, fn, n = 25) {
+  for (let i = 0; i < items.length; i += n) await Promise.all(items.slice(i, i + n).map(fn));
+}
+export async function updateEvent(id, patch) {
+  const abans = await eventById(id);
+  await store.update('events', String(id), { ...patch, updated_at: now() });
+  const ev = await eventById(id);
+  // l'assistència i els castells guarden la data i la temporada (per a les estadístiques): si canvien, s'actualitzen
+  if (abans && ev && (abans.data !== ev.data || abans.temporada !== ev.temporada)) {
+    const copia = { temporada: ev.temporada, event_data: ev.data };
+    for (const c of ['attendance', 'castells']) await enParallel(await store.query(c, { where: [['event_id', '==', String(id)]] }), (r) => store.update(c, r.id, copia));
+    // amb una data nova, els recordatoris s'han de tornar a enviar
+    if (abans.data !== ev.data) await enParallel(await store.query('reminders_sent', { where: [['event_id', '==', String(id)]] }), (r) => store.delete('reminders_sent', r.id));
+  }
+  return ev;
+}
 export async function deleteEvent(id) {
   id = String(id);
-  for (const c of ['attendance', 'castells', 'reminders_sent']) {
-    for (const r of await store.query(c, { where: [['event_id', '==', id]] })) await store.delete(c, r.id);
+  for (const c of ['attendance', 'castells', 'reminders_sent', 'inscripcions']) {
+    await enParallel(await store.query(c, { where: [['event_id', '==', id]] }), (r) => store.delete(c, r.id));
   }
   await store.delete('events', id);
 }
 export async function deleteSerieFrom(serieId, data) {
   const rows = await store.query('events', { where: [['serie_id', '==', serieId]] });
-  for (const e of rows) if (e.data >= data) await deleteEvent(e.id);
+  await enParallel(rows.filter((e) => e.data >= data), (e) => deleteEvent(e.id), 5);
 }
 export async function eventExistsOn(tipus, data) { return (await store.query('events', { where: [['data', '==', data]] })).some((e) => e.tipus === tipus); }
 
@@ -196,9 +218,9 @@ export async function savePositions(castell, posicions, extra = {}) {
 export const deleteCastell = (id) => store.delete('castells', String(id));
 export function newPosition(p) { return { id: newPosId(), nom: p.nom, grup: p.grup || 'pinya', tipus: p.tipus || '', etiqueta: p.etiqueta || '', mida: p.mida || 1, rengla: p.rengla || '', ordre: p.ordre ?? 0, x: p.x ?? 50, y: p.y ?? 85, rot: p.rot || 0, nivell: p.nivell || 0, member_id: p.member_id || null }; }
 /** Afegeix a cada posició el nom i les mides del membre assignat */
-export async function castellWithMembers(c) {
+export async function castellWithMembers(c, membresPre = null) {
   if (!c) return null;
-  const members = await membersMap(c.member_ids || []);
+  const members = membresPre || await membersMap(c.member_ids || []);
   return {
     ...c,
     posicions: [...c.posicions].sort((a, b) => a.ordre - b.ordre).map((p) => {
@@ -256,8 +278,9 @@ export async function updateGroup(id, patch) {
 }
 export const deleteGroup = (id) => store.delete('grups', String(id));
 /** Membres d'un grup: els triats a mà (estàtic) o els que compleixen els criteris (dinàmic: rols, canalla, instruments) */
-export async function groupMembers(g) {
-  const actius = await listMembers();
+/** Membres d'un grup d'avisos. `actius`: la llista de membres ja carregada (per no llegir-la un cop per grup) */
+export async function groupMembers(g, actius = null) {
+  actius ||= await listMembers();
   if (g.tipus !== 'dinamic') { const ids = new Set(g.member_ids || []); return actius.filter((m) => ids.has(m.id)); }
   const rols = new Set(g.rols || []); const inst = new Set(g.instruments || []); const exclosos = new Set(g.exclosos || []);
   return actius.filter((m) => !exclosos.has(m.id) && (rols.has(m.rol) || (g.canalla && m.es_canalla) || (inst.size && (safeArr(m.instruments)).some((i) => inst.has(i)))));
