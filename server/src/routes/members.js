@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import { config } from '../config.js';
-import { getSetting, memberById, memberByEmail, listMembers, createMember, updateMember, deleteMember, countAdmins, listEvents, attendanceByMember, pushSubsOf, vinculatsOf, canActFor, teCompte } from '../data.js';
+import { getSetting, memberById, memberByEmail, listMembers, createMember, updateMember, deleteMember, countAdmins, listEvents, attendanceByMember, pushSubsOf, vinculatsOf, canActFor, teCompte, lesioActiva } from '../data.js';
 import { requireAuth, requirePerm, requireAdmin, canManageMembers, canSeeMembers, canSeeTronc, can, publicMember, hashPassword, contrasenyaFeble, checkPassword } from '../auth.js';
 import { getRols } from '../permissions.js';
 import { token, str, bool, intOrNull, isEmail, normPhone, nomMostrar, todayStr, hashToken, nowIso } from '../util.js';
 import { sendMail, textToHtml, mailBranding } from '../services/mail.js';
 import { prefsOf, NOTIF_TYPES, channelStatus } from '../services/notify.js';
+import { ambMesura, historialMembre, canallaPerMesurar } from '../services/tecnica.js';
 
 export const membersRouter = Router();
 membersRouter.use(requireAuth);
@@ -54,6 +55,8 @@ function compactMember(m, user) {
     // el contacte de la canalla (menors) només el veu qui pot veure dades personals
     telefon: m.es_canalla ? '' : m.telefon, email: m.es_canalla ? '' : m.email, te_compte: teCompte(m),
     alcada_cm: tecnica ? m.alcada_cm ?? null : null, alcada_espatlla_cm: tecnica ? m.alcada_espatlla_cm ?? null : null, alcada_mans_cm: tecnica ? m.alcada_mans_cm ?? null : null,
+    // lesió o baixa temporal: només la vigent, i només per a qui veu el tronc
+    ...(tecnica && lesioActiva(m) ? { lesio_fins: m.lesio_fins, lesio_motiu: m.lesio_motiu || '' } : {}),
   };
 }
 /**
@@ -64,6 +67,9 @@ const fullMember = (m, user) => {
   const out = fitxa(m);
   if (user?.id !== m.id) { delete out.google_email; delete out.notif_prefs; }
   if (!can(user, 'gestionar_membres')) delete out.observacions;
+  // l'historial de mides només surt a la fitxa (GET /:id) per a la tècnica; la lesió, a la tècnica i al mateix membre i només si és vigent
+  delete out.mesures;
+  if (!lesioActiva(m) || (user?.id !== m.id && !canSeeTronc(user))) { delete out.lesio_fins; delete out.lesio_motiu; }
   return out;
 };
 const fitxa = (m) => ({ ...publicMember(m), instruments: m.instruments || [], nom_mostrar: nomMostrar(m), te_compte: teCompte(m), tutors: m.tutors || (m.tutor_id ? [m.tutor_id] : []) });
@@ -73,6 +79,12 @@ membersRouter.get('/', wrap(async (req, res) => {
   // sense permís de veure els membres: només un mateix i els comptes vinculats (per poder respondre per ells)
   if (!canSeeMembers(req.user)) { const meus = new Set([req.user.id, ...(await vinculatsOf(req.user.id)).map((v) => v.id)]); rows = rows.filter((m) => meus.has(m.id)); }
   res.json(rows.map((m) => (can(req.user, 'veure_dades_personals') ? fullMember(m, req.user) : compactMember(m, req.user))));
+}));
+
+/** Canalla que fa més de 3 mesos que no es mesura (avís a l'inici per a la tècnica) */
+membersRouter.get('/canalla/mesures', wrap(async (req, res) => {
+  if (!canSeeTronc(req.user)) return res.status(403).json({ error: 'No tens permisos per fer això' });
+  res.json(await canallaPerMesurar());
 }));
 
 /** Exportació CSV (junta/admin) */
@@ -111,6 +123,7 @@ membersRouter.get('/:id', wrap(async (req, res) => {
     if (a && a.assistencia_real !== null && a.assistencia_real !== undefined) s.amb_llista++;
   }
   out.estadistiques = Object.values(stats);
+  if (canSeeTronc(req.user)) out.mesures = Array.isArray(m.mesures) ? m.mesures : [];
   res.json(out);
 }));
 
@@ -119,7 +132,8 @@ membersRouter.post('/', requirePerm('gestionar_membres'), wrap(async (req, res) 
   try { data = await sanitize(req.body || {}, can(req.user, 'assignar_posicions') ? [...STAFF_FIELDS, ...POSICIONS_FIELDS] : STAFF_FIELDS, req.user.rol === 'admin'); } catch (e) { return res.status(400).json({ error: e.message }); }
   if (!data.nom) return res.status(400).json({ error: 'El nom és obligatori' });
   if (data.email && await memberByEmail(data.email)) return res.status(400).json({ error: 'Ja hi ha un membre amb aquest correu' });
-  const m = await createMember({ ...data, cal_token: token(), data_alta: data.data_alta || todayStr() });
+  const mesures = ambMesura(null, data);
+  const m = await createMember({ ...data, ...(mesures ? { mesures } : {}), cal_token: token(), data_alta: data.data_alta || todayStr() });
   res.status(201).json(fullMember(m, req.user));
 }));
 
@@ -148,8 +162,10 @@ membersRouter.put('/:id', wrap(async (req, res) => {
     if (self && m.password_hash && !(await checkPassword(req.body?.contrasenya_actual, m.password_hash))) return res.status(400).json({ error: 'Per canviar el correu, escriu la teva contrasenya actual', cal_contrasenya: true });
     if (data.email) { const o = await memberByEmail(data.email); if (o && o.id !== m.id) return res.status(400).json({ error: 'Ja hi ha un membre amb aquest correu' }); }
   }
-  const fresh = Object.keys(data).length ? await updateMember(m.id, data) : m;
   const canviats = Object.keys(data).filter((k) => JSON.stringify(data[k]) !== JSON.stringify(m[k]));
+  // Seguiment de les alçades: cada canvi queda a l'historial de mides (una mesura per dia)
+  const mesures = ambMesura(m, data); if (mesures) data.mesures = mesures;
+  const fresh = Object.keys(data).length ? await updateMember(m.id, data) : m;
   res.locals.audit = { accio: self ? 'Ha editat el seu perfil' : 'Ha editat un membre', detall: canviats.join(', '), target_id: self ? '' : m.id };
   if (canviCorreu && isEmail(m.email) && teCompte(m)) avisaCorreuCanviat(m, fresh.email);
   res.json(self || can(req.user, 'veure_dades_personals') ? fullMember(fresh, req.user) : compactMember(fresh, req.user));
@@ -215,6 +231,36 @@ membersRouter.put('/:id/notificacions', wrap(async (req, res) => {
   };
   await updateMember(m.id, { notif_prefs: JSON.stringify(prefs) });
   res.json({ prefs });
+}));
+
+/**
+ * Lesió o baixa temporal (tècnica): { fins: 'YYYY-MM-DD' | '', motiu }. Mentre és vigent, la persona no surt als
+ * suggeriments de les pinyes i es marca allà on és col·locada. Sense data, es treu. El motiu només el veu la tècnica i el membre.
+ */
+membersRouter.put('/:id/lesio', requirePerm('assignar_posicions'), wrap(async (req, res) => {
+  const m = await memberById(req.params.id);
+  if (!m) return res.status(404).json({ error: 'Membre no trobat' });
+  const fins = str(req.body?.fins);
+  if (fins && (!/^\d{4}-\d{2}-\d{2}$/.test(fins) || Number.isNaN(Date.parse(`${fins}T12:00:00Z`)))) return res.status(400).json({ error: 'Data no vàlida' });
+  const patch = { lesio_fins: fins || null, lesio_motiu: fins ? str(req.body?.motiu).slice(0, 120) : '' };
+  await updateMember(m.id, patch);
+  // el motiu pot ser una dada de salut: al registre de canvis només hi consta la data
+  res.locals.audit = { accio: fins ? 'Ha marcat una lesió o baixa temporal' : 'Ha tret la lesió o baixa temporal', detall: fins ? `fins al ${fins.split('-').reverse().join('/')}` : '', target_id: m.id };
+  res.json(patch);
+}));
+
+/**
+ * Historial de castells d'un membre en una temporada (?temporada=2026): la tècnica (qui veu el tronc) el veu de
+ * tothom, amb les pinyes en esborrany; cadascú (o qui respon per ell) només el seu i només les pinyes publicades.
+ */
+membersRouter.get('/:id/historial', wrap(async (req, res) => {
+  const m = await memberById(req.params.id);
+  if (!m) return res.status(404).json({ error: 'Membre no trobat' });
+  const tecnica = canSeeTronc(req.user);
+  if (!tecnica && !(await canActFor(req.user.id, m.id))) return res.status(403).json({ error: 'No tens permís per veure l\'historial d\'aquest membre' });
+  const temporada = str(req.query.temporada) || String(await getSetting('temporada_actual'));
+  if (!/^[\w .-]{1,30}$/.test(temporada)) return res.status(400).json({ error: 'Temporada no vàlida' });
+  res.json(await historialMembre(m.id, { temporada, nomesPublicats: !tecnica, ocults: tecnica }));
 }));
 
 /** Avisa l'adreça antiga quan canvia el correu d'un compte (per si no ho ha fet la persona) */

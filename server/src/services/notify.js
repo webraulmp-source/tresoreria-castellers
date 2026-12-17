@@ -12,6 +12,7 @@ export const NOTIF_TYPES = {
   recordatori: 'Recordatoris abans de cada activitat',
   pinya: 'Assignació a una pinya o canvi de posició',
   missatge: 'Missatges de la junta i la tècnica',
+  baixa_pinya: 'Baixes de gent col·locada a les pinyes (tècnica)',
 };
 export const DEFAULT_PREFS = {
   canals: { email: true, push: true, whatsapp: false },

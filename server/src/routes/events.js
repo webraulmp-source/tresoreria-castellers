@@ -10,6 +10,7 @@ import { notify } from '../services/notify.js';
 import { TIPUS_LABEL, buildCalendar } from '../services/ics.js';
 import { descripcioCastell } from '../services/pinyaTemplates.js';
 import { importa, desfesImportacio, creaProva, ordenaPerHora, PARTS } from '../services/importacio.js';
+import { avisaBaixaPinya } from '../services/tecnica.js';
 
 export const eventsRouter = Router();
 eventsRouter.use(requireAuth);
@@ -295,7 +296,10 @@ eventsRouter.post('/:id/assistencia', wrap(async (req, res) => {
   let tard, abans;
   try { tard = resposta === 'no' ? '' : horaOrThrow(req.body.hora_arribada_prevista); abans = resposta === 'no' ? '' : horaOrThrow(req.body.hora_sortida_prevista); }
   catch (e) { return res.status(400).json({ error: e.message }); }
-  await upsertAttendance(ev, memberId, { resposta, comentari: str(req.body.comentari), hora_arribada_prevista: tard, hora_sortida_prevista: abans, respost_per: memberId === req.user.id ? null : req.user.id });
+  const anterior = await attendanceOf(ev.id, memberId);
+  const nova = await upsertAttendance(ev, memberId, { resposta, comentari: str(req.body.comentari), hora_arribada_prevista: tard, hora_sortida_prevista: abans, respost_per: memberId === req.user.id ? null : req.user.id });
+  // Si era col·locat en alguna pinya i ara no hi serà, s'avisa la tècnica (un error de l'avís no fa fallar la resposta)
+  try { await avisaBaixaPinya({ ev, memberId, abans: anterior, despres: nova, actorId: req.user.id }); } catch (e) { console.error('[baixa pinya]', e.message); }
   const RESP = { si: 'Vinc', no: 'No vinc', potser: 'Potser' };
   res.locals.audit = { accio: memberId === req.user.id ? `Ha respost «${RESP[resposta]}»` : `Ha respost «${RESP[resposta]}» per un altre membre`, detall: [tard && `arriba a les ${tard}`, abans && `marxa a les ${abans}`, str(req.body.comentari)].filter(Boolean).join(' · '), event: ev, target_id: memberId === req.user.id ? '' : memberId };
   res.json(await withSummary(ev, req.user.id, req.user));
@@ -406,8 +410,8 @@ const outCastell = async (c, ownerId = c.event_id, pre = null) => {
 function perRol(c, user) {
   if (!c || canSeeTronc(user)) return c;
   const posicions = c.posicions.map((p) => (esPosicioTronc(p) && p.member_id && p.member_id !== user.id
-    ? { ...p, member_id: null, member_nom: null, alcada_cm: null, alcada_espatlla_cm: null, alcada_mans_cm: null, ocult: true, disponibilitat: undefined, disponibilitat_text: undefined }
-    : { ...p, alcada_cm: null, alcada_espatlla_cm: null, alcada_mans_cm: null, disponibilitat: undefined, disponibilitat_text: undefined }));
+    ? { ...p, member_id: null, member_nom: null, alcada_cm: null, alcada_espatlla_cm: null, alcada_mans_cm: null, ocult: true, disponibilitat: undefined, disponibilitat_text: undefined, lesio: undefined }
+    : { ...p, alcada_cm: null, alcada_espatlla_cm: null, alcada_mans_cm: null, disponibilitat: undefined, disponibilitat_text: undefined, lesio: undefined }));
   return { ...c, posicions, conflictes: [], avisos: [], desfer: null, tronc_ocult: true };
 }
 async function loadCastell(req, res) {
