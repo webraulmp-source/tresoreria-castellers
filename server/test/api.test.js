@@ -710,3 +710,53 @@ test('enviaments: sense canal configurat consten com a omesos; passar llista exi
   assert.equal((await call('POST', `/api/esdeveniments/${ev.body.id}/passar-llista`, { present: true })).status, 400);
   assert.equal((await call('POST', `/api/esdeveniments/${ev.body.id}/passar-llista`, { member_id: martaId, present: true })).status, 200);
 });
+
+test('seguretat: la junta no es pot quedar el compte d\'un administrador', async () => {
+  const adminCookie = cookie;
+  const adminId = (await call('GET', '/api/auth/me')).body.user.id;
+  const j = await call('POST', '/api/membres', { nom: 'Joana', email: 'joana@test.cat', rol: 'junta' });
+  await call('POST', `/api/membres/${j.body.id}/set-password`, { password: 'contrasenya-junta' });
+  cookie = '';
+  await call('POST', '/api/auth/login', { email: 'joana@test.cat', password: 'contrasenya-junta' });
+  assert.equal((await call('POST', `/api/membres/${adminId}/invite`)).status, 400); // ja té compte
+  assert.equal((await call('POST', `/api/membres/${pauId}/invite`)).status, 400); // en Pau també
+  assert.equal((await call('PUT', `/api/membres/${adminId}`, { email: 'dolent@test.cat' })).status, 403);
+  assert.equal((await call('PUT', `/api/membres/${adminId}`, { actiu: 0 })).status, 403);
+  assert.equal((await call('PUT', `/api/membres/${pauId}`, { email: 'dolent@test.cat' })).status, 403); // compte actiu d'un altre
+  const llista = (await call('GET', '/api/membres')).body;
+  assert.ok(llista.every((m) => !('cal_token' in m) && !('google_sub' in m) && !('password_hash' in m)));
+  cookie = adminCookie;
+});
+
+test('seguretat: sessions revocables, límit d\'intents, enllaços i CSRF', async () => {
+  const adminCookie = cookie;
+  // sessió d'en Pau en un altre dispositiu
+  cookie = '';
+  await call('POST', '/api/auth/login', { email: 'pau@test.cat', password: 'contrasenya1' });
+  const altre = cookie;
+  // canvia la contrasenya: l'altra sessió deixa de valer, la d'aquest dispositiu continua
+  assert.equal((await call('POST', '/api/auth/change-password', { current: 'contrasenya1', password: 'contrasenya2' })).status, 200);
+  assert.equal((await call('GET', '/api/auth/me')).body.user?.email, 'pau@test.cat');
+  assert.equal((await call('GET', '/api/auth/me', null, { cookie: altre, keep: false })).body.user, null);
+  // tancar-les totes
+  await call('POST', '/api/auth/logout-all');
+  assert.equal((await call('GET', '/api/auth/me')).body.user, null);
+  // contrasenyes febles
+  cookie = adminCookie;
+  assert.equal((await call('POST', `/api/membres/${pauId}/set-password`, { password: '12345678' })).status, 400);
+  // límit d'intents fallits per compte
+  cookie = '';
+  let darrer;
+  for (let i = 0; i < 9; i++) darrer = await call('POST', '/api/auth/login', { email: 'marta@test.cat', password: 'no-es-aquesta' });
+  assert.equal(darrer.status, 429);
+  cookie = adminCookie;
+  // els avisos només poden enllaçar a pàgines de l'app
+  assert.equal((await call('POST', '/api/notificacions/enviar', { titol: 'x', cos: 'y', url: 'javascript:alert(1)', member_ids: [pauId] })).status, 400);
+  assert.equal((await call('POST', '/api/notificacions/enviar', { titol: 'x', cos: 'y', url: '//dolent.cat', member_ids: [pauId] })).status, 400);
+  // ids prohibits al magatzem
+  assert.notEqual((await call('PUT', '/api/membres/__proto__', { alcada_cm: 999 })).status, 200);
+  assert.equal(({}).alcada_cm, undefined);
+  // CSRF: una altra web no pot fer canvis amb la sessió
+  const r = await fetch(base + '/api/auth/logout-all', { method: 'POST', headers: { Cookie: cookie, Origin: 'https://dolent.cat' } });
+  assert.equal(r.status, 403);
+});

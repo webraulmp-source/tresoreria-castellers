@@ -43,7 +43,10 @@ notificationsRouter.post('/enviar', requirePerm('enviar_missatges'), wrap(async 
   let ids;
   if (grup_id) { const g = await groupById(grup_id); if (!g) return res.status(404).json({ error: 'Grup no trobat' }); ids = (await groupMembers(g)).map((m) => m.id); }
   else ids = Array.isArray(member_ids) && member_ids.length ? member_ids.map(String) : await activeMemberIds({ withAccount: true });
-  res.json(await notify({ memberIds: ids, tipus: 'missatge', titol: str(titol), cos: str(cos), url: str(url) || '/' }));
+  // l'enllaç només pot ser una ruta de l'app (mai «javascript:» ni una web externa)
+  const ruta = str(url) || '/';
+  if (!/^\/(?![/\\])[^\s"'<>]*$/.test(ruta)) return res.status(400).json({ error: 'L\'enllaç ha de ser una pàgina de l\'app (p. ex. /esdeveniments/123)' });
+  res.json(await notify({ memberIds: ids, tipus: 'missatge', titol: str(titol), cos: str(cos), url: ruta }));
 }));
 
 /** Registre d'enviaments (admin) */

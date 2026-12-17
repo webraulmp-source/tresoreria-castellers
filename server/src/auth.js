@@ -2,37 +2,57 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { memberById } from './data.js';
 import { permisosDe } from './permissions.js';
-import { config } from './config.js';
+import { config, enProduccio, jwtInsegur } from './config.js';
 
 export const ROLES = ['admin', 'junta', 'tecnica', 'casteller']; // rols de sèrie; els configurats es llegeixen de permissions.js
 // Firebase Hosting només deixa passar la galeta «__session» cap a les Cloud Functions
 const COOKIE = '__session';
 
-export function hashPassword(pw) { return bcrypt.hashSync(pw, 10); }
-export function checkPassword(pw, hash) { return !!hash && bcrypt.compareSync(pw, hash); }
+export function hashPassword(pw) { return bcrypt.hash(pw, 10); }
+// Hash fictici: quan el correu no existeix es compara igualment, perquè el temps de resposta no delati qui és membre
+const HASH_FICTICI = bcrypt.hashSync('contrasenya-que-no-existeix', 10);
+export async function checkPassword(pw, hash) { const ok = await bcrypt.compare(String(pw || ''), hash || HASH_FICTICI); return !!hash && ok; }
+/** Contrasenya acceptable: mínim 8 caràcters i no de les més habituals */
+const MASSA_FACILS = new Set(['12345678', '123456789', '1234567890', 'password', 'contrasenya', 'qwertyui', '11111111', '00000000', 'abcd1234', 'castellers', 'capgirats']);
+export function contrasenyaFeble(pw) {
+  const p = String(pw || '');
+  if (p.length < 8) return 'La contrasenya ha de tenir mínim 8 caràcters';
+  if (MASSA_FACILS.has(p.toLowerCase()) || /^(.)\1+$/.test(p)) return 'Aquesta contrasenya és massa fàcil d\'endevinar';
+  return null;
+}
 
+/** Clau per signar les sessions: en producció, mai una d'exemple */
+function clau() {
+  if (enProduccio() && jwtInsegur()) throw Object.assign(new Error('JWT_SECRET no està configurat al servidor'), { status: 500 });
+  return config.jwtSecret;
+}
+const SESSIO_DIES = 30;
+/** La sessió porta la versió de sessions del membre: en canviar la contrasenya o tancar-les totes, les anteriors deixen de valer */
 export function signSession(member) {
-  return jwt.sign({ sub: member.id, rol: member.rol }, config.jwtSecret, { expiresIn: '90d' });
+  return jwt.sign({ sub: member.id, sv: member.session_ver || 0 }, clau(), { expiresIn: `${SESSIO_DIES}d`, algorithm: 'HS256' });
 }
 /** Sessió de «veure com a»: l'administració veu l'app com un altre membre, només en lectura, 4 hores */
 export function signImpersonation(admin, target) {
-  return jwt.sign({ sub: target.id, rol: target.rol, per: admin.id, lectura: true }, config.jwtSecret, { expiresIn: '4h' });
+  return jwt.sign({ sub: target.id, per: admin.id, psv: admin.session_ver || 0, lectura: true }, clau(), { expiresIn: '4h', algorithm: 'HS256' });
 }
 
 export function setSessionCookie(res, token) {
   res.cookie(COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: config.isProd && config.appUrl.startsWith('https'),
-    maxAge: 90 * 24 * 3600 * 1000,
+    secure: config.appUrl.startsWith('https'),
+    maxAge: SESSIO_DIES * 24 * 3600 * 1000,
     path: '/',
   });
 }
 export function clearSessionCookie(res) { res.clearCookie(COOKIE, { path: '/' }); }
 
+/** Camps interns que no surten mai per l'API (ni al mateix membre) */
+const CAMPS_INTERNS = ['password_hash', 'invite_token', 'invite_hash', 'invite_expires', 'reset_token', 'reset_hash', 'reset_expires', 'permisos', 'session_ver', 'cal_token', 'google_sub'];
 export function publicMember(m) {
   if (!m) return null;
-  const { password_hash, invite_token, reset_token, reset_expires, permisos, ...rest } = m;
+  const rest = { ...m };
+  for (const k of CAMPS_INTERNS) delete rest[k];
   rest.posicions_pinya = safeJson(rest.posicions_pinya, []);
   rest.notif_prefs = safeJson(rest.notif_prefs, {});
   return rest;
@@ -40,28 +60,29 @@ export function publicMember(m) {
 export function safeJson(s, def) { try { return s ? JSON.parse(s) : def; } catch { return def; } }
 
 /** Afegeix req.user si hi ha sessió vàlida (no bloqueja). */
-export async function attachUser(req, _res, next) {
-  const token = req.cookies?.[COOKIE] || bearer(req);
+export async function attachUser(req, res, next) {
+  const token = req.cookies?.[COOKIE];
   if (token) {
     try {
-      const payload = jwt.verify(token, config.jwtSecret);
+      const payload = jwt.verify(token, clau(), { algorithms: ['HS256'] });
       const m = await memberById(payload.sub);
       if (m && m.actiu && !m.bloquejat) {
-        req.user = m; req.user.permisos = await permisosDe(m.rol);
         if (payload.per) {
-          // Suplantació: cal que qui la fa continuï sent administració activa; si no, la sessió no val
+          // Suplantació: cal que qui la fa continuï sent administració activa i no hagi tancat les seves sessions
           const admin = await memberById(payload.per);
-          if (!admin || !admin.actiu || admin.rol !== 'admin') { req.user = null; }
-          else { req.user.suplantat_per = { id: admin.id, nom: `${admin.nom} ${admin.cognoms || ''}`.trim() }; req.nomesLectura = true; }
+          if (admin && admin.actiu && !admin.bloquejat && admin.rol === 'admin' && (payload.psv || 0) === (admin.session_ver || 0)) {
+            req.user = m; req.user.permisos = await permisosDe(m.rol);
+            req.user.suplantat_per = { id: admin.id, nom: `${admin.nom} ${admin.cognoms || ''}`.trim() }; req.nomesLectura = true;
+          }
+        } else if ((payload.sv || 0) === (m.session_ver || 0)) {
+          req.user = m; req.user.permisos = await permisosDe(m.rol);
+          // Sessió lliscant: si fa més d'un dia que es va emetre, se'n dona una de nova (30 dies més)
+          if (payload.iat && Date.now() / 1000 - payload.iat > 24 * 3600) setSessionCookie(res, signSession(m));
         }
       }
-    } catch { /* sessió invàlida */ }
+    } catch (e) { if (e.status === 500) return next(e); /* sessió invàlida o caducada */ }
   }
   next();
-}
-function bearer(req) {
-  const h = req.headers.authorization || '';
-  return h.startsWith('Bearer ') ? h.slice(7) : null;
 }
 
 /** En mode «veure com a» no es pot canviar res: només lectures, i sortir-ne */

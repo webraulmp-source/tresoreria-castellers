@@ -16,17 +16,22 @@ export function createJsonStore(file) {
     if (timer) return;
     timer = setTimeout(() => { timer = null; fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file + '.tmp', JSON.stringify(data)); fs.renameSync(file + '.tmp', file); }, 30);
   };
-  const col = (c) => (data[c] ||= {});
+  // Objectes sense prototip i ids prohibits: un id com «__proto__» no pot tocar Object.prototype
+  const PROHIBITS = new Set(['__proto__', 'constructor', 'prototype']);
+  const segur = (id) => { if (PROHIBITS.has(String(id))) throw Object.assign(new Error('Identificador no vàlid'), { status: 400 }); return String(id); };
+  for (const k of Object.keys(data)) data[k] = Object.assign(Object.create(null), data[k]);
+  const col = (c) => (Object.hasOwn(data, c) ? data[c] : (data[c] = Object.create(null)));
+  const te = (c, id) => Object.hasOwn(col(c), id);
   const clone = (o) => (o === undefined ? undefined : JSON.parse(JSON.stringify(o)));
 
   return {
     kind: 'json',
     newId: () => crypto.randomBytes(9).toString('base64url'),
-    async get(c, id) { const d = col(c)[id]; return d ? { ...clone(d), id } : null; },
-    async set(c, id, obj) { const { id: _i, ...rest } = obj; col(c)[id] = clone(rest); persist(); return id; },
+    async get(c, id) { if (PROHIBITS.has(String(id))) return null; const d = te(c, String(id)) ? col(c)[id] : null; return d ? { ...clone(d), id } : null; },
+    async set(c, id, obj) { id = segur(id); const { id: _i, ...rest } = obj; col(c)[id] = clone(rest); persist(); return id; },
     async add(c, obj) { const id = this.newId(); await this.set(c, id, obj); return id; },
-    async update(c, id, patch) { if (!col(c)[id]) throw new Error(`No existeix ${c}/${id}`); const { id: _i, ...rest } = patch; Object.assign(col(c)[id], clone(rest)); persist(); },
-    async delete(c, id) { delete col(c)[id]; persist(); },
+    async update(c, id, patch) { id = segur(id); if (!te(c, id)) throw new Error(`No existeix ${c}/${id}`); const { id: _i, ...rest } = patch; Object.assign(col(c)[id], clone(rest)); persist(); },
+    async delete(c, id) { if (PROHIBITS.has(String(id))) return; delete col(c)[id]; persist(); },
     async query(c, { where = [], orderBy, limit } = {}) {
       let rows = Object.entries(col(c)).map(([id, d]) => ({ ...clone(d), id })).filter((r) => matches(r, where));
       if (orderBy) rows = sortBy(rows, orderBy);

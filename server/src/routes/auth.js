@@ -1,10 +1,11 @@
 import { Router } from 'express';
 import { config } from '../config.js';
-import { getSetting, memberBy, memberByEmail, memberById, createMember, updateMember, calConfigurar, vinculatsOf } from '../data.js';
+import { getSetting, memberBy, memberByEmail, memberById, createMember, updateMember, calConfigurar, vinculatsOf, teCompte } from '../data.js';
 import { nomMostrar } from '../util.js';
 import { getRols, permisosDe } from '../permissions.js';
-import { hashPassword, checkPassword, signSession, signImpersonation, setSessionCookie, clearSessionCookie, publicMember, requireAuth } from '../auth.js';
-import { token, isEmail, nowIso } from '../util.js';
+import { hashPassword, checkPassword, contrasenyaFeble, signSession, signImpersonation, setSessionCookie, clearSessionCookie, publicMember, requireAuth } from '../auth.js';
+import { estatLimit, comptaIntent, reiniciaLimit } from '../services/limits.js';
+import { token, isEmail, nowIso, hashToken } from '../util.js';
 import { sendMail, textToHtml, mailBranding } from '../services/mail.js';
 import { channelStatus } from '../services/notify.js';
 
@@ -24,32 +25,61 @@ authRouter.get('/status', wrap(async (req, res) => {
 authRouter.post('/setup', wrap(async (req, res) => {
   if (!(await calConfigurar())) return res.status(400).json({ error: 'L\'aplicació ja està configurada' });
   const { nom, cognoms = '', email, password } = req.body || {};
-  if (!nom || !isEmail(email) || !password || password.length < 8) return res.status(400).json({ error: 'Nom, correu vàlid i contrasenya de mínim 8 caràcters' });
+  if (!nom || !isEmail(email)) return res.status(400).json({ error: 'Cal el nom i un correu vàlid' });
+  const feble = contrasenyaFeble(password); if (feble) return res.status(400).json({ error: feble });
   const existing = await memberByEmail(email);
   const m = existing
-    ? await updateMember(existing.id, { rol: 'admin', password_hash: hashPassword(password), actiu: 1 })
-    : await createMember({ nom, cognoms, email: email.toLowerCase(), password_hash: hashPassword(password), rol: 'admin', cal_token: token(), data_alta: nowIso().slice(0, 10) });
+    ? await updateMember(existing.id, { rol: 'admin', password_hash: await hashPassword(password), actiu: 1 })
+    : await createMember({ nom, cognoms, email: email.toLowerCase(), password_hash: await hashPassword(password), rol: 'admin', cal_token: token(), data_alta: nowIso().slice(0, 10) });
   setSessionCookie(res, signSession(m));
   res.json({ user: await meWithLinks(m) });
 }));
 
+// Màxim 8 intents fallits per compte cada 15 minuts (contra endevinar contrasenyes)
+const LIMIT_LOGIN = { max: 8, minuts: 15 };
 authRouter.post('/login', wrap(async (req, res) => {
   const { email, password } = req.body || {};
-  const m = await memberByEmail(email);
-  if (!m || !checkPassword(String(password || ''), m.password_hash)) return res.status(401).json({ error: 'Correu o contrasenya incorrectes' });
+  const correu = String(email || '').trim().toLowerCase();
+  const lim = await estatLimit('login', correu, LIMIT_LOGIN);
+  if (lim.bloquejat) return res.status(429).json({ error: `Massa intents fallits. Torna-ho a provar d'aquí a ${lim.falten_min} minuts o fes servir «He oblidat la contrasenya».` });
+  const m = await memberByEmail(correu);
+  if (!(await checkPassword(password, m?.password_hash))) { await comptaIntent('login', correu, LIMIT_LOGIN); return res.status(401).json({ error: 'Correu o contrasenya incorrectes' }); }
   if (!m.actiu) return res.status(403).json({ error: 'Aquest compte està donat de baixa' });
   if (m.bloquejat) return res.status(403).json({ error: 'L\'accés d\'aquest compte està bloquejat. Parla amb l\'administració de la colla.' });
+  await reiniciaLimit('login', correu);
   setSessionCookie(res, signSession(m));
-  res.json({ user: await meWithLinks(m), token: signSession(m) });
+  res.json({ user: await meWithLinks(m) });
 }));
 
 authRouter.post('/logout', (req, res) => { clearSessionCookie(res); res.json({ ok: true }); });
+/** Tanca la sessió a tots els dispositius (p. ex. si has perdut el mòbil): les sessions anteriors deixen de valer */
+authRouter.post('/logout-all', requireAuth, wrap(async (req, res) => {
+  await updateMember(req.user.id, { session_ver: (req.user.session_ver || 0) + 1 });
+  clearSessionCookie(res);
+  res.locals.audit = { accio: 'Ha tancat la sessió a tots els dispositius' };
+  res.json({ ok: true });
+}));
+/** Invalida les sessions obertes d'un membre (canvi de contrasenya…) i, si és qui ho fa, li'n dona una de nova */
+async function renovaSessions(m, res = null) {
+  const fresh = await updateMember(m.id, { session_ver: (m.session_ver || 0) + 1 });
+  if (res) setSessionCookie(res, signSession(fresh));
+  return fresh;
+}
+/** Avís per correu d'un canvi sensible al compte (a l'adreça indicada) */
+async function avisaCanviCompte(m, assumpte, cos, a = m.email) {
+  if (!isEmail(a)) return;
+  const colla = await getSetting('nom_colla');
+  const text = `Hola ${m.nom},\n\n${cos}\n\nSi no has estat tu, avisa de seguida l'administració de la colla.`;
+  sendMail({ to: a, subject: `[${colla}] ${assumpte}`, text, html: textToHtml(text, { title: assumpte, ...(await mailBranding()) }) }).catch((e) => console.error('[avís compte]', e.message));
+}
 
 /** Usuari actual amb els comptes vinculats (pels quals pot respondre) */
 export async function meWithLinks(user) {
   const vinculats = (await vinculatsOf(user.id)).map((m) => ({ id: m.id, nom: m.nom, cognoms: m.cognoms, malnom: m.malnom, nom_mostrar: nomMostrar(m), es_canalla: m.es_canalla }));
   const { permisos: _p, ...pub } = publicMember(user);
-  return { ...pub, vinculats, permisos: [...(await permisosDe(user.rol))], suplantat_per: user.suplantat_per || null };
+  const permisos = await permisosDe(user.rol);
+  if (user.rol !== 'admin' && !permisos.has('gestionar_membres')) delete pub.observacions; // notes internes de la junta
+  return { ...pub, vinculats, permisos: [...permisos], suplantat_per: user.suplantat_per || null };
 }
 authRouter.get('/me', wrap(async (req, res) => res.json({ user: req.user ? await meWithLinks(req.user) : null })));
 
@@ -88,8 +118,8 @@ authRouter.post('/google', wrap(async (req, res) => {
   const inviteToken = String(req.body?.invite || '');
   let m;
   if (inviteToken) {
-    m = await memberBy('invite_token', inviteToken);
-    if (!m || !m.actiu) return res.status(404).json({ error: 'Invitació no vàlida o caducada' });
+    m = await perInvitacio(inviteToken);
+    if (!m) return res.status(404).json({ error: 'Invitació no vàlida o caducada' });
     const altre = (await memberBy('google_sub', info.sub)) || (await memberByEmail(info.email));
     if (altre && altre.id !== m.id) return res.status(400).json({ error: `El compte de Google ${info.email} ja és d'un altre membre de la colla. Tria una contrasenya o fes servir un altre compte de Google.` });
   } else {
@@ -99,7 +129,7 @@ authRouter.post('/google', wrap(async (req, res) => {
   if (!m.actiu) return res.status(403).json({ error: 'Aquest compte està donat de baixa' });
   if (m.bloquejat) return res.status(403).json({ error: 'L\'accés d\'aquest compte està bloquejat. Parla amb l\'administració de la colla.' });
   // L'entrada amb Google deixa el compte activat sense haver de triar contrasenya, i el vincula al compte de Google
-  const patch = { google_sub: info.sub, google_email: String(info.email).toLowerCase(), invite_token: null };
+  const patch = { google_sub: info.sub, google_email: String(info.email).toLowerCase(), invite_token: null, invite_hash: null, invite_expires: null };
   if (!m.email) patch.email = String(info.email).toLowerCase();
   const fresh = await updateMember(m.id, patch);
   setSessionCookie(res, signSession(fresh));
@@ -108,44 +138,64 @@ authRouter.post('/google', wrap(async (req, res) => {
 
 authRouter.post('/change-password', requireAuth, wrap(async (req, res) => {
   const { current, password } = req.body || {};
-  if (req.user.password_hash && !checkPassword(String(current || ''), req.user.password_hash)) return res.status(400).json({ error: 'La contrasenya actual no és correcta' });
-  if (!password || password.length < 8) return res.status(400).json({ error: 'La contrasenya ha de tenir mínim 8 caràcters' });
-  await updateMember(req.user.id, { password_hash: hashPassword(password) });
+  if (req.user.password_hash && !(await checkPassword(current, req.user.password_hash))) return res.status(400).json({ error: 'La contrasenya actual no és correcta' });
+  const feble = contrasenyaFeble(password); if (feble) return res.status(400).json({ error: feble });
+  const tenia = !!req.user.password_hash;
+  await updateMember(req.user.id, { password_hash: await hashPassword(password), reset_token: null, reset_hash: null, reset_expires: null });
+  // les altres sessions obertes (altres dispositius) es tanquen; aquesta continua
+  await renovaSessions(await memberById(req.user.id), res);
+  avisaCanviCompte(req.user, tenia ? 'Has canviat la contrasenya' : 'Has posat una contrasenya al teu compte', tenia ? 'S\'ha canviat la contrasenya del teu compte a l\'app de la colla.' : 'S\'ha afegit una contrasenya al teu compte de l\'app de la colla (fins ara entraves amb Google).');
   res.json({ ok: true });
 }));
 
 /** Invitació: comprovar token i establir contrasenya */
+/**
+ * Membre d'una invitació vàlida: el token es desa només com a hash, caduca (7 dies) i no serveix si el compte ja està
+ * activat (amb contrasenya o Google). Les invitacions antigues (token en clar, sense caducitat) encara es reconeixen.
+ */
+async function perInvitacio(t) {
+  if (!t) return null;
+  const m = (await memberBy('invite_hash', hashToken(t))) || (await memberBy('invite_token', String(t)));
+  if (!m || !m.actiu || m.bloquejat || teCompte(m)) return null;
+  if (m.invite_expires && m.invite_expires < nowIso()) return null;
+  return m;
+}
 authRouter.get('/invite/:token', wrap(async (req, res) => {
-  const m = await memberBy('invite_token', req.params.token);
-  if (!m || !m.actiu) return res.status(404).json({ error: 'Invitació no vàlida o caducada' });
+  const m = await perInvitacio(req.params.token);
+  if (!m) return res.status(404).json({ error: 'Invitació no vàlida o caducada. Demana a la junta que te n\'enviï una de nova.' });
   res.json({ nom: m.nom, email: m.email, colla: await getSetting('nom_colla') });
 }));
 authRouter.post('/invite/:token', wrap(async (req, res) => {
-  const m = await memberBy('invite_token', req.params.token);
-  if (!m || !m.actiu) return res.status(404).json({ error: 'Invitació no vàlida o caducada' });
+  const m = await perInvitacio(req.params.token);
+  if (!m) return res.status(404).json({ error: 'Invitació no vàlida o caducada. Demana a la junta que te n\'enviï una de nova.' });
   const { password } = req.body || {};
-  if (!password || password.length < 8) return res.status(400).json({ error: 'La contrasenya ha de tenir mínim 8 caràcters' });
-  const fresh = await updateMember(m.id, { password_hash: hashPassword(password), invite_token: null });
+  const feble = contrasenyaFeble(password); if (feble) return res.status(400).json({ error: feble });
+  const fresh = await updateMember(m.id, { password_hash: await hashPassword(password), invite_token: null, invite_hash: null, invite_expires: null });
   setSessionCookie(res, signSession(fresh));
   res.json({ user: await meWithLinks(fresh) });
 }));
 
 /** Recuperació de contrasenya */
+// Màxim 3 correus de recuperació per compte cada hora (contra inundar la bústia)
+const LIMIT_FORGOT = { max: 3, minuts: 60 };
 authRouter.post('/forgot', wrap(async (req, res) => {
-  const m = await memberByEmail(req.body?.email);
-  if (m && m.actiu) {
+  const correu = String(req.body?.email || '').trim().toLowerCase();
+  const m = await memberByEmail(correu);
+  const lim = await estatLimit('forgot', correu, LIMIT_FORGOT);
+  if (m && m.actiu && !m.bloquejat && !lim.bloquejat) {
+    await comptaIntent('forgot', correu, LIMIT_FORGOT);
     const t = token();
-    await updateMember(m.id, { reset_token: t, reset_expires: new Date(Date.now() + 2 * 3600 * 1000).toISOString() });
+    await updateMember(m.id, { reset_token: null, reset_hash: hashToken(t), reset_expires: new Date(Date.now() + 2 * 3600 * 1000).toISOString() });
     const url = `${config.appUrl}/recupera/${t}`;
     const colla = await getSetting('nom_colla');
     const text = `Hola ${m.nom},\n\nHem rebut una petició per restablir la contrasenya del teu compte a l'aplicació de ${colla}. Fes clic a l'enllaç següent (vàlid durant 2 hores):\n\n${url}\n\nSi no ho has demanat tu, ignora aquest correu.`;
-    try {
-      await sendMail({ to: m.email, subject: `[${colla}] Restablir la contrasenya`, text, html: textToHtml(text, { title: 'Restablir la contrasenya', url, urlLabel: 'Nova contrasenya', ...(await mailBranding()) }) });
-    } catch (e) { console.error('[forgot]', e.message); }
+    // sense esperar l'enviament: la resposta tarda el mateix tant si el correu és d'un membre com si no
+    mailBranding().then((marca) => sendMail({ to: m.email, subject: `[${colla}] Restablir la contrasenya`, text, html: textToHtml(text, { title: 'Restablir la contrasenya', url, urlLabel: 'Nova contrasenya', ...marca }) }))
+      .catch((e) => console.error('[forgot]', e.message));
   }
   res.json({ ok: true, message: 'Si el correu existeix, hi rebràs un enllaç per restablir la contrasenya.' });
 }));
-async function byResetToken(t) { const m = await memberBy('reset_token', t); return m && m.reset_expires > nowIso() ? m : null; }
+async function byResetToken(t) { const m = t ? await memberBy('reset_hash', hashToken(t)) : null; return m && m.actiu && !m.bloquejat && m.reset_expires > nowIso() ? m : null; }
 authRouter.get('/reset/:token', wrap(async (req, res) => {
   const m = await byResetToken(req.params.token);
   if (!m) return res.status(404).json({ error: 'Enllaç no vàlid o caducat' });
@@ -155,8 +205,10 @@ authRouter.post('/reset/:token', wrap(async (req, res) => {
   const m = await byResetToken(req.params.token);
   if (!m) return res.status(404).json({ error: 'Enllaç no vàlid o caducat' });
   const { password } = req.body || {};
-  if (!password || password.length < 8) return res.status(400).json({ error: 'La contrasenya ha de tenir mínim 8 caràcters' });
-  const fresh = await updateMember(m.id, { password_hash: hashPassword(password), reset_token: null, reset_expires: null });
-  setSessionCookie(res, signSession(fresh));
+  const feble = contrasenyaFeble(password); if (feble) return res.status(400).json({ error: feble });
+  await updateMember(m.id, { password_hash: await hashPassword(password), reset_token: null, reset_hash: null, reset_expires: null });
+  // qualsevol sessió oberta abans (p. ex. d'algú que la tenia robada) deixa de valer
+  const fresh = await renovaSessions(await memberById(m.id), res);
+  await reiniciaLimit('login', m.email);
   res.json({ user: await meWithLinks(fresh) });
 }));

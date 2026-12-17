@@ -37,7 +37,7 @@ export async function mailBranding() {
  * en mode fosc (Apple Mail, Gmail) no els canviïn.
  */
 export function textToHtml(text, { title, url, urlLabel, colla, color = '#881719', logo, peu, web } = {}) {
-  const esc = (s) => String(s ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const body = esc(text).replace(/\n/g, '<br>');
   const c = /^#[0-9a-f]{6}$/i.test(color || '') ? color : '#881719';
   const nom = esc(colla || 'La colla');

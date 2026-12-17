@@ -52,3 +52,5 @@ export function nomMostrar(m) {
 export function nomComplet(m) {
   return `${m.nom} ${m.cognoms}`.trim() + (m.malnom ? ` «${m.malnom}»` : '');
 }
+/** Hash d'un token (invitació, restabliment): a la base de dades només es desa el hash, mai el token */
+export function hashToken(t) { return crypto.createHash('sha256').update(String(t || '')).digest('hex'); }

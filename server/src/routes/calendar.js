@@ -26,7 +26,7 @@ calendarRouter.post('/links/regenera', requireAuth, wrap(async (req, res) => { a
 /** Feed iCal personal: públic per token (Google Calendar / iPhone / Outlook hi accedeixen sense sessió) */
 calendarRouter.get('/:token/colla.ics', wrap(async (req, res) => {
   const m = await memberBy('cal_token', req.params.token);
-  if (!m || !m.actiu) return res.status(404).type('text/plain').send('Calendari no trobat');
+  if (!m || !m.actiu || m.bloquejat) return res.status(404).type('text/plain').send('Calendari no trobat');
   const events = await listEvents({ from: addDays(todayStr(), -60), visibleOnly: true });
   const att = new Map((await attendanceByMember(m.id)).map((r) => [r.event_id, r.resposta]));
   const posByEv = new Map();
@@ -36,6 +36,6 @@ calendarRouter.get('/:token/colla.ics', wrap(async (req, res) => {
   for (const ev of events) for (const [inst, ids] of Object.entries(ev.musics || {})) if ((ids || []).includes(m.id)) { if (!posByEv.has(ev.id)) posByEv.set(ev.id, []); posByEv.get(ev.id).push(`Músics: ${inst}`); }
   const ics = await buildCalendar(events, { extraFor: (ev) => ({ estat: att.get(ev.id), posicions: posByEv.get(ev.id) || [] }) });
   res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Cache-Control', 'private, no-cache');
   res.send(ics);
 }));

@@ -36,7 +36,15 @@ export default function MemberPage({ self }) {
   const submit = async (e) => {
     e.preventDefault(); setError('');
     try {
-      const r = isNew ? await api.post('/membres', f) : await api.put(`/membres/${id}`, f);
+      let r;
+      try { r = isNew ? await api.post('/membres', f) : await api.put(`/membres/${id}`, f); }
+      catch (er) {
+        // per canviar el propi correu cal confirmar la contrasenya
+        if (!er.data?.cal_contrasenya) throw er;
+        const contrasenya_actual = prompt('Per canviar el correu, escriu la teva contrasenya actual:');
+        if (!contrasenya_actual) return;
+        r = await api.put(`/membres/${id}`, { ...f, contrasenya_actual });
+      }
       toast('Dades desades');
       if (isNew) nav(`/membres/${r.id}`); else { await load(); setEdit(false); if (r.id === user.id) setUser({ ...user, ...r }); }
     } catch (er) { setError(er.message); }
@@ -51,6 +59,10 @@ export default function MemberPage({ self }) {
       else await api.post(`/membres/${id}/set-password`, { password: pw.password });
       toast('Contrasenya canviada'); setPw(null);
     } catch (er) { toast(er.message); }
+  };
+  const tancaTot = async () => {
+    if (!confirm('Tancar la sessió a tots els dispositius (també aquest)? Hauràs de tornar a entrar.')) return;
+    try { await api.post('/auth/logout-all'); window.location.href = '/'; } catch (er) { toast(er.message); }
   };
   const del = async () => { if (!confirm(`Eliminar definitivament ${m.nom}? Es perdrà tot el seu historial. Normalment és millor donar-lo de baixa.`)) return; await api.del(`/membres/${id}`); nav('/membres'); };
 
@@ -143,6 +155,7 @@ export default function MemberPage({ self }) {
               <Link className="btn sm secondary" to="/suggeriments">💬 Suggeriments sobre l'app</Link>
               <Link className="btn sm secondary" to="/ajuda">❓ Ajuda</Link>
               <button className="btn sm ghost" onClick={() => setPw({ current: '', password: '' })}>Canvia la contrasenya</button>
+              <button className="btn sm ghost" onClick={tancaTot} title="Si has perdut el mòbil o has entrat en un ordinador que no és teu">Tanca la sessió a tots els dispositius</button>
             </div>
           )}
           {m.id === user.id && status?.links && <div className="card"><h3 className="center">La colla a la xarxa</h3><SocialLinks links={status.links} /></div>}

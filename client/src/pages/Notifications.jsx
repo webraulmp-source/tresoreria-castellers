@@ -5,6 +5,9 @@ import { DateBox } from '../components/EventCard.jsx';
 import { useAuth } from '../App.jsx';
 import { Spinner, Alert, useLoad, Switch, Tabs, useToast } from '../components/ui.jsx';
 
+/** Només rutes internes de l'app (mai «javascript:», ni enllaços a altres webs) */
+const rutaSegura = (u) => (typeof u === 'string' && /^\/(?![/\\])[^\s]*$/.test(u) ? u : null);
+
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
   const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -65,7 +68,7 @@ export default function NotificationsPage() {
           {(inbox.data?.notificacions || []).map((n) => {
             const e = n.event; const t = e?.tipus ? (TIPUS[e.tipus] || TIPUS.altres) : null;
             return (
-              <Link key={n.id} to={n.url || (e ? `/esdeveniments/${e.id}` : '/')} className={`notif ${n.llegit ? '' : 'unread'}`}>
+              <Link key={n.id} to={rutaSegura(n.url) || (e ? `/esdeveniments/${e.id}` : '/')} className={`notif ${n.llegit ? '' : 'unread'}`}>
                 {e?.data ? <DateBox date={e.data} /> : <span className="avatar">🔔</span>}
                 <div className="body">
                   {e && (t || e.titol) && <div className="ev-line">{t && <><span className="typedot" style={{ background: t.color }} /><span className="tipus" style={{ color: t.color }}>{t.label}</span></>}{e.titol && <span>· <b>{e.titol}</b></span>}</div>}

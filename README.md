@@ -158,6 +158,7 @@ VAPID_SUBJECT=mailto:colla@el-vostre-domini.cat
 REMINDER_HOUR=19
 
 # Secrets (es demanen per pantalla i es guarden a Secret Manager; posa «-» als que no facis servir)
+# JWT_SECRET: una clau llarga i aleatòria (p. ex. el resultat d'«openssl rand -base64 48»)
 firebase functions:secrets:set JWT_SECRET
 firebase functions:secrets:set SMTP_PASS
 firebase functions:secrets:set VAPID_PRIVATE_KEY
@@ -237,6 +238,22 @@ client/src/
 client/public/            manifest PWA, service worker, icones
 firebase.json             Hosting (client/dist + rewrite /api → funció), Functions (server/), Firestore
 ```
+
+## Seguretat
+
+- **Dades**: només hi accedeix el servidor; les regles de Firestore deneguen qualsevol accés directe des del navegador.
+- **Sessions**: galeta `HttpOnly`, `SameSite=Lax` i `Secure`, de 30 dies (es renova mentre s'usa). Canviar o
+  restablir la contrasenya tanca les sessions dels altres dispositius, i des del perfil es poden tancar totes.
+  En producció l'app no deixa entrar si `JWT_SECRET` falta o és el d'exemple.
+- **Contrasenyes**: bcrypt; mínim 8 caràcters i no de les més habituals. Màxim 8 intents fallits per compte cada
+  15 minuts, i 3 correus de recuperació per hora. Els avisos de canvi de contrasenya o de correu arriben per correu.
+- **Invitacions i recuperació**: enllaços d'un sol ús, desats només com a hash; les invitacions caduquen als 7 dies i
+  no serveixen per a comptes que ja estan activats. Les dades d'un administrador només les canvia l'administració.
+- **Navegador**: Content-Security-Policy, protecció contra iframes (clickjacking), `nosniff`, HSTS i comprovació de
+  l'origen de les peticions que canvien dades (CSRF). Els enllaços dels avisos només poden ser pàgines de l'app.
+- **Dades personals**: DNI, adreça, data de naixement, contacte d'emergència i observacions mèdiques només amb el
+  permís «Veure les dades personals»; el contacte de la canalla i les mides, igual. Els tokens interns (calendari,
+  Google) no surten mai per l'API.
 
 ## Rols i permisos
 

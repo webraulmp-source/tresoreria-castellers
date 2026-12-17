@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import { config } from '../config.js';
 import { getSetting, memberById, memberByEmail, listMembers, createMember, updateMember, deleteMember, countAdmins, listEvents, attendanceByMember, pushSubsOf, vinculatsOf, canActFor, teCompte } from '../data.js';
-import { requireAuth, requirePerm, requireAdmin, canManageMembers, canSeeMembers, canSeeTronc, can, publicMember, hashPassword } from '../auth.js';
+import { requireAuth, requirePerm, requireAdmin, canManageMembers, canSeeMembers, canSeeTronc, can, publicMember, hashPassword, contrasenyaFeble, checkPassword } from '../auth.js';
 import { getRols } from '../permissions.js';
-import { token, str, bool, intOrNull, isEmail, normPhone, nomMostrar, todayStr } from '../util.js';
+import { token, str, bool, intOrNull, isEmail, normPhone, nomMostrar, todayStr, hashToken, nowIso } from '../util.js';
 import { sendMail, textToHtml, mailBranding } from '../services/mail.js';
 import { prefsOf, NOTIF_TYPES, channelStatus } from '../services/notify.js';
 
@@ -51,17 +51,28 @@ function compactMember(m, user) {
   return {
     id: m.id, nom: m.nom, cognoms: m.cognoms, malnom: m.malnom, nom_mostrar: nomMostrar(m), rol: m.rol, actiu: m.actiu,
     posicio_tronc: tecnica ? m.posicio_tronc || '' : '', posicions_pinya: tecnica ? JSON.parse(m.posicions_pinya || '[]') : [], instruments: m.instruments || [], es_canalla: m.es_canalla,
-    telefon: m.telefon, email: m.email, te_compte: teCompte(m),
+    // el contacte de la canalla (menors) només el veu qui pot veure dades personals
+    telefon: m.es_canalla ? '' : m.telefon, email: m.es_canalla ? '' : m.email, te_compte: teCompte(m),
     alcada_cm: tecnica ? m.alcada_cm ?? null : null, alcada_espatlla_cm: tecnica ? m.alcada_espatlla_cm ?? null : null, alcada_mans_cm: tecnica ? m.alcada_mans_cm ?? null : null,
   };
 }
-const fullMember = (m) => ({ ...publicMember(m), instruments: m.instruments || [], nom_mostrar: nomMostrar(m), te_compte: teCompte(m), tutors: m.tutors || (m.tutor_id ? [m.tutor_id] : []) });
+/**
+ * Fitxa completa (un mateix, o qui pot veure dades personals). Les dades del compte d'un altre (Google, preferències)
+ * no surten, i les observacions internes només les veu qui gestiona membres.
+ */
+const fullMember = (m, user) => {
+  const out = fitxa(m);
+  if (user?.id !== m.id) { delete out.google_email; delete out.notif_prefs; }
+  if (!can(user, 'gestionar_membres')) delete out.observacions;
+  return out;
+};
+const fitxa = (m) => ({ ...publicMember(m), instruments: m.instruments || [], nom_mostrar: nomMostrar(m), te_compte: teCompte(m), tutors: m.tutors || (m.tutor_id ? [m.tutor_id] : []) });
 
 membersRouter.get('/', wrap(async (req, res) => {
   let rows = await listMembers({ inactius: req.query.inactius === '1' && canManageMembers(req.user) });
   // sense permís de veure els membres: només un mateix i els comptes vinculats (per poder respondre per ells)
   if (!canSeeMembers(req.user)) { const meus = new Set([req.user.id, ...(await vinculatsOf(req.user.id)).map((v) => v.id)]); rows = rows.filter((m) => meus.has(m.id)); }
-  res.json(rows.map((m) => (can(req.user, 'veure_dades_personals') ? fullMember(m) : compactMember(m, req.user))));
+  res.json(rows.map((m) => (can(req.user, 'veure_dades_personals') ? fullMember(m, req.user) : compactMember(m, req.user))));
 }));
 
 /** Exportació CSV (junta/admin) */
@@ -81,7 +92,7 @@ membersRouter.get('/:id', wrap(async (req, res) => {
   const self = m.id === req.user.id;
   if (!self && !canSeeMembers(req.user) && !(await canActFor(req.user.id, m.id))) return res.status(403).json({ error: 'No tens permís per veure els altres membres' });
   if (!self && !can(req.user, 'veure_dades_personals')) return res.json(compactMember(m, req.user));
-  const out = { ...fullMember(m), pending_invite: !!m.invite_token };
+  const out = { ...fullMember(m, req.user), pending_invite: !teCompte(m) && !!(m.invite_hash || m.invite_token) };
   const tutorIds = [...new Set([...(m.tutors || []), ...(m.tutor_id ? [m.tutor_id] : [])])];
   out.tutors_info = (await Promise.all(tutorIds.map(memberById))).filter(Boolean).map((t) => ({ id: t.id, nom_mostrar: nomMostrar(t) }));
   out.tutor = out.tutors_info[0] || null;
@@ -109,7 +120,7 @@ membersRouter.post('/', requirePerm('gestionar_membres'), wrap(async (req, res) 
   if (!data.nom) return res.status(400).json({ error: 'El nom és obligatori' });
   if (data.email && await memberByEmail(data.email)) return res.status(400).json({ error: 'Ja hi ha un membre amb aquest correu' });
   const m = await createMember({ ...data, cal_token: token(), data_alta: data.data_alta || todayStr() });
-  res.status(201).json(fullMember(m));
+  res.status(201).json(fullMember(m, req.user));
 }));
 
 membersRouter.put('/:id', wrap(async (req, res) => {
@@ -123,13 +134,25 @@ membersRouter.put('/:id', wrap(async (req, res) => {
   const allowed = [...(self ? SELF_FIELDS : staff ? STAFF_FIELDS : []), ...(assigna ? POSICIONS_FIELDS : []), ...(req.user.rol === 'admin' && !self ? ADMIN_FIELDS : [])];
   let data;
   try { data = await sanitize(req.body || {}, allowed, req.user.rol === 'admin'); } catch (e) { return res.status(400).json({ error: e.message }); }
-  if (m.rol === 'admin' && data.rol && data.rol !== 'admin' && req.user.rol !== 'admin') return res.status(403).json({ error: 'No pots canviar el rol d\'un administrador' });
-  if (self && data.rol && data.rol !== m.rol && req.user.rol === 'admin' && (await countAdmins()) <= 1) return res.status(400).json({ error: 'Hi ha d\'haver almenys un administrador' });
-  if (data.email && data.email !== m.email) { const o = await memberByEmail(data.email); if (o && o.id !== m.id) return res.status(400).json({ error: 'Ja hi ha un membre amb aquest correu' }); }
+  const admin = req.user.rol === 'admin';
+  // Les dades d'un administrador només les canvia l'administració (la resta, com a molt, les de tècnica)
+  if (m.rol === 'admin' && !self && !admin) for (const k of Object.keys(data)) if (!POSICIONS_FIELDS.includes(k)) return res.status(403).json({ error: 'Les dades d\'un administrador només les pot canviar l\'administració' });
+  // Sense cap administrador actiu ningú podria gestionar l'app
+  const deixaAdmin = (data.rol && data.rol !== 'admin') || data.actiu === 0;
+  if (m.rol === 'admin' && deixaAdmin && (await countAdmins()) <= 1) return res.status(400).json({ error: 'Hi ha d\'haver almenys un administrador actiu' });
+  const canviCorreu = data.email !== undefined && (data.email || null) !== (m.email || null);
+  if (canviCorreu) {
+    // El correu serveix per entrar i recuperar la contrasenya: el d'un compte actiu només el canvia el mateix membre
+    // (amb la seva contrasenya) o l'administració; així ningú es pot quedar el compte d'un altre
+    if (!self && !admin && teCompte(m)) return res.status(403).json({ error: 'Aquest membre ja té compte: el correu només el pot canviar ell mateix o l\'administració' });
+    if (self && m.password_hash && !(await checkPassword(req.body?.contrasenya_actual, m.password_hash))) return res.status(400).json({ error: 'Per canviar el correu, escriu la teva contrasenya actual', cal_contrasenya: true });
+    if (data.email) { const o = await memberByEmail(data.email); if (o && o.id !== m.id) return res.status(400).json({ error: 'Ja hi ha un membre amb aquest correu' }); }
+  }
   const fresh = Object.keys(data).length ? await updateMember(m.id, data) : m;
   const canviats = Object.keys(data).filter((k) => JSON.stringify(data[k]) !== JSON.stringify(m[k]));
   res.locals.audit = { accio: self ? 'Ha editat el seu perfil' : 'Ha editat un membre', detall: canviats.join(', '), target_id: self ? '' : m.id };
-  res.json(fullMember(fresh));
+  if (canviCorreu && isEmail(m.email) && teCompte(m)) avisaCorreuCanviat(m, fresh.email);
+  res.json(self || can(req.user, 'veure_dades_personals') ? fullMember(fresh, req.user) : compactMember(fresh, req.user));
 }));
 
 membersRouter.delete('/:id', requireAdmin, wrap(async (req, res) => {
@@ -143,8 +166,12 @@ membersRouter.post('/:id/invite', requirePerm('gestionar_membres'), wrap(async (
   const m = await memberById(req.params.id);
   if (!m) return res.status(404).json({ error: 'Membre no trobat' });
   if (!isEmail(m.email)) return res.status(400).json({ error: 'Aquest membre no té un correu electrònic vàlid' });
-  const t = m.invite_token || token();
-  await updateMember(m.id, { invite_token: t });
+  // Només per activar un compte nou: qui ja en té entra amb la seva contrasenya, amb Google o amb «He oblidat la contrasenya»
+  if (teCompte(m)) return res.status(400).json({ error: 'Aquest membre ja té compte. Si no pot entrar, que faci servir «He oblidat la contrasenya».' });
+  if (m.rol === 'admin' && req.user.rol !== 'admin') return res.status(403).json({ error: 'Només l\'administració pot convidar un administrador' });
+  // Token nou a cada enviament (les invitacions anteriors deixen de valer), desat només com a hash i vàlid 7 dies
+  const t = token();
+  await updateMember(m.id, { invite_token: null, invite_hash: hashToken(t), invite_expires: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString() });
   const url = `${config.appUrl}/invitacio/${t}`;
   const colla = await getSetting('nom_colla');
   const text = `Hola ${m.nom},\n\n${req.user.nom} t'ha convidat a l'aplicació de ${colla}. Amb ella podràs veure el calendari d'assaigs i actuacions, confirmar si vens, consultar la teva posició a la pinya i mantenir les teves dades de contacte al dia.\n\nPer crear el teu compte, obre aquest enllaç i tria una contrasenya:\n\n${url}`;
@@ -153,15 +180,18 @@ membersRouter.post('/:id/invite', requirePerm('gestionar_membres'), wrap(async (
     const r = await sendMail({ to: m.email, subject: `[${colla}] Invitació a l'aplicació de la colla`, text, html: textToHtml(text, { title: 'Benvingut/da a l\'app de la colla', url, urlLabel: 'Crea el meu compte', ...(await mailBranding()) }) });
     simulated = !!r?.simulated;
   } catch (e) { return res.status(500).json({ error: `No s'ha pogut enviar el correu: ${e.message}`, url }); }
-  res.json({ ok: true, url, simulated });
+  // l'enllaç només es mostra quan no s'ha pogut enviar per correu (per passar-l'hi per un altre canal)
+  res.json({ ok: true, simulated, ...(simulated ? { url } : {}) });
 }));
 
 /** Un administrador pot fixar una contrasenya temporal */
 membersRouter.post('/:id/set-password', requireAdmin, wrap(async (req, res) => {
   const { password } = req.body || {};
-  if (!password || password.length < 8) return res.status(400).json({ error: 'Mínim 8 caràcters' });
-  if (!(await memberById(req.params.id))) return res.status(404).json({ error: 'Membre no trobat' });
-  await updateMember(req.params.id, { password_hash: hashPassword(password), invite_token: null });
+  const feble = contrasenyaFeble(password); if (feble) return res.status(400).json({ error: feble });
+  const m = await memberById(req.params.id);
+  if (!m) return res.status(404).json({ error: 'Membre no trobat' });
+  // contrasenya temporal: les sessions que tingués obertes es tanquen
+  await updateMember(m.id, { password_hash: await hashPassword(password), invite_token: null, invite_hash: null, invite_expires: null, reset_hash: null, reset_expires: null, session_ver: (m.session_ver || 0) + 1 });
   res.json({ ok: true });
 }));
 
@@ -186,3 +216,10 @@ membersRouter.put('/:id/notificacions', wrap(async (req, res) => {
   await updateMember(m.id, { notif_prefs: JSON.stringify(prefs) });
   res.json({ prefs });
 }));
+
+/** Avisa l'adreça antiga quan canvia el correu d'un compte (per si no ho ha fet la persona) */
+async function avisaCorreuCanviat(m, nou) {
+  const colla = await getSetting('nom_colla');
+  const text = `Hola ${m.nom},\n\nEl correu del teu compte a l'app de ${colla} s'ha canviat a ${nou || '(cap)'}.\n\nSi no has estat tu, avisa de seguida l'administració de la colla.`;
+  sendMail({ to: m.email, subject: `[${colla}] Ha canviat el correu del teu compte`, text, html: textToHtml(text, { title: 'Ha canviat el correu del teu compte', ...(await mailBranding()) }) }).catch((e) => console.error('[avís correu]', e.message));
+}

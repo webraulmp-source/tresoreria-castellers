@@ -45,4 +45,11 @@ export const config = {
 
 /** El Firebase CLI executa el codi en local per descobrir les funcions, sense els secrets: allà no cal avisar */
 export const esAnalisiFirebase = () => !!process.env.FUNCTIONS_CONTROL_API;
-if (!process.env.JWT_SECRET && !esAnalisiFirebase()) console.warn('⚠ JWT_SECRET no definit: defineix-lo al .env abans de posar l\'app en producció.');
+/** En producció (Docker amb NODE_ENV=production o Cloud Functions) no s'accepta una clau de sessió buida o d'exemple */
+export const enProduccio = () => config.isProd || !!process.env.K_SERVICE;
+const CLAUS_EXEMPLE = new Set(['', 'dev-secret-canvia-me', 'canvia-aquesta-clau-secreta', 'test', 'secret', 'changeme']);
+export const jwtInsegur = () => CLAUS_EXEMPLE.has(process.env.JWT_SECRET || '');
+if (!esAnalisiFirebase()) {
+  if (jwtInsegur()) console.warn('⚠ JWT_SECRET no definit o d\'exemple: en producció no es podrà entrar fins que el defineixis (mínim 32 caràcters aleatoris).');
+  else if (String(process.env.JWT_SECRET).length < 32) console.warn('⚠ JWT_SECRET és curt: fes-ne servir un de 32 caràcters o més (p. ex. «openssl rand -base64 48»).');
+}

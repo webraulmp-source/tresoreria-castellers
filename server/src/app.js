@@ -25,7 +25,28 @@ export const init = () => (ready ||= ensureBuiltinTemplates());
 export const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
-app.use(express.json({ limit: '2mb' }));
+// Capçaleres de seguretat (les mateixes que firebase.json per al hosting; aquí, per a Docker o servidor propi)
+const CSP = "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/ https://maps.google.com https://www.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if (req.path.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store'); // dades personals: que no es desin en cap memòria cau
+  else { res.setHeader('Content-Security-Policy', CSP); res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()'); res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups'); }
+  next();
+});
+// Protecció CSRF: les peticions que canvien dades han de venir de la mateixa web (els navegadors sempre envien Origin)
+const ORIGEN_APP = new URL(config.appUrl).origin;
+app.use((req, res, next) => {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || !req.path.startsWith('/api/')) return next();
+  const origin = req.headers.origin;
+  if (!origin) return next(); // clients que no són navegadors (proves, eines)
+  const propis = new Set([ORIGEN_APP, `${req.protocol}://${req.get('host')}`]);
+  const fwd = req.get('x-forwarded-host'); if (fwd) propis.add(`https://${fwd.split(',')[0].trim()}`);
+  if (propis.has(origin)) return next();
+  return res.status(403).json({ error: 'Petició no permesa des d\'una altra web' });
+});
+app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
 app.use((req, res, next) => { init().then(() => next(), next); });
 app.use(attachUser);

@@ -1,4 +1,4 @@
-import { listEvents, attendanceByEvent, reminderSent, markReminder, activeMemberIds } from '../data.js';
+import { listEvents, attendanceByEvent, reminderSent, markReminder, activeMemberIds, store } from '../data.js';
 import { config } from '../config.js';
 import { notify } from './notify.js';
 import { todayStr, addDays, fmtDataLlarga } from '../util.js';
@@ -20,6 +20,8 @@ export async function runReminders(now = new Date()) {
   if (!(await already('neteja_auditoria', avui))) {
     await mark('neteja_auditoria', avui);
     const n = await netejaAuditoria(13, now);
+    // comptadors d'intents ja caducats
+    for (const r of await store.query('limits', { where: [['fins', '<', Date.now()]] })) await store.delete('limits', r.id);
     if (n) sent.push({ kind: 'neteja_auditoria', n });
   }
 

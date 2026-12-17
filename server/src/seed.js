@@ -35,7 +35,7 @@ const MEMBRES = [
 const ids = [];
 for (const m of MEMBRES) {
   // Aproximació: espatlla ≈ 82 % de l'alçada, mans alçades ≈ 125 %
-  const r = await createMember({ nom: m.nom, cognoms: m.cognoms, malnom: m.malnom, email: m.email, telefon: '', password_hash: hashPassword(ADMIN_PW), rol: m.rol, posicio_tronc: m.posicio_tronc, posicions_pinya: JSON.stringify(m.pinya), es_canalla: m.canalla || 0, alcada_cm: m.alcada, alcada_espatlla_cm: Math.round(m.alcada * 0.82), alcada_mans_cm: Math.round(m.alcada * 1.25), cal_token: token(), data_alta: todayStr() });
+  const r = await createMember({ nom: m.nom, cognoms: m.cognoms, malnom: m.malnom, email: m.email, telefon: '', password_hash: await hashPassword(ADMIN_PW), rol: m.rol, posicio_tronc: m.posicio_tronc, posicions_pinya: JSON.stringify(m.pinya), es_canalla: m.canalla || 0, alcada_cm: m.alcada, alcada_espatlla_cm: Math.round(m.alcada * 0.82), alcada_mans_cm: Math.round(m.alcada * 1.25), cal_token: token(), data_alta: todayStr() });
   ids.push(r.id);
 }
 // Calendari 2026 (del full de tresoreria)
