@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { store, getSetting, setSetting, memberByEmail, createMember } from '../data.js';
-import { requireAuth, requirePerm } from '../auth.js';
+import { requireAuth, requirePerm, can } from '../auth.js';
 import { membresAmbPermis } from '../permissions.js';
 import { estatLimit, comptaIntent } from '../services/limits.js';
 import { notify } from '../services/notify.js';
@@ -72,7 +72,9 @@ sollicitudsRouter.post('/formulari', wrap(async (req, res) => {
 sollicitudsRouter.use(requireAuth, requirePerm('gestionar_membres'));
 sollicitudsRouter.get('/', wrap(async (req, res) => {
   const rows = (await store.query(COL)).sort((a, b) => ((a.estat === 'pendent') === (b.estat === 'pendent') ? b.created_at.localeCompare(a.created_at) : a.estat === 'pendent' ? -1 : 1));
-  res.json({ oberta: await oberta(), sollicituds: rows });
+  // sense el permís de dades personals no es mostra la data de naixement ni el contacte dels menors
+  const dades = can(req.user, 'veure_dades_personals');
+  res.json({ oberta: await oberta(), sollicituds: dades ? rows : rows.map(({ data_naixement, ...r }) => (r.menor ? { ...r, email: '', telefon: '', tutor_telefon: '' } : r)) });
 }));
 /** Obrir o tancar el formulari públic */
 sollicitudsRouter.put('/config', wrap(async (req, res) => {
