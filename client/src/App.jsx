@@ -32,6 +32,12 @@ const PatrocinadorsPage = lazy(() => import('./pages/Patrocinadors.jsx'));
 const AjudaPage = lazy(() => import('./pages/Ajuda.jsx'));
 const GrupsPage = lazy(() => import('./pages/Grups.jsx'));
 const TroncsPage = lazy(() => import('./pages/Troncs.jsx'));
+const EnquestesPage = lazy(() => import('./pages/Enquestes.jsx'));
+const AutoritzacionsPage = lazy(() => import('./pages/Autoritzacions.jsx'));
+const AssegurancaPage = lazy(() => import('./pages/Asseguranca.jsx'));
+const MaterialPage = lazy(() => import('./pages/Material.jsx'));
+const SollicitudsPage = lazy(() => import('./pages/Sollicituds.jsx'));
+const InscripcioPage = lazy(() => import('./pages/Inscripcio.jsx'));
 
 const AuthCtx = createContext(null);
 export const useAuth = () => useContext(AuthCtx);
@@ -94,6 +100,7 @@ export default function App() {
           <Route path="/invitacio/:token" element={<InvitePage />} />
           <Route path="/recupera/:token" element={<ResetPage />} />
           <Route path="/recupera" element={<ForgotPage />} />
+          <Route path="/inscripcio" element={<Suspense fallback={<Spinner />}><InscripcioPage /></Suspense>} />
           {status.needsSetup && !user && <Route path="*" element={<SetupPage />} />}
           {!user && <Route path="*" element={<LoginPage />} />}
           {user && (
@@ -124,6 +131,12 @@ export default function App() {
               <Route path="/castells-oficials" element={<Navigate to="/castells-objectiu" replace />} />
               <Route path="/grups" element={<GrupsPage />} />
               <Route path="/troncs" element={<TroncsPage />} />
+              <Route path="/enquestes" element={<EnquestesPage />} />
+              <Route path="/enquestes/:id" element={<EnquestesPage />} />
+              <Route path="/autoritzacions" element={<AutoritzacionsPage />} />
+              <Route path="/llistat-asseguranca" element={<AssegurancaPage />} />
+              <Route path="/material" element={<MaterialPage />} />
+              <Route path="/sollicituds" element={<SollicitudsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           )}
@@ -142,6 +155,7 @@ function menuSeccions(user) {
       ['/notificacions', 'Notificacions', Icons.bell],
       ...(canSeeMembers(user) ? [['/membres', 'Membres', Icons.people]] : []),
       ['/perfil', 'El meu perfil', Icons.user],
+      ['/enquestes', 'Enquestes', Icons.enquesta],
       ['/suggeriments', 'Suggeriments', Icons.chat],
       ['/ajuda', 'Ajuda', Icons.help],
     ]],
@@ -149,6 +163,9 @@ function menuSeccions(user) {
       ...(canSeeStats(user) ? [['/analitica', 'Analítica', Icons.chart]] : []),
       ...(canSend(user) ? [['/missatge', 'Enviar missatge', Icons.send], ['/grups', 'Grups d\'avisos', Icons.people]] : []),
       ...(can(user, 'gestionar_patrocinadors') ? [['/patrocinadors', 'Patrocinadors', Icons.star]] : []),
+      ...(canManageMembers(user) ? [['/sollicituds', 'Sol·licituds d\'alta', Icons.altaMembre], ['/autoritzacions', 'Autoritzacions', Icons.document]] : []),
+      ...(canManageMembers(user) && can(user, 'veure_dades_personals') ? [['/llistat-asseguranca', 'Llistat d\'assegurança', Icons.escut]] : []),
+      ...(can(user, 'gestionar_material') ? [['/material', 'Material', Icons.caixa]] : []),
     ]],
     ['Tècnica', [
       ...(canManagePinyes(user) ? [['/troncs', 'Catàleg de troncs', Icons.pinya], ['/plantilles', 'Plantilles', Icons.plantilla], ['/castells-objectiu', 'Castells objectiu', Icons.objectiu]] : []),

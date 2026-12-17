@@ -25,6 +25,10 @@ correu electrònic, notificacions push o WhatsApp.
   que inclou la resposta d'assistència i la posició a la pinya de cada activitat).
 - **Notificacions** a la safata de l'app i, segons les preferències de cadascú, per correu, push o WhatsApp.
 - S'instal·la al mòbil com una app (Android i iPhone).
+- **Enquestes i votacions**: cada membre vota (un sol vot, que pot canviar fins que tanca) les enquestes de la
+  colla o del seu grup; les anònimes no guarden qui ha votat què. Les pendents surten a l'inici.
+- **Autoritzacions**: drets d'imatge, autorització per a menors, protecció de dades… s'accepten des de l'app (la
+  canalla, els seus tutors) i queda registrat qui, per a qui, quan i quina versió.
 
 **Per a la tècnica**
 - **Editor de plantilles**: 22 plantilles de sèrie (gamma de 4 a 9, amb agulla, folre i manilles) dibuixades per
@@ -90,6 +94,17 @@ correu electrònic, notificacions push o WhatsApp.
 - **Ajuda** dins l'app: manual per als castellers (instal·lació al mòbil, avisos, assistència, pinyes, àpats, perfil, calendari).
 - **Suggeriments sobre l'app**: qualsevol membre envia propostes, errors o comentaris; arriben a tots els
   administradors (safata, correu, push…), que els gestionen i hi poden respondre.
+- **Formulari d'inscripció públic** (`/inscripcio`, sense compte): qui vol entrar a la colla hi deixa les seves
+  dades (amb límit d'enviaments i protecció contra robots); la junta rep un avís, aprova la sol·licitud (es crea el
+  membre i, si vol, se li envia la invitació) o la rebutja, i pot tancar el formulari.
+- **Autoritzacions i consentiments**: la junta defineix els documents (amb exemples de drets d'imatge, menors i
+  RGPD), veu qui els ha acceptat i qui no, i envia recordatoris. Si canvia el text, cal tornar-los a acceptar.
+- **Llistat per a l'assegurança o la federació**: membres actius amb DNI, data de naixement, edat, contacte i data
+  d'alta, en pantalla i en CSV, opcionalment només els que han vingut a alguna activitat de la temporada.
+- **Inventari de material** (camises, faixes, mocadors…): estoc per article i talla, préstecs a cada membre (des de
+  quan i quan l'ha tornat), material de cada membre a la seva fitxa i camises que falten segons la talla de cadascú.
+- **Enquestes**: qui envia missatges en crea per a tota la colla o un grup d'avisos (una o diverses respostes,
+  anònimes o no, data de tancament), en veu els resultats en directe i recorda-ho a qui no ha votat.
 
 ## Tecnologia
 

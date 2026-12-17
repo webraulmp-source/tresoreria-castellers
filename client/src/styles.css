@@ -495,3 +495,32 @@ label.chip { cursor: pointer; user-select: none; }
 @keyframes panellIn { from { transform: translateY(100%); } to { transform: translateY(0); } }
 @keyframes fonsIn { from { opacity: 0; } to { opacity: 1; } }
 @media (min-width: 900px) { .panell-fons { display: none; } }
+
+/* ── Junta: autoritzacions, enquestes, material, inscripció pública i llistat per a l'assegurança ── */
+.pre-wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+.nowrap { white-space: nowrap; }
+.text-bad { color: var(--bad); }
+.input-simple { padding: .5rem .6rem; border: 1px solid var(--line); border-radius: 10px; background: var(--input); min-width: 0; }
+.avis-autoritzacions { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: 0; }
+.autoritzacio { border: 1px solid var(--line); border-radius: 12px; padding: .75rem; display: flex; flex-direction: column; gap: .6rem; }
+.autoritzacio-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow-y: auto; background: var(--soft); border-radius: 8px; padding: .6rem .7rem; font-size: .9rem; line-height: 1.5; }
+.autoritzacio-fila .bar > div { background: var(--ok); }
+.enquestes-pendents .list-item { gap: .5rem; }
+.enquesta-item.sel { background: var(--primary-soft); border-radius: 10px; padding-left: .5rem; padding-right: .5rem; }
+.enquesta-detall h2 { overflow-wrap: anywhere; }
+.opcio-vot { display: flex; align-items: center; gap: .6rem; padding: .65rem .75rem; border: 1px solid var(--line); border-radius: 10px; background: var(--input); cursor: pointer; }
+.opcio-vot.sel { border-color: var(--primary); background: var(--primary-soft); font-weight: 600; }
+.opcio-vot input { width: 20px; height: 20px; accent-color: var(--primary); flex-shrink: 0; }
+.enllac-public code { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: .4rem .6rem; font-size: .85rem; overflow-wrap: anywhere; min-width: 0; }
+.sollicitud-dades { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .5rem; }
+.sollicitud-dades > div { overflow-wrap: anywhere; }
+.sollicitud-comentari { background: var(--soft); border-radius: 8px; padding: .5rem .7rem; margin: .5rem 0 0; }
+.llistat-asseguranca td { white-space: nowrap; }
+.llistat-asseguranca td:first-child { white-space: normal; min-width: 9rem; }
+.login-card.inscripcio-card { max-width: 520px; }
+.login-wrap .inscripcio-card .logo { max-width: 200px; }
+.parany { position: absolute; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }
+@media (max-width: 480px) { .login-card.inscripcio-card .grid2 { grid-template-columns: minmax(0, 1fr); gap: 0; } .login-card.inscripcio-card { padding: 1.25rem 1rem; } }
+.material-disp { min-width: 4.2rem; line-height: 1.1; }
+.material-disp b { font-size: 1.15rem; }
+.tbl th.right, .tbl td.right { text-align: right; }

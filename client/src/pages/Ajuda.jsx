@@ -11,6 +11,8 @@ const SECCIONS = [
   ['pinya', 'La teva posició'],
   ['apats', 'Dinars i autocar'],
   ['perfil', 'El meu perfil'],
+  ['autoritzacions', 'Autoritzacions'],
+  ['enquestes', 'Enquestes'],
   ['calendari', 'Calendari al mòbil'],
   ['problemes', 'Problemes habituals'],
 ];
@@ -117,12 +119,42 @@ export default function AjudaPage() {
         <ul>
           <li><b>Les meves dades</b>: nom, malnom, telèfon, correu, naixement, DNI, adreça, contacte d'emergència, observacions mèdiques i talla de camisa. El telèfon i el contacte d'emergència són importants a les actuacions.</li>
           <li><b>Dades de la tècnica</b>: posició habitual, mides i instruments. Les posa la tècnica; si alguna no és correcta, digues-l'hi.</li>
+          <li><b>Autoritzacions</b>: les que has acceptat i les pendents.</li>
+          <li><b>El material que tinc de la colla</b>: la camisa, la faixa o el mocador que t'han deixat (la talla de camisa de les teves dades serveix perquè la junta sàpiga quantes en calen).</li>
           <li><b>Els meus grups d'avisos</b>: els grups on t'han inclòs. Si no hi vols ser, prem <b>Surt</b>.</li>
           <li><b>Aparença</b>: clar, fosc o segons el mòbil.</li>
           <li><b>Canvia la contrasenya</b> quan vulguis.</li>
         </ul>
         <p className="small muted">Les dades personals només les veuen la junta i la tècnica.</p>
         <Link className="btn sm secondary" to="/perfil">Obre el meu perfil</Link>
+      </section>
+
+      <section className="card" id="autoritzacions">
+        <h3>Autoritzacions (drets d'imatge, menors, protecció de dades)</h3>
+        <p>La junta pot demanar-te que acceptis alguns documents des de l'app. Quan en tens de pendents, surt un avís groc a <b>Inici</b>.</p>
+        <ol>
+          <li>Prem <b>Revisa-les</b> a l'avís de l'inici (o, al teu <b>Perfil</b>, <b>Llegeix i accepta</b>).</li>
+          <li>Llegeix el text i prem <b>He llegit i ho accepto</b>.</li>
+          <li>Si ets el pare, la mare o el tutor/a d'algú de la <b>canalla</b>, també hi surten els seus documents amb el seu nom: prem <b>Ho accepto com a tutor/a</b>. La canalla no els accepta ella mateixa.</li>
+        </ol>
+        <p>Queda registrat qui ho ha acceptat, per a qui i quan. Al teu perfil hi ha la llista del que ja has acceptat. Si la junta canvia el text d'un document, te'l tornarà a demanar.</p>
+        <p className="small muted">Si vols retirar una autorització, parla amb la junta.</p>
+      </section>
+
+      <section className="card" id="enquestes">
+        <h3>Enquestes i votacions</h3>
+        <p>La junta o la tècnica de vegades pregunten l'opinió de la colla (on fem el sopar, quins dies us va bé…). Rebràs un avís i a l'<b>Inici</b> surt la targeta <b>Enquestes per respondre</b>.</p>
+        <ol>
+          <li>Obre l'enquesta (també des de <b>Enquestes</b> al menú; al mòbil, a <b>Més</b>).</li>
+          <li>Tria la teva opció (o diverses, si ho permet) i prem <b>Vota</b>.</li>
+          <li>Fins que tanqui pots canviar el vot: tria una altra opció i prem <b>Canvia el vot</b>.</li>
+        </ol>
+        <ul>
+          <li>Cada persona té <b>un sol vot</b>.</li>
+          <li>Si l'enquesta és <b>anònima</b>, ningú (ni qui l'ha creat) no pot saber què has votat. Si no ho és, qui l'ha creat veu què vota cadascú.</li>
+          <li>Els resultats es veuen després de votar o quan l'enquesta tanca, segons com l'hagin configurat.</li>
+        </ul>
+        <Link className="btn sm secondary" to="/enquestes">Obre les enquestes</Link>
       </section>
 
       <section className="card" id="calendari">

@@ -4,6 +4,7 @@ import { api, todayStr } from '../api.js';
 import { useAuth, isStaff, canSeeStats, canManageEvents, canManageMembers, canSend } from '../App.jsx';
 import { Spinner, Alert, useLoad } from '../components/ui.jsx';
 import EventCard from '../components/EventCard.jsx';
+import { AvisAutoritzacions, EnquestesPendents } from '../components/Junta.jsx';
 
 export default function Dashboard() {
   const { user, status } = useAuth();
@@ -27,6 +28,7 @@ export default function Dashboard() {
         <p className="muted">{status.colla} · temporada {d?.temporada || status.temporada || new Date().getFullYear()}</p>
       </div>
       <Alert type="error">{ev.error}</Alert>
+      <AvisAutoritzacions />
       {!status.channels?.push && user.rol === 'admin' && <Alert type="warn">Les notificacions push no estan configurades. Ves a <Link to="/configuracio">Configuració</Link> per veure com activar-les.</Alert>}
       <div className="dash">
       <div className="stack">
@@ -37,6 +39,8 @@ export default function Dashboard() {
           <EventCard ev={list[0]} onChange={update} />
         </div>
       )}
+
+      <EnquestesPendents />
 
       {pendents.length > 0 && (
         <div>
