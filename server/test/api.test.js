@@ -632,3 +632,39 @@ test('WhatsApp per plantilla: paràmetres sense salts de línia', async () => {
     assert.equal(p1, 'Demà assaig'); assert.ok(!/[\n\t]/.test(p2)); assert.ok(p2.includes('Local de la colla') && p2.includes('https://app/esdeveniments/1'));
   } finally { globalThis.fetch = realFetch; Object.assign(config.whatsapp, abans); }
 });
+
+test('catàleg de troncs: crear, col·locar, duplicar i importar a una prova', async () => {
+  const t = await call('POST', '/api/troncs', { castell: '4d6', nom: '4d6 titular', grup: 'Titulars' });
+  assert.equal(t.status, 201); assert.equal(t.body.castell, '4d6');
+  assert.ok(t.body.posicions.every((p) => ['baixos', 'tronc'].includes(p.grup)), 'només baixos i tronc');
+  assert.equal(t.body.posicions.length, 12); // 4 rengles × 3 pisos (baix, segon, terç)
+  assert.equal((await call('POST', '/api/troncs', { castell: 'castell raro' })).status, 400);
+  const seg1 = t.body.posicions.find((p) => p.nom === 'Segon 1'), baix2 = t.body.posicions.find((p) => p.nom === 'Baix 2');
+  const upd = await call('PUT', `/api/troncs/${t.body.id}`, { posicions: [{ id: seg1.id, member_id: martaId }, { id: baix2.id, member_id: pauId }], falques: { 1: [2, 4], 2: ['x'] } });
+  assert.equal(upd.status, 200); assert.deepEqual(upd.body.falques, { 1: [2, 4] });
+  assert.equal((await call('PUT', `/api/troncs/${t.body.id}`, { posicions: [{ id: baix2.id, member_id: martaId }] })).status, 400); // dues vegades al mateix tronc
+  const dup = await call('POST', '/api/troncs', { copia_de: t.body.id });
+  assert.equal(dup.status, 201); assert.equal(dup.body.posicions.filter((p) => p.member_id).length, 2); assert.notEqual(dup.body.posicions[0].id, t.body.posicions[0].id);
+  // importa a una prova nova d'una activitat
+  const ev = await call('POST', '/api/esdeveniments', { titol: 'Assaig amb tronc', tipus: 'assaig', data: '2031-04-04' });
+  const imp = await call('POST', `/api/troncs/${t.body.id}/importa`, { event_id: ev.body.id, crear: true, hora: '20:30' });
+  assert.equal(imp.status, 200); assert.equal(imp.body.copiats, 2);
+  const c = (await call('GET', `/api/esdeveniments/${ev.body.id}/castells`)).body.find((x) => x.id === imp.body.castell_id);
+  assert.equal(c.nom, '4d6'); assert.equal(c.posicions.find((p) => p.nom === 'Segon 1').member_id, martaId); assert.equal(c.posicions.find((p) => p.nom === 'Baix 2').member_id, pauId);
+  // a una prova existent, només a les lliures
+  await call('PUT', `/api/esdeveniments/${ev.body.id}/castells/${c.id}/posicions`, { assignacions: [{ position_id: c.posicions.find((p) => p.nom === 'Segon 1').id, member_id: null }, { position_id: c.posicions.find((p) => p.nom === 'Baix 2').id, member_id: martaId }] });
+  const imp2 = await call('POST', `/api/troncs/${t.body.id}/importa`, { event_id: ev.body.id, castell_id: c.id, nomes_lliures: true });
+  assert.equal(imp2.body.copiats, 1); // en Pau no entra al Baix 2 (ocupat); la Marta passa de Baix 2 a Segon 1
+  const c2 = (await call('GET', `/api/esdeveniments/${ev.body.id}/castells`)).body.find((x) => x.id === c.id);
+  assert.equal(c2.posicions.find((p) => p.nom === 'Segon 1').member_id, martaId); assert.equal(c2.posicions.filter((p) => p.member_id === martaId).length, 1);
+  // ordre i eliminar
+  assert.equal((await call('PUT', '/api/troncs/ordre', { ids: [dup.body.id, t.body.id] })).status, 200);
+  assert.equal((await call('GET', '/api/troncs')).body[0].id, dup.body.id);
+  await call('DELETE', `/api/troncs/${dup.body.id}`);
+  assert.ok(!(await call('GET', '/api/troncs')).body.some((x) => x.id === dup.body.id));
+  // sense permís de pinyes no s'hi accedeix
+  const adminCookie = cookie; cookie = '';
+  await call('POST', '/api/auth/login', { email: 'pau@test.cat', password: 'contrasenya1' });
+  assert.equal((await call('GET', '/api/troncs')).status, 403);
+  cookie = adminCookie;
+});

@@ -38,6 +38,9 @@ correu electrònic, notificacions push o WhatsApp.
   d'un altre castell; zoom i pantalla completa.
 - **Editor de plantilles**: alinear, distribuir i posar en recta, girar un grup, aplicar una rengla a totes les
   altres (girada al seu lloc), graella magnètica i zoom.
+- **Catàleg de troncs** (tècnica): tauler a pantalla completa amb tots els troncs que es poden portar a plaça, sense
+  lligar-los a cap activitat: cerca per tronc o persona, grups, arrossegar gent, falques, desfer, i importar cada tronc
+  a la prova que es vulgui (o copiar-lo des de la pinya d'una prova).
 - **Pissarra ordenable**: les proves es reordenen arrossegant (o amb fletxes al mòbil), cada prova té una durada
   estimada i, amb «Hores en cadena», l'hora de cada prova surt de l'anterior més la seva durada.
 - **Pinyes en esborrany**: cada pinya d'una activitat només la veu la tècnica fins que la publica; en publicar-la

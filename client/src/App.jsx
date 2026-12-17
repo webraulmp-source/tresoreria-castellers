@@ -30,6 +30,7 @@ const SuggerimentsPage = lazy(() => import('./pages/Suggeriments.jsx'));
 const PatrocinadorsPage = lazy(() => import('./pages/Patrocinadors.jsx'));
 const AjudaPage = lazy(() => import('./pages/Ajuda.jsx'));
 const GrupsPage = lazy(() => import('./pages/Grups.jsx'));
+const TroncsPage = lazy(() => import('./pages/Troncs.jsx'));
 
 const AuthCtx = createContext(null);
 export const useAuth = () => useContext(AuthCtx);
@@ -119,6 +120,7 @@ export default function App() {
               <Route path="/ajuda" element={<AjudaPage />} />
               <Route path="/castells-oficials" element={<Navigate to="/castells-objectiu" replace />} />
               <Route path="/grups" element={<GrupsPage />} />
+              <Route path="/troncs" element={<TroncsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           )}
@@ -159,7 +161,7 @@ function Layout() {
       ...(can(user, 'gestionar_patrocinadors') ? [['/patrocinadors', 'Patrocinadors', Icons.star]] : []),
     ]],
     ['Tècnica', [
-      ...(canManagePinyes(user) ? [['/plantilles', 'Plantilles', Icons.pinya], ['/castells-objectiu', 'Castells objectiu', Icons.pinya]] : []),
+      ...(canManagePinyes(user) ? [['/troncs', 'Catàleg de troncs', Icons.pinya], ['/plantilles', 'Plantilles', Icons.pinya], ['/castells-objectiu', 'Castells objectiu', Icons.pinya]] : []),
     ]],
     ['Administració', [
       ...(user.rol === 'admin' ? [['/configuracio', 'Configuració', Icons.settings]] : []),

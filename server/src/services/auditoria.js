@@ -28,6 +28,8 @@ const GENERIQUES = [
   ['PUT', /^\/esdeveniments\/[^/]+\/castells\/[^/]+\/posicions$/, 'Ha canviat posicions d\'un castell'],
   ['POST', /^\/esdeveniments\/[^/]+\/castells\/[^/]+\/notificar$/, 'Ha avisat tothom de la seva posició'],
   ['POST', /^\/esdeveniments\/[^/]+\/inscripcio$/, 'S\'ha apuntat a l\'àpat o l\'autocar'],
+  ['PUT', /^\/troncs\/ordre$/, 'Ha reordenat el catàleg de troncs'],
+  ['PUT', /^\/troncs\/[^/]+$/, 'Ha editat un tronc del catàleg'],
   ['POST', /^\/patrocinadors$/, 'Ha afegit un patrocinador'],
   ['PUT', /^\/patrocinadors\/[^/]+$/, 'Ha editat un patrocinador'],
   ['DELETE', /^\/patrocinadors\/[^/]+$/, 'Ha eliminat un patrocinador'],

@@ -301,6 +301,40 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .tronc-tbl .cell.drop { outline: 2px dashed var(--primary); }
 .tronc-tbl .cell.marcat { box-shadow: inset 0 0 0 2px #ffb300; }
 .tronc-tbl .cell[draggable="true"] { cursor: grab; }
+/* Catàleg de troncs: tauler */
+.troncs-tauler { display: flex; flex-direction: column; gap: .6rem; }
+.troncs-tauler.pantalla-completa { position: fixed; inset: 0; z-index: 45; background: var(--bg); overflow: auto; padding: calc(env(safe-area-inset-top) + .6rem) .75rem calc(env(safe-area-inset-bottom) + .75rem); }
+.troncs-barra { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; position: sticky; top: 0; z-index: 6; background: var(--bg); padding: .35rem 0; }
+.troncs-barra .cerca { flex: 1; min-width: 200px; max-width: 360px; padding: .45rem .6rem; border: 1px solid var(--line); border-radius: 10px; background: var(--input); color: var(--text); }
+.troncs-cos { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; align-items: start; }
+@media (min-width: 900px) { .troncs-cos.amb-panell { grid-template-columns: minmax(0, 1fr) 220px; } .troncs-panell { position: sticky; top: 3.5rem; } }
+.troncs-graella { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: .6rem; align-items: start; }
+.tronc-card { padding: .5rem .55rem; margin: 0 !important; }
+.tronc-card.drop { outline: 2px dashed var(--primary); }
+.tronc-cap { display: flex; align-items: center; gap: .35rem; cursor: grab; }
+.tronc-cap .grip { color: var(--muted); letter-spacing: -2px; user-select: none; }
+.tronc-nom { flex: 1; min-width: 0; font-weight: 800; font-size: 1rem; border: 1px solid transparent; border-radius: 6px; padding: .1rem .3rem; background: transparent; color: var(--primary); }
+.tronc-nom:hover, .tronc-nom:focus { border-color: var(--line); background: var(--input); }
+.tronc-accions { display: flex; align-items: center; gap: .2rem; margin: .15rem 0 .25rem; }
+.tronc-grup { width: 110px; font-size: .75rem; border: 1px solid var(--line); border-radius: 6px; padding: .1rem .35rem; background: var(--input); color: var(--text); }
+.tronc-accions .icona { border: 1px solid var(--line); background: var(--input); color: var(--text); border-radius: 6px; width: 26px; height: 24px; cursor: pointer; font-size: .8rem; padding: 0; }
+.tronc-tbl.compacte { table-layout: fixed; width: 100%; }
+.tronc-tbl.compacte th:first-child, .tronc-tbl.compacte td.lvl { width: 46px; }
+.tronc-tbl.compacte th:last-child, .tronc-tbl.compacte td:last-child { width: 34px; }
+.tronc-tbl.compacte, .tronc-tbl.compacte th, .tronc-tbl.compacte td { font-size: .76rem; }
+.tronc-tbl .falca-sel { padding: .15rem; border-radius: 6px; border: 1px solid var(--line); font-size: .75rem; background: var(--input); color: var(--text); }
+.tronc-tbl.compacte .falca-sel { width: 30px; padding: 0 2px; font-size: .7rem; }
+.tronc-tbl.compacte .pill { padding: 0 .3rem; font-size: .66rem; }
+.tronc-tbl.compacte .diff { font-size: .68rem; }
+.tronc-card { overflow: hidden; }
+.tronc-tbl.compacte td, .tronc-tbl.compacte th { padding: .15rem .12rem; }
+.tronc-tbl.compacte td.lvl { font-size: .7rem; }
+.tronc-tbl.compacte .cell { padding: .15rem .1rem; min-height: 30px; }
+.tronc-tbl.compacte .who { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tronc-tbl.compacte .acum, .tronc-tbl.compacte .tiny { font-size: .66rem; }
+.troncs-panell { display: flex; flex-direction: column; gap: .4rem; }
+.troncs-panell input { padding: .4rem .55rem; border: 1px solid var(--line); border-radius: 8px; background: var(--input); color: var(--text); }
+@media (min-width: 900px) { .troncs-panell .pendents-llista { max-height: calc(100vh - 9rem); } }
 .save-bar { position: sticky; bottom: calc(var(--nav-h) + .5rem + env(safe-area-inset-bottom)); display: flex; justify-content: space-between; align-items: center; gap: .75rem; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: .6rem .9rem; box-shadow: var(--shadow); z-index: 5; }
 @media (min-width: 900px) { .save-bar { bottom: 1rem; } }
 .paleta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: .3rem; }

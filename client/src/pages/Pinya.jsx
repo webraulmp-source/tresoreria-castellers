@@ -107,14 +107,15 @@ export default function PinyaPage() {
       const propis = (await api.get(`/esdeveniments/${id}/castells`)).filter((x) => x.id !== castell.id && x.posicions.some((q) => q.member_id)).map((x) => ({ id: x.id, owner: id, nom: `${x.nom}${x.hora ? ` · ${x.hora}` : ''} (aquesta activitat)`, n: x.posicions.filter((q) => q.member_id).length }));
       const trams = isTram ? [] : await api.get('/trams').catch(() => []);
       const objectiu = trams.flatMap((t) => t.castells.filter((x) => x.assignats > 0).map((x) => ({ id: x.id, owner: t.owner_id, nom: `${x.nom} · ${t.nom} (objectiu)`, n: x.assignats })));
-      const opcions = [...propis, ...objectiu].sort((a, b) => (a.nom.startsWith(castell.nom) ? 0 : 1) - (b.nom.startsWith(castell.nom) ? 0 : 1));
+      const cataleg = isTram ? [] : (await api.get('/troncs').catch(() => [])).filter((t) => t.posicions.some((q) => q.member_id)).map((t) => ({ id: t.id, owner: 'cataleg', nom: `${t.nom} (catàleg de troncs)`, n: t.posicions.filter((q) => q.member_id).length, posicions: t.posicions }));
+      const opcions = [...propis, ...objectiu, ...cataleg].sort((a, b) => (a.nom.startsWith(castell.nom) ? 0 : 1) - (b.nom.startsWith(castell.nom) ? 0 : 1));
       setCopiar({ opcions, origen: opcions[0]?.id || '', nomesLliures: true });
     } catch (e) { toast(e.message); }
   };
   const fesCopia = async () => {
     const o = copiar.opcions.find((x) => x.id === copiar.origen); if (!o) return;
     try {
-      const src = (await api.get(`/esdeveniments/${o.owner}/castells`)).find((x) => x.id === o.id);
+      const src = o.owner === 'cataleg' ? o : (await api.get(`/esdeveniments/${o.owner}/castells`)).find((x) => x.id === o.id);
       const perNom = new Map(src.posicions.filter((q) => q.member_id).map((q) => [q.nom, q.member_id]));
       const ops = posicions.filter((q) => perNom.has(q.nom) && (!copiar.nomesLliures || !q.member_id)).map((q) => ({ position_id: q.id, member_id: perNom.get(q.nom) }));
       setCopiar(null); if (!ops.length) return toast('Cap posició coincideix');
@@ -332,7 +333,7 @@ export default function PinyaPage() {
  * mode 'complet' compta des dels baixos; 'neta' (prova neta) comença als segons, que van a terra.
  * falques: { rengla: [cm, cm] } sota la primera persona de cada rengla; falquesCm: mides disponibles.
  */
-export function TroncTable({ posicions, sel, setSel, userId, mode = 'complet', falques = {}, falquesCm = [], onFalques, marcats, onDropMembre, onDropPosicio }) {
+export function TroncTable({ posicions, sel, setSel, userId, mode = 'complet', falques = {}, falquesCm = [], onFalques, marcats, onDropMembre, onDropPosicio, compacte = false }) {
   // La cel·la es crea a cada render: el destí es marca a l'element (classList) per no re-renderitzar durant l'arrossegament
   const acceptaDrop = !!(onDropMembre || onDropPosicio);
   const raw = posicions.filter((p) => ['baixos', 'tronc', 'canalla'].includes(p.grup));
@@ -366,8 +367,8 @@ export function TroncTable({ posicions, sel, setSel, userId, mode = 'complet', f
         onDragOver={acceptaDrop ? (e) => { const t = e.dataTransfer.types; if (t.includes(DRAG_MEMBRE) || t.includes(DRAG_POSICIO)) { e.preventDefault(); e.currentTarget.classList.add('drop'); } } : undefined}
         onDragLeave={acceptaDrop ? (e) => e.currentTarget.classList.remove('drop') : undefined}
         onDrop={acceptaDrop ? (e) => { e.preventDefault(); e.currentTarget.classList.remove('drop'); const from = e.dataTransfer.getData(DRAG_POSICIO), mem = e.dataTransfer.getData(DRAG_MEMBRE); if (from && from !== p.id) onDropPosicio?.(p, from); else if (mem) onDropMembre?.(p, mem); } : undefined}>
-        <div className={`who ${p.member_id ? '' : 'free'}`}>{p.member_nom || (p.member_id === undefined ? p.nom : '— lliure —')}</div>
-        {h && <div className="tiny">{h.v}{h.aprox ? '*' : ''} cm</div>}
+        <div className={`who ${p.member_id ? '' : 'free'}`}>{p.member_nom || (p.member_id === undefined ? p.nom : compacte ? '—' : '— lliure —')}</div>
+        {h && <div className="tiny">{h.v}{h.aprox ? '*' : ''}{compacte ? '' : ' cm'}</div>}
         {extra}
       </div>
     );
@@ -388,7 +389,7 @@ export function TroncTable({ posicions, sel, setSel, userId, mode = 'complet', f
             const p = perRengla[i];
             if (!p) return <td key={r} />;
             const a = acum[r][n];
-            return <td key={r}><Cell p={p} extra={a?.h ? <div className="acum">acum. {a.sum}{a.complet ? '' : '*'}</div> : null} /></td>;
+            return <td key={r}><Cell p={p} extra={a?.h ? <div className="acum">{compacte ? 'Σ' : 'acum.'} {a.sum}{a.complet ? '' : '*'}</div> : null} /></td>;
           })}
         <td>{diff !== null && <span className={`diff ${diff > 10 ? 'bad' : diff > 5 ? 'warn' : ''}`}>{diff} cm</span>}{canalla.length > 0 && !nomesCanalla && <div className="row" style={{ justifyContent: 'center' }}>{canalla.map((p) => <Cell key={p.id} p={p} />)}</div>}</td>
       </tr>
@@ -400,22 +401,31 @@ export function TroncTable({ posicions, sel, setSel, userId, mode = 'complet', f
       {rengles.map((r) => (
         <td key={r}>
           <div className="row" style={{ justifyContent: 'center', gap: '.25rem' }}>
-            {(falques[r] || []).map((cm, i) => <span key={i} className="pill warn" style={{ cursor: onFalques ? 'pointer' : 'default' }} title={onFalques ? 'Treu la falca' : ''} onClick={() => onFalques?.(r, (falques[r] || []).filter((_, j) => j !== i))}>{cm} cm{onFalques ? ' ✕' : ''}</span>)}
-            {onFalques && falquesCm.length > 0 && <select value="" onChange={(e) => e.target.value && onFalques(r, [...(falques[r] || []), Number(e.target.value)])} style={{ padding: '.15rem', borderRadius: 6, border: '1px solid var(--line)', fontSize: '.75rem' }}><option value="">+ falca</option>{falquesCm.map((cm) => <option key={cm} value={cm}>{cm} cm</option>)}</select>}
+            {(falques[r] || []).map((cm, i) => <span key={i} className="pill warn" style={{ cursor: onFalques ? 'pointer' : 'default' }} title={onFalques ? 'Treu la falca' : ''} onClick={() => onFalques?.(r, (falques[r] || []).filter((_, j) => j !== i))}>{cm}{compacte ? '' : ' cm'}{onFalques ? ' ✕' : ''}</span>)}
+            {onFalques && falquesCm.length > 0 && <select className="falca-sel" value="" title="Afegeix una falca" onChange={(e) => e.target.value && onFalques(r, [...(falques[r] || []), Number(e.target.value)])}><option value="">{compacte ? '+' : '+ falca'}</option>{falquesCm.map((cm) => <option key={cm} value={cm}>{cm} cm</option>)}</select>}
           </div>
-          {falcaTotal(r) > 0 && <div className="acum">total {falcaTotal(r)} cm</div>}
-          {tops && maxTop - tops[r] > 0 && <div className="tiny" style={{ color: 'var(--warn)' }}>falten {maxTop - tops[r]} cm</div>}
+          {!compacte && falcaTotal(r) > 0 && <div className="acum">total {falcaTotal(r)} cm</div>}
+          {tops && maxTop - tops[r] > 0 && <div className="tiny" style={{ color: 'var(--warn)' }} title={`Falten ${maxTop - tops[r]} cm per igualar la rengla més alta`}>{compacte ? `−${maxTop - tops[r]}` : `falten ${maxTop - tops[r]} cm`}</div>}
         </td>
       ))}
       <td />
     </tr>
   );
+  const capRengla = (r) => (r === 'única' ? 'Pilar' : r === 'pilar' ? (compacte ? 'P' : 'Pilar central') : r === 'agulla' ? (compacte ? 'Ag' : 'Agulla') : compacte ? r.slice(0, 3) : `Rengla ${r}`);
+  if (compacte) {
+    return (
+      <table className="tronc-tbl compacte">
+        <thead><tr><th />{rengles.map((r) => <th key={r}>{capRengla(r)}</th>)}<th>Dif.</th></tr></thead>
+        <tbody>{rows}{falcaRow}</tbody>
+      </table>
+    );
+  }
   return (
     <div className="card tbl-wrap">
       <h3>Tronc i pom de dalt{mode === 'neta' ? ' · prova neta' : ''}</h3>
       <p className="tiny muted">Cada cel·la mostra l'alçada fins a l'espatlla del casteller i l'acumulada des del terra{mode === 'neta' ? ' (els segons van a terra; els baixos no compten)' : ''}, falques incloses. L'última columna és la diferència entre rengles en aquell pis (taronja a partir de 5 cm, vermell a partir de 10). * = alçada aproximada.</p>
       <table className="tronc-tbl">
-        <thead><tr><th>Pis</th>{rengles.map((r) => <th key={r}>{r === 'única' ? 'Pilar' : r === 'pilar' ? 'Pilar central' : r === 'agulla' ? 'Agulla' : `Rengla ${r}`}</th>)}<th>Dif.</th></tr></thead>
+        <thead><tr><th>Pis</th>{rengles.map((r) => <th key={r}>{capRengla(r)}</th>)}<th>Dif.</th></tr></thead>
         <tbody>{rows}{falcaRow}</tbody>
       </table>
       {onFalques && <div className="tiny muted mt">Les falques van sota {mode === 'neta' ? 'els segons' : 'els baixos'} de la rengla. «Falten X cm» indica quant li falta a la rengla per igualar la més alta al pis més alt complet. Les mides es defineixen a Configuració.</div>}
