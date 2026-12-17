@@ -120,6 +120,7 @@ export default function App() {
               <Route path="/suggeriments" element={<SuggerimentsPage />} />
               <Route path="/patrocinadors" element={<PatrocinadorsPage />} />
               <Route path="/ajuda" element={<AjudaPage />} />
+              <Route path="/menu" element={<MenuPage />} />
               <Route path="/castells-oficials" element={<Navigate to="/castells-objectiu" replace />} />
               <Route path="/grups" element={<GrupsPage />} />
               <Route path="/troncs" element={<TroncsPage />} />
@@ -132,22 +133,9 @@ export default function App() {
   );
 }
 
-function Layout() {
-  const { user, status, pendents, logout, tornarASerJo } = useAuth();
-  const loc = useLocation();
-  // Seccions del menú plegades (es recorda al dispositiu)
-  const [plegades, setPlegades] = useState(() => { try { return new Set(JSON.parse(localStorage.getItem('menu_plegat') || '[]')); } catch { return new Set(); } });
-  const plega = (t) => { const s = new Set(plegades); s.has(t) ? s.delete(t) : s.add(t); setPlegades(s); try { localStorage.setItem('menu_plegat', JSON.stringify([...s])); } catch {} };
-  useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
-  const nav = [
-    ['/', 'Inici', Icons.home],
-    ['/calendari', 'Calendari', Icons.calendar],
-    ['/notificacions', 'Avisos', Icons.bell],
-    ...(canSeeMembers(user) ? [['/membres', 'Membres', Icons.people]] : []),
-    ['/perfil', 'Perfil', Icons.user],
-  ];
-  // Menú lateral per seccions: el que veu tothom, la colla (junta), la tècnica i l'administració
-  const seccions = [
+/** Menú per seccions (lateral a l'ordinador, «Més» al mòbil): el que veu tothom, la colla, la tècnica i l'administració */
+function menuSeccions(user) {
+  return [
     ['', [
       ['/', 'Inici', Icons.home],
       ['/calendari', 'Calendari', Icons.calendar],
@@ -170,6 +158,24 @@ function Layout() {
       ...(can(user, 'veure_registre') ? [['/registres', 'Registres', Icons.settings]] : []),
     ]],
   ].filter(([, items]) => items.length);
+}
+
+function Layout() {
+  const { user, status, pendents, logout, tornarASerJo } = useAuth();
+  const loc = useLocation();
+  // Seccions del menú plegades (es recorda al dispositiu)
+  const [plegades, setPlegades] = useState(() => { try { return new Set(JSON.parse(localStorage.getItem('menu_plegat') || '[]')); } catch { return new Set(); } });
+  const plega = (t) => { const s = new Set(plegades); s.has(t) ? s.delete(t) : s.add(t); setPlegades(s); try { localStorage.setItem('menu_plegat', JSON.stringify([...s])); } catch {} };
+  useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
+  // Barra inferior del mòbil: el més habitual i «Més», que obre el menú sencer (el mateix que el lateral)
+  const nav = [
+    ['/', 'Inici', Icons.home],
+    ['/calendari', 'Calendari', Icons.calendar],
+    ['/notificacions', 'Avisos', Icons.bell],
+    canSeeMembers(user) ? ['/membres', 'Membres', Icons.people] : ['/perfil', 'Perfil', Icons.user],
+  ];
+  const aLaBarra = (path) => nav.some(([to]) => (to === '/' ? path === '/' : path === to || path.startsWith(`${to}/`)));
+  const seccions = menuSeccions(user);
   return (
     <div className="app">
       <nav className="sidenav">
@@ -201,7 +207,32 @@ function Layout() {
       </div>
       <nav className="bottomnav">
         {nav.map(([to, l, ic]) => <NavLink key={to} to={to} end={to === '/'}>{ic}<span>{l}</span>{to === '/notificacions' && pendents > 0 && <span className="badge">{pendents}</span>}</NavLink>)}
+        <Link to="/menu" className={!aLaBarra(loc.pathname) ? 'active' : ''}>{Icons.menu}<span>Més</span></Link>
       </nav>
+    </div>
+  );
+}
+
+/** Menú sencer per al mòbil (botó «Més»): totes les opcions del menú lateral, la xarxa de la colla i sortir */
+function MenuPage() {
+  const { user, status, pendents, logout } = useAuth();
+  return (
+    <div className="stack menu-mobil">
+      <Link to="/perfil" className="card menu-perfil">
+        <span className="avatar">{(user.nom || '?')[0]}</span>
+        <div className="grow"><b>{user.nom} {user.cognoms}</b><div className="small muted">El meu perfil</div></div>
+        <span className="muted">›</span>
+      </Link>
+      {menuSeccions(user).map(([titol, items]) => (
+        <div key={titol || 'general'} className="card menu-sec">
+          {titol && <div className="menu-sec-titol">{titol}</div>}
+          {items.filter(([to]) => to !== '/perfil').map(([to, l, ic]) => (
+            <NavLink key={to} to={to} end={to === '/'} className="menu-item">{ic}<span className="grow">{l}</span>{to === '/notificacions' && pendents > 0 && <span className="pill warn">{pendents}</span>}<span className="muted">›</span></NavLink>
+          ))}
+        </div>
+      ))}
+      {status.links && Object.keys(status.links).length > 0 && <div className="card"><SocialLinks links={status.links} /></div>}
+      <button className="btn secondary block" onClick={logout}>Surt</button>
     </div>
   );
 }
