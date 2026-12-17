@@ -15,6 +15,9 @@ export const NOTIF_TYPES = {
   cotxe: 'Compartir cotxe: algú s\'apunta al teu cotxe o canvia el teu lloc',
   anunci: 'Anuncis del tauler (només quan qui publica tria avisar)',
   baixa_pinya: 'Baixes de gent col·locada a les pinyes (tècnica)',
+  enquesta: 'Enquestes i votacions noves',
+  autoritzacio: 'Autoritzacions pendents d\'acceptar',
+  inscripcio: 'Sol·licituds d\'alta noves (junta)',
 };
 export const DEFAULT_PREFS = {
   canals: { email: true, push: true, whatsapp: false },

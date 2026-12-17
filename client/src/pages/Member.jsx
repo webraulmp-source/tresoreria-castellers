@@ -5,6 +5,8 @@ import { useAuth, canManageMembers, can } from '../App.jsx';
 import { Spinner, Alert, Input, Select, Textarea, Switch, Avatar, Pill, useToast, Modal, useLoad, SocialLinks, Tabs } from '../components/ui.jsx';
 import { AniversariOpcions } from '../components/Socis.jsx';
 import { LesioPill, LesioModal, Mesures, HistorialCastells, lesionat, veuTronc } from '../components/Tecnica.jsx';
+import { AvisAutoritzacions, AutoritzacionsMembre } from '../components/Junta.jsx';
+import { MaterialMembre, ElMeuMaterial } from './Material.jsx';
 
 const EMPTY = { nom: '', cognoms: '', malnom: '', email: '', telefon: '', data_naixement: '', dni: '', adreca: '', poblacio: '', codi_postal: '', talla_camisa: '', alcada_cm: '', pes_kg: '', alcada_espatlla_cm: '', alcada_mans_cm: '', posicio_tronc: '', posicions_pinya: [], contacte_emergencia_nom: '', contacte_emergencia_tel: '', observacions_mediques: '', observacions: '', rol: 'casteller', actiu: 1, es_canalla: 0, bloquejat: 0, tutor_id: '', tutors: [], instruments: [], data_alta: '' };
 
@@ -134,6 +136,10 @@ export default function MemberPage({ self }) {
             </div>
           )}
           {(m.id === user.id || veuTronc(user) || (m.tutors || []).includes(user.id)) && <HistorialCastells memberId={m.id} propi={m.id === user.id} detall={veuTronc(user)} />}
+          {m.id === user.id && <AvisAutoritzacions perfil />}
+          {m.id === user.id && <ElMeuMaterial />}
+          {m.id !== user.id && staff && <AutoritzacionsMembre memberId={m.id} />}
+          {m.id !== user.id && can(user, 'gestionar_material') && <MaterialMembre memberId={m.id} />}
           {m.id === user.id && (
             <div className="card">
               <h3>Els meus grups d'avisos</h3>
