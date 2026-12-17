@@ -1,14 +1,17 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { api, todayStr } from '../api.js';
+import { api, todayStr, fmtShort } from '../api.js';
 import { useAuth, isStaff, canSeeStats, canManageEvents, canManageMembers, canSend } from '../App.jsx';
 import { Spinner, Alert, useLoad } from '../components/ui.jsx';
 import EventCard from '../components/EventCard.jsx';
+import { veuTronc } from '../components/Tecnica.jsx';
 
 export default function Dashboard() {
   const { user, status } = useAuth();
   const ev = useLoad(() => api.get(`/esdeveniments?upcoming=1&limit=40`));
   const dash = useLoad(() => (canSeeStats(user) ? api.get('/admin/dashboard').catch(() => null) : Promise.resolve(null)));
+  // Tècnica: la canalla que fa temps que no es mesura
+  const mesures = useLoad(() => (veuTronc(user) ? api.get('/membres/canalla/mesures').catch(() => null) : Promise.resolve(null)));
   const update = (r) => ev.setData((list) => list.map((e) => (e.id === r.id ? r : e)));
 
   if (ev.loading) return <Spinner />;
@@ -19,7 +22,8 @@ export default function Dashboard() {
   const hora = new Date().getHours();
   const salut = hora < 6 ? 'Bona nit' : hora < 14 ? 'Bon dia' : hora < 21 ? 'Bona tarda' : 'Bona nit';
 
-  const aside = (d && canSeeStats(user)) || isStaff(user);
+  const perMesurar = mesures.data?.pendents || [];
+  const aside = (d && canSeeStats(user)) || isStaff(user) || perMesurar.length > 0;
   return (
     <div className="stack">
       <div>
@@ -65,6 +69,16 @@ export default function Dashboard() {
                 {canManageMembers(user) && <Link className="btn sm secondary" to="/membres/nou">+ Nou membre</Link>}
                 {canManageMembers(user) && <Link className="btn sm secondary" to="/membres">Membres</Link>}
               </div>
+            </div>
+          )}
+          {perMesurar.length > 0 && (
+            <div className="card canalla-mesures">
+              <h3>📏 Canalla per mesurar <span className="pill warn">{perMesurar.length}</span></h3>
+              <p className="tiny muted">Fa més de {mesures.data.mesos} mesos que no se'ls mesura (o no tenen cap mesura desada). Desa les alçades noves a la seva fitxa.</p>
+              <div className="list">
+                {perMesurar.slice(0, 6).map((c) => <Link key={c.id} to={`/membres/${c.id}`} className="list-item"><span className="grow">{c.nom_mostrar}</span><span className="tiny muted">{c.darrera ? `des del ${fmtShort(c.darrera)}` : 'sense mesures'}</span></Link>)}
+              </div>
+              {perMesurar.length > 6 && <div className="tiny muted mt-xs">I {perMesurar.length - 6} més.</div>}
             </div>
           )}
           {d && canSeeStats(user) && (

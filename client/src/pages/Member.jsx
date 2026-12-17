@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, nomRol, POSICIONS_TRONC, POSICIONS_PINYA, TALLES, TIPUS, fmtShort } from '../api.js';
 import { useAuth, canManageMembers, can } from '../App.jsx';
 import { Spinner, Alert, Input, Select, Textarea, Switch, Avatar, Pill, useToast, Modal, useLoad, SocialLinks, Tabs } from '../components/ui.jsx';
+import { LesioPill, LesioModal, Mesures, HistorialCastells, lesionat, veuTronc } from '../components/Tecnica.jsx';
 
 const EMPTY = { nom: '', cognoms: '', malnom: '', email: '', telefon: '', data_naixement: '', dni: '', adreca: '', poblacio: '', codi_postal: '', talla_camisa: '', alcada_cm: '', pes_kg: '', alcada_espatlla_cm: '', alcada_mans_cm: '', posicio_tronc: '', posicions_pinya: [], contacte_emergencia_nom: '', contacte_emergencia_tel: '', observacions_mediques: '', observacions: '', rol: 'casteller', actiu: 1, es_canalla: 0, bloquejat: 0, tutor_id: '', tutors: [], instruments: [], data_alta: '' };
 
@@ -19,6 +20,7 @@ export default function MemberPage({ self }) {
   const [error, setError] = useState('');
   const [pw, setPw] = useState(null);
   const [ftab, setFtab] = useState('dades');
+  const [lesio, setLesio] = useState(false);
   const grupsMeus = useLoad(() => api.get('/grups/meus').catch(() => []));
   const members = useLoad(() => api.get('/membres'));
 
@@ -77,9 +79,10 @@ export default function MemberPage({ self }) {
         <div className="row mt">
           <Avatar name={m ? (m.malnom || m.nom) : '?'} size="lg" />
           <div className="grow"><h1 style={{ margin: 0 }}>{nomMostrar}{m?.malnom && <span className="muted" style={{ fontWeight: 400 }}> «{m.malnom}»</span>}</h1>
-            <div className="row" style={{ gap: '.3rem' }}>{m && <Pill type="primary">{nomRol(status?.rols, m.rol)}</Pill>}{m && !m.actiu ? <Pill type="bad">Baixa</Pill> : null}{m?.bloquejat ? <Pill type="bad">Accés bloquejat</Pill> : null}{m?.es_canalla ? <Pill>Canalla</Pill> : null}{m?.te_compte === false && <Pill type="warn">Sense compte</Pill>}</div>
+            <div className="row" style={{ gap: '.3rem' }}>{m && <Pill type="primary">{nomRol(status?.rols, m.rol)}</Pill>}{m && !m.actiu ? <Pill type="bad">Baixa</Pill> : null}{m?.bloquejat ? <Pill type="bad">Accés bloquejat</Pill> : null}{m?.es_canalla ? <Pill>Canalla</Pill> : null}{m?.te_compte === false && <Pill type="warn">Sense compte</Pill>}<LesioPill m={m} /></div>
           </div>
           {canEdit && !edit && <button className="btn sm" onClick={() => setEdit(true)}>Edita</button>}
+          {assigna && !edit && m && <button className="btn sm ghost" onClick={() => setLesio(true)} title="Marcar una lesió o baixa temporal">🩹 Lesió</button>}
           {!edit && m && user.rol === 'admin' && !user.suplantat_per && m.id !== user.id && m.actiu && m.te_compte !== false && <button className="btn sm ghost" title="Veure l'app tal com la veu aquest membre, sense poder canviar res" onClick={async () => { try { await veureComA(m.id); nav('/'); } catch (e) { setError(e.message); } }}>👁 Veure com a</button>}
         </div>
       </div>
@@ -95,10 +98,12 @@ export default function MemberPage({ self }) {
           </div>
           <div className="card stack">
             <h3>Dades de la tècnica</h3>
+            {lesionat(m) && <div className="alert warn">🩹 <b>Lesió o baixa temporal</b> fins al {fmtShort(m.lesio_fins)}{m.lesio_motiu ? ` · ${m.lesio_motiu}` : ''}</div>}
             <div><b>Posició al tronc:</b> {m.posicio_tronc || '—'}</div>
             <div><b>Posicions a la pinya:</b> {(m.posicions_pinya || []).join(', ') || '—'}</div>
             {(m.instruments || []).length > 0 && <div><b>Músic:</b> {m.instruments.map((i) => (i === 'gralla' ? '🎺 gralla' : '🥁 tabal')).join(', ')}</div>}
             {(m.alcada_cm || m.alcada_espatlla_cm || m.alcada_mans_cm) && <div><b>Mides:</b> {[m.alcada_cm && `alçada ${m.alcada_cm} cm`, m.alcada_espatlla_cm && `fins a l'espatlla ${m.alcada_espatlla_cm} cm`, m.alcada_mans_cm && `mans alçades ${m.alcada_mans_cm} cm`].filter(Boolean).join(' · ')}</div>}
+            {Array.isArray(m.mesures) && <div><b>Historial de mides</b><Mesures mesures={m.mesures} /></div>}
           </div>
           {(staff || m.id === user.id) && (
             <div className="card stack">
@@ -127,6 +132,7 @@ export default function MemberPage({ self }) {
               ))}
             </div>
           )}
+          {(m.id === user.id || veuTronc(user) || (m.tutors || []).includes(user.id)) && <HistorialCastells memberId={m.id} propi={m.id === user.id} detall={veuTronc(user)} />}
           {m.id === user.id && (
             <div className="card">
               <h3>Els meus grups d'avisos</h3>
@@ -243,6 +249,7 @@ export default function MemberPage({ self }) {
         </form>
       )}
 
+      {lesio && m && <LesioModal m={m} onClose={() => setLesio(false)} onDesat={(r) => setM({ ...m, ...r })} />}
       {pw && (
         <Modal title="Canvia la contrasenya" onClose={() => setPw(null)}>
           {'current' in pw && <Input label="Contrasenya actual" type="password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />}

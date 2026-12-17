@@ -48,6 +48,19 @@ correu electrònic, notificacions push o WhatsApp.
   «Desfés la importació». A la pinya, Ctrl+Z desfà l'últim canvi.
 - **Pissarra ordenable**: les proves es reordenen arrossegant (o amb fletxes al mòbil), cada prova té una durada
   estimada i, amb «Hores en cadena», l'hora de cada prova surt de l'anterior més la seva durada.
+- **Avís de baixes a les pinyes**: quan algú col·locat en una pinya d'una activitat futura diu que no ve (o que arriba
+  tard o marxa abans de l'hora de la prova), la tècnica rep un avís amb 2-3 substituts (posició habitual, que vénen i
+  no estan col·locats; al tronc, alçada d'espatlla semblant) i l'enllaç a la pinya.
+- **Lesions i baixes temporals**: la tècnica marca fins a quina data un membre no pot fer castells (i un motiu curt);
+  mentre dura no surt als suggeriments i es marca a la pinya, a la llista per col·locar i al catàleg de troncs. Només
+  ho veuen la tècnica i el mateix membre.
+- **Seguiment de les mides**: cada canvi d'alçada queda a l'historial de mides del membre (taula i gràfica petita) i
+  l'inici avisa la tècnica de la canalla que fa més de 3 mesos que no es mesura.
+- **Historial de castells de cada casteller** (tècnica): per temporada, quantes vegades ha fet cada posició
+  (actuacions i assajos per separat) i els resultats a les actuacions. Cada membre té **Els meus castells** al perfil.
+- **Pantalla gran per a l'assaig**: des de la pissarra, la prova que toca en gran per a la tele o el projector (castell,
+  hora, pinya i tronc), amb ‹ › o les fletxes del teclat.
+- **Imprimir la pinya** o desar-la en PDF: castell, data, dibuix i taula del tronc en un A4, sense menús ni botons.
 - **Pinyes en esborrany**: cada pinya d'una activitat només la veu la tècnica fins que la publica; en publicar-la
   s'avisa qui hi és col·locat. Els castellers no veuen castells en preparació.
 - **Analítica** (tècnica i junta): assistència per membre i temporada, i castells per gamma i resultat

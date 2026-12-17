@@ -234,6 +234,7 @@ export default function EventPage() {
           {e.castells.length > 0 && (
             <div className="card">
               <div className="row between"><h3>Pissarra {e.tipus === 'assaig' ? 'de l\'assaig' : ''}</h3>
+                <Link className="btn sm secondary" to={`/esdeveniments/${e.id}/pantalla`} title="Per a la tele o el projector: la prova que toca, en gran">📺 Pantalla gran</Link>
                 {canManagePinyes(user)
                   ? <label className="check small" title="L'hora de cada prova surt de l'anterior més la seva durada"><input type="checkbox" checked={cadena} onChange={(ev2) => setCadena(ev2.target.checked)} /> Hores en cadena</label>
                   : <span className="tiny muted">{(pissarra.data || []).some((c) => c.hora) ? 'Per ordre' : 'Encara sense hores'}</span>}</div>
