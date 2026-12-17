@@ -11,7 +11,7 @@ import { nowIso, nomMostrar } from '../util.js';
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 /** Rutes que no cal registrar (sessió, lectures marcades, subscripcions push, previsualitzacions) */
-const IGNORA = [/^\/auth\/(login|logout|setup|google|forgot|reset|invite|suplanta\/fi)/, /^\/notificacions\/(llegides|push|prova)/, /^\/admin\/plantilles\/preview$/, /^\/cal\//];
+const IGNORA = [/^\/auth\/(login|logout|setup|google|forgot|reset|invite|suplanta\/fi)/, /^\/notificacions\/(llegides|push|prova)/, /^\/anuncis\/llegits$/, /^\/admin\/plantilles\/preview$/, /^\/cal\//];
 
 /** Descripció genèrica d'una ruta quan la pròpia ruta no n'ha donat cap */
 const GENERIQUES = [
@@ -28,6 +28,15 @@ const GENERIQUES = [
   ['PUT', /^\/esdeveniments\/[^/]+\/castells\/[^/]+\/posicions$/, 'Ha canviat posicions d\'un castell'],
   ['POST', /^\/esdeveniments\/[^/]+\/castells\/[^/]+\/notificar$/, 'Ha avisat tothom de la seva posició'],
   ['POST', /^\/esdeveniments\/[^/]+\/inscripcio$/, 'S\'ha apuntat a l\'àpat o l\'autocar'],
+  ['POST', /^\/esdeveniments\/[^/]+\/cotxes$/, 'Ha ofert cotxe o demanat lloc'],
+  ['PUT', /^\/esdeveniments\/[^/]+\/cotxes\/[^/]+$/, 'Ha editat un cotxe o una petició de lloc'],
+  ['DELETE', /^\/esdeveniments\/[^/]+\/cotxes\/[^/]+$/, 'Ha retirat un cotxe o una petició de lloc'],
+  ['POST', /^\/esdeveniments\/[^/]+\/cotxes\/[^/]+\/passatgers$/, 'S\'ha apuntat a un cotxe'],
+  ['DELETE', /^\/esdeveniments\/[^/]+\/cotxes\/[^/]+\/passatgers\/[^/]+$/, 'Ha sortit d\'un cotxe'],
+  ['POST', /^\/anuncis$/, 'Ha publicat un anunci'],
+  ['PUT', /^\/anuncis\/[^/]+$/, 'Ha editat un anunci'],
+  ['DELETE', /^\/anuncis\/[^/]+$/, 'Ha eliminat un anunci'],
+  ['PUT', /^\/membres\/[^/]+\/aniversari$/, 'Ha canviat si es mostra l\'aniversari'],
   ['PUT', /^\/troncs\/ordre$/, 'Ha reordenat el catàleg de troncs'],
   ['PUT', /^\/troncs\/[^/]+$/, 'Ha editat un tronc del catàleg'],
   ['POST', /^\/patrocinadors$/, 'Ha afegit un patrocinador'],

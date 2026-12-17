@@ -16,6 +16,8 @@ import { grupsRouter } from './routes/grups.js';
 import { suggerimentsRouter } from './routes/suggeriments.js';
 import { patrocinadorsRouter } from './routes/patrocinadors.js';
 import { troncsRouter } from './routes/troncs.js';
+import { cotxesRouter } from './routes/cotxes.js';
+import { anuncisRouter } from './routes/anuncis.js';
 import { ensureBuiltinTemplates } from './services/pinyaTemplates.js';
 
 /** Preparació inicial (plantilles integrades); es fa un sol cop per procés */
@@ -56,6 +58,7 @@ app.use('/api', auditoria);
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
 app.use('/api/auth', authRouter);
 app.use('/api/membres', membersRouter);
+app.use('/api/esdeveniments/:id/cotxes', cotxesRouter);
 app.use('/api/esdeveniments', eventsRouter);
 app.use('/api/notificacions', notificationsRouter);
 app.use('/api/cal', calendarRouter);
@@ -65,6 +68,7 @@ app.use('/api/grups', grupsRouter);
 app.use('/api/suggeriments', suggerimentsRouter);
 app.use('/api/patrocinadors', patrocinadorsRouter);
 app.use('/api/troncs', troncsRouter);
+app.use('/api/anuncis', anuncisRouter);
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Ruta no trobada' }));
 
 // Frontend compilat (client/dist). En desenvolupament, Vite serveix el client al port 5173.

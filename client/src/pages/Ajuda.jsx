@@ -10,6 +10,8 @@ const SECCIONS = [
   ['assistencia', 'Digues si véns'],
   ['pinya', 'La teva posició'],
   ['apats', 'Dinars i autocar'],
+  ['cotxes', 'Compartir cotxe'],
+  ['anuncis', 'Anuncis'],
   ['perfil', 'El meu perfil'],
   ['calendari', 'Calendari al mòbil'],
   ['problemes', 'Problemes habituals'],
@@ -111,6 +113,24 @@ export default function AjudaPage() {
         </ol>
       </section>
 
+      <section className="card" id="cotxes">
+        <h3>Compartir cotxe</h3>
+        <p>A les actuacions i diades (i a les activitats on la junta ho activi) hi ha la pestanya <b>🚗 Cotxes</b>.</p>
+        <ul>
+          <li>Si hi vas amb cotxe i et sobren places, prem <b>Porto cotxe</b>: posa quantes places tens lliures, d'on surts i a quina hora. Quan algú s'hi apunti rebràs un avís.</li>
+          <li>Si necessites lloc, prem <b>M'hi apunto</b> en un cotxe amb places lliures, o <b>Necessito lloc</b> perquè els conductors et vegin i et puguin afegir.</li>
+          <li>Si tens canalla vinculada, la pots apuntar amb <b>Apunta-hi…</b>: el conductor veurà el teu contacte.</li>
+          <li>El conductor veu qui porta i en pot treure algú; si anul·la el cotxe, els passatgers reben un avís.</li>
+          <li>El <b>telèfon</b> només el veu la gent del mateix cotxe, per posar-vos d'acord.</li>
+        </ul>
+      </section>
+
+      <section className="card" id="anuncis">
+        <h3>Tauler d'anuncis</h3>
+        <p>A <Link to="/anuncis">Anuncis</Link> hi ha les novetats de la colla (samarretes, assemblees, sortides…), per llegir-les quan vulguis. Els nous porten un <b>punt</b> i els últims surten a l'inici. Normalment no generen cap avís, tret que qui publica ho triï.</p>
+        <p className="small muted">Els publica la junta o la tècnica (qui pot enviar missatges).</p>
+      </section>
+
       <section className="card" id="perfil">
         <h3>El meu perfil</h3>
         <p>A <b>Perfil</b> hi ha les teves dades. Prem <b>Edita</b> per canviar-les.</p>
@@ -118,6 +138,7 @@ export default function AjudaPage() {
           <li><b>Les meves dades</b>: nom, malnom, telèfon, correu, naixement, DNI, adreça, contacte d'emergència, observacions mèdiques i talla de camisa. El telèfon i el contacte d'emergència són importants a les actuacions.</li>
           <li><b>Dades de la tècnica</b>: posició habitual, mides i instruments. Les posa la tècnica; si alguna no és correcta, digues-l'hi.</li>
           <li><b>Els meus grups d'avisos</b>: els grups on t'han inclòs. Si no hi vols ser, prem <b>Surt</b>.</li>
+          <li><b>Aniversari</b>: la setmana que fas anys, la colla veu a l'inici el teu nom i el dia (mai l'any ni l'edat). Si no ho vols, desactiva-ho aquí; també ho pots fer per la canalla que tens vinculada.</li>
           <li><b>Aparença</b>: clar, fosc o segons el mòbil.</li>
           <li><b>Canvia la contrasenya</b> quan vulguis.</li>
         </ul>

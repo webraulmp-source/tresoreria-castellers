@@ -19,6 +19,14 @@ correu electrònic, notificacions push o WhatsApp.
   d'emergència, observacions mèdiques, talla de camisa) i les **dades de la tècnica** (posicions habituals, mides
   i instruments), que només canvia qui té el permís. Tema clar, fosc o automàtic.
 - **Mapa**: cada activitat pot tenir un enllaç de Google Maps, amb mapa incrustat i botó «Com arribar-hi».
+- **Compartir cotxe** (pestanya «🚗 Cotxes» de l'activitat; per defecte a les actuacions i diades): qui porta cotxe
+  ofereix places, hora i lloc de sortida; la resta s'hi apunta (o hi apunta la canalla vinculada) o demana lloc.
+  Places limitades, avís al conductor quan algú s'hi apunta i als passatgers si l'anul·la. El telèfon només el veu
+  la gent del mateix cotxe (i qui gestiona activitats).
+- **Tauler d'anuncis**: notícies de la colla (text, imatge i enllaç https, fixades a dalt, amb caducitat) per llegir
+  sense soroll; avisar és opcional. Els publica qui pot enviar missatges; punt de «nou» per a cadascú i els darrers a l'inici.
+- **Aniversaris**: a l'inici, qui fa anys aquesta setmana (només nom i dia, mai l'any ni l'edat), per a qui veu el
+  directori de membres. Cadascú ho pot amagar des del perfil (i el pare o la mare, per la canalla).
 - **Entrar amb Google** (opcional, també directament des de la invitació, amb qualsevol compte de Google) i **comptes vinculats**: el pare, la mare o el tutor responen l'assistència i
   confirmen l'arribada de la canalla des del seu propi compte.
 - **Sincronització de calendari** amb iPhone/iPad/Mac, Google Calendar, Outlook o qualsevol app (feed iCal personal

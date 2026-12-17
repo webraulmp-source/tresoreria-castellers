@@ -3,7 +3,7 @@ import { config } from '../config.js';
 import { getSetting, memberById, memberByEmail, listMembers, createMember, updateMember, deleteMember, countAdmins, listEvents, attendanceByMember, pushSubsOf, vinculatsOf, canActFor, teCompte } from '../data.js';
 import { requireAuth, requirePerm, requireAdmin, canManageMembers, canSeeMembers, canSeeTronc, can, publicMember, hashPassword, contrasenyaFeble, checkPassword } from '../auth.js';
 import { getRols } from '../permissions.js';
-import { token, str, bool, intOrNull, isEmail, normPhone, nomMostrar, todayStr, hashToken, nowIso } from '../util.js';
+import { token, str, bool, intOrNull, isEmail, normPhone, nomMostrar, todayStr, addDays, hashToken, nowIso } from '../util.js';
 import { sendMail, textToHtml, mailBranding } from '../services/mail.js';
 import { prefsOf, NOTIF_TYPES, channelStatus } from '../services/notify.js';
 
@@ -13,7 +13,7 @@ const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 
 /** Camps que un membre pot editar del seu propi perfil (les seves dades) */
 const SELF_FIELDS = ['nom', 'cognoms', 'malnom', 'email', 'telefon', 'data_naixement', 'dni', 'adreca', 'poblacio', 'codi_postal',
-  'talla_camisa', 'contacte_emergencia_nom', 'contacte_emergencia_tel', 'observacions_mediques'];
+  'talla_camisa', 'contacte_emergencia_nom', 'contacte_emergencia_tel', 'observacions_mediques', 'amaga_aniversari'];
 /** Camps addicionals que pot editar qui gestiona membres */
 const STAFF_FIELDS = [...SELF_FIELDS, 'rol', 'actiu', 'es_canalla', 'tutor_id', 'tutors', 'observacions', 'data_alta', 'data_baixa'];
 /** Només l'administració: bloquejar l'accés a l'app sense donar de baixa */
@@ -21,7 +21,7 @@ const ADMIN_FIELDS = ['bloquejat'];
 /** Dades de la tècnica: posició habitual, mides i instruments. Només qui té el permís «assignar_posicions», mai el mateix membre */
 const POSICIONS_FIELDS = ['posicio_tronc', 'posicions_pinya', 'alcada_cm', 'pes_kg', 'alcada_espatlla_cm', 'alcada_mans_cm', 'instruments'];
 const INT_FIELDS = new Set(['alcada_cm', 'pes_kg', 'alcada_espatlla_cm', 'alcada_mans_cm']);
-const BOOL_FIELDS = new Set(['actiu', 'es_canalla', 'bloquejat']);
+const BOOL_FIELDS = new Set(['actiu', 'es_canalla', 'bloquejat', 'amaga_aniversari']);
 
 async function sanitize(body, allowed, isAdmin) {
   const rolsValids = (await getRols()).map((r) => r.id);
@@ -75,6 +75,38 @@ membersRouter.get('/', wrap(async (req, res) => {
   res.json(rows.map((m) => (can(req.user, 'veure_dades_personals') ? fullMember(m, req.user) : compactMember(m, req.user))));
 }));
 
+/**
+ * Qui fa anys aquesta setmana (avui i els 6 dies següents), per a l'inici. Només el nom i el dia:
+ * mai la data de naixement, l'any ni l'edat. Cal poder veure el directori de membres; qui ho ha demanat no hi surt.
+ */
+membersRouter.get('/aniversaris', wrap(async (req, res) => {
+  if (!canSeeMembers(req.user)) return res.status(403).json({ error: 'No tens permís per veure els altres membres' });
+  const avui = todayStr();
+  const dies = new Map(Array.from({ length: 7 }, (_, i) => [addDays(avui, i).slice(5), i])); // 'MM-DD' → dies que falten
+  const out = [];
+  for (const m of await listMembers()) {
+    const d = /^\d{4}-(\d{2})-(\d{2})$/.exec(m.data_naixement || '');
+    if (!d || m.amaga_aniversari) continue;
+    let md = `${d[1]}-${d[2]}`;
+    // els del 29 de febrer, els anys que no és de traspàs ho celebren el 28
+    if (md === '02-29' && !dies.has(md)) md = '02-28';
+    if (!dies.has(md)) continue;
+    out.push({ id: m.id, nom_mostrar: nomMostrar(m), dia: Number(md.slice(3)), mes: Number(md.slice(0, 2)), avui: dies.get(md) === 0, falten: dies.get(md) });
+  }
+  res.json(out.sort((a, b) => a.falten - b.falten || a.nom_mostrar.localeCompare(b.nom_mostrar, 'ca')));
+}));
+
+/** Amagar o mostrar el propi aniversari (o el d'un vinculat, p. ex. la canalla) a l'inici: { amaga } */
+membersRouter.put('/:id/aniversari', wrap(async (req, res) => {
+  const m = await memberById(req.params.id);
+  if (!m) return res.status(404).json({ error: 'Membre no trobat' });
+  if (!canManageMembers(req.user) && !(await canActFor(req.user.id, m.id))) return res.status(403).json({ error: 'No pots canviar això d\'aquest membre' });
+  const amaga = bool(req.body?.amaga);
+  await updateMember(m.id, { amaga_aniversari: amaga });
+  res.locals.audit = { accio: amaga ? 'Ha amagat l\'aniversari a l\'inici' : 'Ha tornat a mostrar l\'aniversari a l\'inici', target_id: m.id === req.user.id ? '' : m.id };
+  res.json({ amaga_aniversari: amaga });
+}));
+
 /** Exportació CSV (junta/admin) */
 membersRouter.get('/export/csv', requirePerm('gestionar_membres'), wrap(async (req, res) => {
   const rows = (await listMembers({ inactius: true })).sort((a, b) => `${a.cognoms} ${a.nom}`.localeCompare(`${b.cognoms} ${b.nom}`, 'ca'));
@@ -96,7 +128,7 @@ membersRouter.get('/:id', wrap(async (req, res) => {
   const tutorIds = [...new Set([...(m.tutors || []), ...(m.tutor_id ? [m.tutor_id] : [])])];
   out.tutors_info = (await Promise.all(tutorIds.map(memberById))).filter(Boolean).map((t) => ({ id: t.id, nom_mostrar: nomMostrar(t) }));
   out.tutor = out.tutors_info[0] || null;
-  out.vinculats = (await vinculatsOf(m.id)).map((v) => ({ id: v.id, nom_mostrar: nomMostrar(v) }));
+  out.vinculats = (await vinculatsOf(m.id)).map((v) => ({ id: v.id, nom_mostrar: nomMostrar(v), es_canalla: v.es_canalla ? 1 : 0, amaga_aniversari: v.amaga_aniversari ? 1 : 0 }));
   // Estadístiques d'assistència de la temporada (activitats ja fetes)
   const temporada = await getSetting('temporada_actual');
   const events = (await listEvents({ temporada, to: todayStr(), visibleOnly: true })).filter((e) => !e.cancelat);

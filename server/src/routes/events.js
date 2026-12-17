@@ -17,7 +17,7 @@ const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 
 export const TIPUS = Object.keys(TIPUS_LABEL);
 const FIELDS = ['titol', 'tipus', 'data', 'hora_inici', 'hora_fi', 'lloc', 'adreca', 'poblacio', 'descripcio', 'convocatoria_hora', 'convocatoria_lloc',
-  'transport', 'castells_previstos', 'temporada', 'assistencia_oberta', 'limit_confirmacio', 'visible', 'cancelat', 'maps_url', 'apat', 'autocar'];
+  'transport', 'castells_previstos', 'temporada', 'assistencia_oberta', 'limit_confirmacio', 'visible', 'cancelat', 'maps_url', 'apat', 'autocar', 'compartir_cotxe'];
 const TIPUS_APAT = ['esmorzar', 'dinar', 'berenar', 'sopar'];
 const dataHoraOk = (v) => !v || /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(v);
 const num = (v) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : 0; };
@@ -40,7 +40,7 @@ function sanitize(body) {
   for (const k of FIELDS) {
     if (!(k in body)) continue;
     let v = body[k];
-    if (['assistencia_oberta', 'visible', 'cancelat'].includes(k)) v = bool(v);
+    if (['assistencia_oberta', 'visible', 'cancelat', 'compartir_cotxe'].includes(k)) v = bool(v);
     else if (k === 'tipus') { v = str(v); if (!TIPUS.includes(v)) throw new Error('Tipus d\'activitat no vàlid'); }
     else if (k === 'data') { v = str(v); if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error('Data no vàlida'); }
     else if (k === 'limit_confirmacio') v = str(v) || null;
