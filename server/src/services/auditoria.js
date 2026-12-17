@@ -48,6 +48,7 @@ const GENERIQUES = [
   ['POST', /^\/membres\/[^/]+\/invite$/, 'Ha enviat una invitació'],
   ['POST', /^\/membres\/[^/]+\/set-password$/, 'Ha canviat la contrasenya d\'un membre'],
   ['PUT', /^\/membres\/[^/]+\/notificacions$/, 'Ha canviat les preferències d\'avís'],
+  ['PUT', /^\/membres\/[^/]+\/lesio$/, 'Ha canviat la lesió o baixa temporal d\'un membre'],
   ['POST', /^\/auth\/change-password$/, 'Ha canviat la seva contrasenya'],
   ['POST', /^\/auth\/suplanta\/[^/]+$/, 'Ha començat a veure l\'app com un altre membre'],
   ['POST', /^\/notificacions\/enviar$/, 'Ha enviat un missatge a la colla'],

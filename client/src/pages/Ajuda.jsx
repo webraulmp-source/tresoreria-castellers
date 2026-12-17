@@ -92,6 +92,8 @@ export default function AjudaPage() {
           <li>Les pinyes només es veuen quan la tècnica les publica. Mentre les prepara, no surten.</li>
           <li>El tronc el gestiona la tècnica i no es mostra a tothom: cadascú veu la seva posició.</li>
           <li>Si t'assignen com a músic a una actuació, també ho veuràs aquí.</li>
+          <li>A la pinya, <b>🖨 Imprimeix</b> la treu en paper o en PDF (tria «Desa com a PDF» a la finestra d'impressió).</li>
+          <li>Si dius que no vens (o que arribes tard) a una activitat on ja estàs col·locat/da, la tècnica rep un avís per buscar-te substitut.</li>
         </ul>
       </section>
 
@@ -137,6 +139,7 @@ export default function AjudaPage() {
         <ul>
           <li><b>Les meves dades</b>: nom, malnom, telèfon, correu, naixement, DNI, adreça, contacte d'emergència, observacions mèdiques i talla de camisa. El telèfon i el contacte d'emergència són importants a les actuacions.</li>
           <li><b>Dades de la tècnica</b>: posició habitual, mides i instruments. Les posa la tècnica; si alguna no és correcta, digues-l'hi.</li>
+          <li><b>Els meus castells</b>: els castells de la temporada on t'han col·locat (pinyes publicades), amb la data, l'activitat i la teva posició. Pots mirar temporades anteriors.</li>
           <li><b>Els meus grups d'avisos</b>: els grups on t'han inclòs. Si no hi vols ser, prem <b>Surt</b>.</li>
           <li><b>Aniversari</b>: la setmana que fas anys, la colla veu a l'inici el teu nom i el dia (mai l'any ni l'edat). Si no ho vols, desactiva-ho aquí; també ho pots fer per la canalla que tens vinculada.</li>
           <li><b>Aparença</b>: clar, fosc o segons el mòbil.</li>
@@ -183,6 +186,18 @@ export default function AjudaPage() {
             <li>A la llista <b>Per col·locar</b> hi ha qui ha dit que ve i encara no té lloc. En triar una casella surten suggeriments per posició habitual i alçada.</li>
             <li>Les caselles amb un <b>!</b> taronja o vermell són de gent que arriba tard, marxa abans o no ve.</li>
             <li>A la <b>pissarra</b> de l'assaig ordenes les proves arrossegant-les, amb l'hora i la durada de cadascuna.</li>
+          </ul>
+          <h4>Baixes, lesions i seguiment de cada casteller</h4>
+          <ul>
+            <li><b>Avís de baixes</b>: quan algú col·locat en una pinya (publicada o en esborrany) d'una activitat que encara no ha passat diu que no ve, o que arriba tard o marxa abans de l'hora de la prova, la tècnica rep un avís amb 2-3 possibles substituts (mateixa posició habitual, que vénen i no estan col·locats; al tronc, d'alçada semblant). Qui fa el canvi no el rep. Es pot desactivar a Notificacions.</li>
+            <li><b>🩹 Lesions i baixes temporals</b>: a la fitxa del membre, <b>🩹 Lesió</b> i la data fins a quan (i un motiu curt si vols). Mentre duri, no surt als suggeriments, a la llista «Per col·locar» surt en gris i, si està col·locat, la casella i el catàleg de troncs ho marquen. Passada la data, deixa de comptar. Només ho veuen la tècnica i la mateixa persona.</li>
+            <li><b>Mides de la canalla</b>: cada vegada que canvies una alçada a la fitxa queda a l'<b>historial de mides</b> (amb una gràfica petita). A l'inici surt la canalla que fa més de 3 mesos que no es mesura.</li>
+            <li><b>Historial de castells</b>: a la fitxa de cada membre, quantes vegades ha fet cada posició aquesta temporada (actuacions i assajos per separat) i com van acabar els castells de les actuacions. Pots triar temporades anteriors.</li>
+          </ul>
+          <h4>A l'assaig: pantalla gran i impressió</h4>
+          <ul>
+            <li><b>📺 Pantalla gran</b> (a la pissarra): per a la tele o el projector. Mostra la prova que toca segons l'hora, amb el castell, el dibuix de la pinya i la taula del tronc en gran. Canvia de prova amb ‹ › o les fletxes del teclat; <b>⛶</b> ocupa tota la pantalla i <b>Esc</b> surt.</li>
+            <li><b>🖨 Imprimeix</b> (a cada pinya): el castell, la data, el dibuix i la taula del tronc en un A4, sense menús ni botons. Per tenir-la en PDF, tria «Desa com a PDF».</li>
           </ul>
           <h4>Plantilles i castells objectiu</h4>
           <p>Les <Link to="/plantilles">plantilles</Link> són el dibuix de cada castell; quan crees una prova es fa servir la plantilla del mateix nom. Els <Link to="/castells-objectiu">castells objectiu</Link> són els castells que prepareu per a un tram de la temporada, amb la gent que hi aniria.</p>

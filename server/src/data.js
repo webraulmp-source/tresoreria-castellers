@@ -86,6 +86,8 @@ export async function deleteMember(id) {
   }
   await store.delete('members', id);
 }
+/** Lesió o baixa temporal vigent (marcada per la tècnica fins a una data; les caducades no compten) */
+export const lesioActiva = (m, avui = todayStr()) => !!(m?.lesio_fins && m.lesio_fins >= avui);
 /** Té compte per entrar a l'app: amb contrasenya o amb Google */
 export const teCompte = (m) => !!(m && (m.password_hash || m.google_sub));
 export async function countAdmins() { return (await store.query('members', { where: [['rol', '==', 'admin']] })).filter((m) => m.actiu && !m.bloquejat && teCompte(m)).length; }
@@ -225,7 +227,7 @@ export async function castellWithMembers(c, membresPre = null) {
     ...c,
     posicions: [...c.posicions].sort((a, b) => a.ordre - b.ordre).map((p) => {
       const m = p.member_id ? members.get(p.member_id) : null;
-      return { ...p, castell_id: c.id, member_nom: m ? nomMostrar(m) : null, alcada_cm: m?.alcada_cm ?? null, alcada_espatlla_cm: m?.alcada_espatlla_cm ?? null, alcada_mans_cm: m?.alcada_mans_cm ?? null };
+      return { ...p, castell_id: c.id, member_nom: m ? nomMostrar(m) : null, alcada_cm: m?.alcada_cm ?? null, alcada_espatlla_cm: m?.alcada_espatlla_cm ?? null, alcada_mans_cm: m?.alcada_mans_cm ?? null, ...(lesioActiva(m) ? { lesio: true } : {}) };
     }),
   };
 }

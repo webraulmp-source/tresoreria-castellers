@@ -141,9 +141,9 @@ export default function PinyaDiagram({ posicions, tab = 'tot', selectedIds, onSe
             const ref = p.grup === 'referencia';
             const html5 = arrossegaPersones && !draggable && !!p.member_id && !ref;
             return (
-              <div key={p.id} className={`pos ${p.grup} ${p.member_id ? 'assigned' : ''} ${sel ? 'sel' : ''} ${userId && p.member_id === userId ? 'me' : ''} ${p.disponibilitat && p.disponibilitat !== 'ok' ? `conflicte ${p.disponibilitat}` : ''} ${dropOn === p.id ? 'drop' : ''} ${marcats?.has(p.id) ? 'marcat' : ''} ${!p.member_id && forats?.has(p.id) ? 'forat' : ''}`}
+              <div key={p.id} className={`pos ${p.grup} ${p.member_id ? 'assigned' : ''} ${sel ? 'sel' : ''} ${userId && p.member_id === userId ? 'me' : ''} ${p.disponibilitat && p.disponibilitat !== 'ok' ? `conflicte ${p.disponibilitat}` : ''} ${dropOn === p.id ? 'drop' : ''} ${marcats?.has(p.id) ? 'marcat' : ''} ${!p.member_id && forats?.has(p.id) ? 'forat' : ''} ${p.lesio ? 'lesio' : ''}`}
                 style={{ left: `${p.x}%`, top: `${p.y}%`, '--pc': t[2], '--sz': p.mida || 1, transform: `translate(-50%, -50%) rotate(${rotText(p.rot)}deg)` }}
-                title={`${p.nom}${p.member_nom ? ` — ${p.member_nom}` : ''}${p.alcada_cm ? ` (${p.alcada_cm} cm)` : ''}${p.disponibilitat_text ? ` · ${p.disponibilitat_text}` : ''}${!p.member_id && forats?.has(p.id) ? ` · ⚠ ${forats.get(p.id)}` : ''}`}
+                title={`${p.nom}${p.member_nom ? ` — ${p.member_nom}` : ''}${p.alcada_cm ? ` (${p.alcada_cm} cm)` : ''}${p.disponibilitat_text ? ` · ${p.disponibilitat_text}` : ''}${p.lesio ? ' · 🩹 lesió o baixa temporal' : ''}${!p.member_id && forats?.has(p.id) ? ` · ⚠ ${forats.get(p.id)}` : ''}`}
                 draggable={html5} onDragStart={html5 ? (e) => { e.dataTransfer.setData(DRAG_POSICIO, p.id); e.dataTransfer.effectAllowed = 'move'; } : undefined}
                 onClick={(e) => { if (!dragging.current?.moved) onSelect?.(p, e); }} onPointerDown={onPointerDown(p)} {...dropProps(p)}>
                 {ref ? <span>📍 {p.etiqueta || p.nom}</span>

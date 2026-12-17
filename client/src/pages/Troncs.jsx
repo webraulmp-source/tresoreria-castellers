@@ -5,6 +5,7 @@ import { useAuth, canManagePinyes } from '../App.jsx';
 import { Spinner, Alert, useLoad, Modal, Input, Avatar, Pill, useToast } from '../components/ui.jsx';
 import { DRAG_MEMBRE } from '../components/PinyaDiagram.jsx';
 import { TroncTable, ResumImportacio } from './Pinya.jsx';
+import { lesionat, LesioPill } from '../components/Tecnica.jsx';
 
 const DRAG_TRONC = 'application/x-colla-tronc';
 const NOM_NIVELL = { 1: 'baix', 2: 'segon', 3: 'terç', 4: 'quart', 5: 'quint' };
@@ -122,7 +123,7 @@ export default function TroncsPage() {
   const ql = q.trim().toLowerCase();
   const casaMembre = (p) => ql && p.member_id && (membres.get(p.member_id)?.nom_mostrar || '').toLowerCase().includes(ql);
   const visibles = troncs.filter((t) => (!grup || t.grup === grup) && (!ql || `${t.nom} ${t.castell} ${t.grup || ''}`.toLowerCase().includes(ql) || t.posicions.some(casaMembre)));
-  const enriqueix = (t) => t.posicions.map((p) => { const m = p.member_id ? membres.get(p.member_id) : null; return { ...p, member_nom: m ? m.nom_mostrar : (p.member_id ? '?' : null), alcada_cm: m?.alcada_cm ?? null, alcada_espatlla_cm: m?.alcada_espatlla_cm ?? null }; });
+  const enriqueix = (t) => t.posicions.map((p) => { const m = p.member_id ? membres.get(p.member_id) : null; return { ...p, member_nom: m ? m.nom_mostrar : (p.member_id ? '?' : null), alcada_cm: m?.alcada_cm ?? null, alcada_espatlla_cm: m?.alcada_espatlla_cm ?? null, lesio: lesionat(m) }; });
   const panellMembres = (members.data || []).filter((m) => !mq || `${m.nom} ${m.cognoms} ${m.malnom} ${m.posicio_tronc}`.toLowerCase().includes(mq.toLowerCase()));
 
   // ── Selector d'una casella ──
@@ -162,6 +163,7 @@ export default function TroncsPage() {
           {visibles.map((t) => {
             const ple = t.posicions.filter((p) => p.member_id).length;
             const marcats = ql ? new Set(t.posicions.filter(casaMembre).map((p) => p.id)) : null;
+            const lesionats = t.posicions.map((p) => p.member_id && membres.get(p.member_id)).filter(lesionat);
             return (
               <div key={t.id} id={`tronc-${t.id}`} className="card tronc-card"
                 onDragOver={(e) => { if (e.dataTransfer.types.includes(DRAG_TRONC)) { e.preventDefault(); e.currentTarget.classList.add('drop'); } }}
@@ -174,6 +176,7 @@ export default function TroncsPage() {
                   <Pill>{t.castell}</Pill>
                   <span className="tiny muted">{ple}/{t.posicions.length}</span>
                 </div>
+                {lesionats.length > 0 && <div className="tronc-lesio" title={lesionats.map((m) => `${m.nom_mostrar}: fins al ${fmtShort(m.lesio_fins)}${m.lesio_motiu ? ` (${m.lesio_motiu})` : ''}`).join('\n')}>🩹 {lesionats.map((m) => m.nom_mostrar).join(', ')} {lesionats.length === 1 ? 'té una lesió' : 'tenen una lesió'}</div>}
                 <div className="tronc-accions">
                   <input className="tronc-grup" list="grups-troncs" placeholder="grup…" defaultValue={t.grup || ''} key={`g-${t.id}-${t.grup}`} onBlur={(e) => canviaGrup(t, e.target.value.trim())} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
                   <span className="grow" />
@@ -195,9 +198,10 @@ export default function TroncsPage() {
             <input placeholder="Cerca…" value={mq} onChange={(e) => setMq(e.target.value)} />
             <div className="pendents-llista">
               {panellMembres.map((m) => (
-                <div key={m.id} className={`pendent ${armat?.memberId === m.id ? 'actiu' : ''}`} draggable onDragStart={(e) => { e.dataTransfer.setData(DRAG_MEMBRE, m.id); e.dataTransfer.effectAllowed = 'copy'; }}
+                <div key={m.id} className={`pendent ${armat?.memberId === m.id ? 'actiu' : ''} ${lesionat(m) ? 'lesionat' : ''}`} draggable onDragStart={(e) => { e.dataTransfer.setData(DRAG_MEMBRE, m.id); e.dataTransfer.effectAllowed = 'copy'; }}
                   onClick={() => setArmat(armat?.memberId === m.id ? null : { memberId: m.id, nom: m.nom_mostrar })}>
                   <div className="grow" style={{ minWidth: 0 }}><div className="title">{m.nom_mostrar}</div><div className="tiny muted">{[m.posicio_tronc, espatlla(m) && `${espatlla(m)} cm`].filter(Boolean).join(' · ') || '—'}</div></div>
+                  <LesioPill m={m} curt />
                   {usos.get(m.id) ? <Pill>{usos.get(m.id)}</Pill> : null}
                 </div>
               ))}

@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { api, TIPUS_POSICIO, TIPUS_PINYA, GRUP_DEL_TIPUS, tipusPosicio, fmtShort, todayStr } from '../api.js';
+import { api, TIPUS_POSICIO, TIPUS_PINYA, GRUP_DEL_TIPUS, tipusPosicio, fmtShort, fmtLong, todayStr } from '../api.js';
 import { useAuth, canManagePinyes } from '../App.jsx';
 import { Spinner, Alert, useLoad, Modal, Avatar, Pill, useToast, Input, Select } from '../components/ui.jsx';
 import PinyaDiagram, { PESTANYES, alcadaUtil, DRAG_MEMBRE, DRAG_POSICIO } from '../components/PinyaDiagram.jsx';
+import { LesioPill, lesionat } from '../components/Tecnica.jsx';
 
 const NIVELL_NOM = { baix: 1, segon: 2, 'terç': 3, quart: 4, quint: 5, 'sisè': 6, 'setè': 7, 'vuitè': 8 };
 /** Pis d'una posició del tronc (per a castells creats abans que es desés el nivell, es dedueix del nom) */
@@ -73,6 +74,7 @@ export default function PinyaPage() {
   const tePinya = posicions.some((p) => !['tronc', 'canalla', 'canta'].includes(p.grup));
   const canta = posicions.filter((p) => p.grup === 'canta');
   const conflictes = castell.conflictes || [];
+  const lesionats = posicions.filter((p) => p.lesio);
   const dispo = new Map((ev.data?.respostes || []).map((r) => [r.member_id, r]));
   const dispoDe = (mid) => {
     const a = dispo.get(mid); const h = castell.hora || '';
@@ -178,7 +180,7 @@ export default function PinyaPage() {
   const membresPer = new Map((members.data || []).map((m) => [m.id, m]));
   // Pendents de col·locar: qui ve (o potser) i encara no té posició en aquest castell
   const pendents = (members.data || []).filter((m) => !assignedIds.has(m.id) && (isTram || confirmed.has(m.id) || dispo.get(m.id)?.resposta === 'potser') && (!pq || `${m.nom} ${m.cognoms} ${m.malnom}`.toLowerCase().includes(pq.toLowerCase())))
-    .sort((a, b) => (confirmed.has(b.id) ? 1 : 0) - (confirmed.has(a.id) ? 1 : 0) || a.nom_mostrar.localeCompare(b.nom_mostrar));
+    .sort((a, b) => lesionat(a) - lesionat(b) || (confirmed.has(b.id) ? 1 : 0) - (confirmed.has(a.id) ? 1 : 0) || a.nom_mostrar.localeCompare(b.nom_mostrar));
   const habituals = (m) => [m.posicio_tronc, ...(m.posicions_pinya || [])].filter(Boolean);
   // Caselles lliures on encaixa la persona triada (per ressaltar-les)
   const marcats = (() => {
@@ -191,7 +193,7 @@ export default function PinyaPage() {
     const h = habitualDe(p); if (!h) return [];
     let objectiu = null;
     if (esTronc(p) && p.nivell) { const v = posicions.filter((q) => q.id !== p.id && esTronc(q) && q.nivell === p.nivell && q.member_id).map((q) => alcadaUtil(q)?.v).filter(Boolean); if (v.length) objectiu = Math.round(v.reduce((a, b) => a + b, 0) / v.length); }
-    return (members.data || []).filter((m) => !assignedIds.has(m.id) && habituals(m).includes(h) && (isTram || dispoDe(m.id)[0] === 'ok'))
+    return (members.data || []).filter((m) => !assignedIds.has(m.id) && !lesionat(m) && habituals(m).includes(h) && (isTram || dispoDe(m.id)[0] === 'ok'))
       .map((m) => ({ m, dif: objectiu && espatlla(m) ? espatlla(m) - objectiu : null }))
       .sort((a, b) => (a.dif === null) - (b.dif === null) || Math.abs(a.dif || 0) - Math.abs(b.dif || 0) || a.m.nom_mostrar.localeCompare(b.m.nom_mostrar)).slice(0, 6)
       .map((x) => ({ ...x, objectiu }));
@@ -199,12 +201,16 @@ export default function PinyaPage() {
   const list = (members.data || []).filter((m) => (!onlyConfirmed || confirmed.has(m.id)) && (!filter || `${m.nom} ${m.cognoms} ${m.malnom}`.toLowerCase().includes(filter.toLowerCase())));
 
   return (
-    <div className="stack">
+    <div className="stack pinya-pagina">
       <div>
-        <Link to={isTram ? '/castells-objectiu' : `/esdeveniments/${id}`} className="small">‹ {ev.data?.titol}</Link>
+        <Link to={isTram ? '/castells-objectiu' : `/esdeveniments/${id}`} className="small no-imprimir">‹ {ev.data?.titol}</Link>
+        <div className="nomes-imprimir imprimir-cap">{ev.data?.titol}{ev.data?.data ? ` · ${fmtLong(ev.data.data)}` : ''}{castell.hora ? ` · ${castell.hora}` : ''}</div>
         <div className="row between">
           <h1>{castell.nom} <span className="muted" style={{ fontWeight: 400, fontSize: '1rem' }}>{castell.descripcio}</span></h1>
-          <Pill type={nAssigned === ocupables.length ? 'ok' : 'warn'}>{nAssigned}/{ocupables.length} posicions</Pill>
+          <div className="row" style={{ gap: '.4rem' }}>
+            <button className="btn sm ghost no-imprimir" onClick={() => window.print()} title="Imprimeix la pinya o desa-la en PDF (tria «Desa com a PDF» a la finestra d'impressió)">🖨 Imprimeix</button>
+            <Pill type={nAssigned === ocupables.length ? 'ok' : 'warn'}>{nAssigned}/{ocupables.length} posicions</Pill>
+          </div>
         </div>
         {castell.hora && <div className="small muted">⏰ Prova a les <b>{castell.hora}</b>{castell.neta ? ' · prova neta (de segons amunt)' : ''}</div>}
         {castell.publicat === 0 && !isTram && (
@@ -230,6 +236,7 @@ export default function PinyaPage() {
               </div>); })}
           </div>
         )}
+        {lesionats.length > 0 && <div className="alert warn">🩹 <b>{lesionats.length === 1 ? 'Una persona col·locada té' : `${lesionats.length} persones col·locades tenen`} una lesió o baixa temporal:</b> {lesionats.map((p) => `${p.member_nom} (${p.nom})`).join(' · ')}</div>}
         {conflictes.length > 0 && <div className="alert warn"><b>{conflictes.length} {conflictes.length === 1 ? 'persona col·locada no hi serà' : 'persones col·locades no hi seran'}{castell.hora ? ` a les ${castell.hora}` : ''}:</b> {conflictes.map((k) => `${k.nom} (${k.posicio}: ${k.text})`).join(' · ')}</div>}
       </div>
 
@@ -255,9 +262,10 @@ export default function PinyaPage() {
             <input placeholder="Cerca…" value={pq} onChange={(e) => setPq(e.target.value)} />
             <div className="pendents-llista">
               {pendents.map((m) => { const [st, tx] = isTram ? ['ok', ''] : dispoDe(m.id); return (
-                <div key={m.id} className={`pendent ${armat?.memberId === m.id && !armat.fromPos ? 'actiu' : ''}`} draggable onDragStart={(e) => { e.dataTransfer.setData(DRAG_MEMBRE, m.id); e.dataTransfer.effectAllowed = 'move'; }}
+                <div key={m.id} className={`pendent ${armat?.memberId === m.id && !armat.fromPos ? 'actiu' : ''} ${lesionat(m) ? 'lesionat' : ''}`} draggable onDragStart={(e) => { e.dataTransfer.setData(DRAG_MEMBRE, m.id); e.dataTransfer.effectAllowed = 'move'; }}
                   onClick={() => setArmat(armat?.memberId === m.id ? null : { memberId: m.id, nom: m.nom_mostrar })} title="Arrossega-la a una casella, o toca-la i després toca la casella">
                   <div className="grow" style={{ minWidth: 0 }}><div className="title">{m.nom_mostrar}</div><div className="tiny muted">{[habituals(m).join(', '), espatlla(m) && `${espatlla(m)} cm`].filter(Boolean).join(' · ') || 'sense posició habitual'}</div></div>
+                  <LesioPill m={m} curt />
                   {st !== 'ok' || (tx && tx !== 've') ? <Pill type={st === 'no' ? 'bad' : st === 'sense' ? '' : 'warn'}>{tx}</Pill> : null}
                 </div>); })}
               {pendents.length === 0 && <div className="tiny muted">{pq ? 'Ningú coincideix.' : 'Tothom qui ve ja està col·locat 🎉'}</div>}
@@ -349,6 +357,7 @@ export default function PinyaPage() {
                     <Avatar name={m.nom_mostrar} />
                     <div className="grow"><div className="title">{m.nom_mostrar}</div><div className="tiny muted">{[m.posicio_tronc, ...(m.posicions_pinya || [])].filter(Boolean).join(', ')}{mesures(m) ? ` · ${mesures(m)}` : ''}</div></div>
                     {!isTram && (() => { const [st, tx] = dispoDe(m.id); return st === 'ok' && tx === 've' ? null : <Pill type={st === 'no' ? 'bad' : st === 'sense' ? '' : 'warn'}>{tx}</Pill>; })()}
+                    <LesioPill m={m} />
                     {assignedIds.has(m.id) && <Pill>ja col·locat</Pill>}
                   </div>
                 ))}
@@ -523,7 +532,7 @@ export function TroncTable({ posicions, sel, setSel, userId, mode = 'complet', f
   const cell = (p, extra = null) => {
     const h = alcadaUtil(p);
     return (
-      <div key={p.id} className={`cell ${sel?.id === p.id ? 'sel' : ''} ${p.member_id === userId ? 'me' : ''} ${marcats?.has(p.id) ? 'marcat' : ''} ${!p.member_id && forats?.has(p.id) ? 'forat' : ''}`} onClick={() => setSel?.(p)} title={!p.member_id && forats?.has(p.id) ? `${p.nom} · ⚠ ${forats.get(p.id)}` : p.nom}
+      <div key={p.id} className={`cell ${sel?.id === p.id ? 'sel' : ''} ${p.member_id === userId ? 'me' : ''} ${marcats?.has(p.id) ? 'marcat' : ''} ${!p.member_id && forats?.has(p.id) ? 'forat' : ''} ${p.lesio ? 'lesio' : ''}`} onClick={() => setSel?.(p)} title={!p.member_id && forats?.has(p.id) ? `${p.nom} · ⚠ ${forats.get(p.id)}` : `${p.nom}${p.lesio ? ' · 🩹 lesió o baixa temporal' : ''}`}
         draggable={acceptaDrop && !!p.member_id} onDragStart={acceptaDrop && p.member_id ? (e) => { e.dataTransfer.setData(DRAG_POSICIO, p.id); e.dataTransfer.effectAllowed = 'move'; } : undefined}
         onDragOver={acceptaDrop ? (e) => { const t = e.dataTransfer.types; if (t.includes(DRAG_MEMBRE) || t.includes(DRAG_POSICIO)) { e.preventDefault(); e.currentTarget.classList.add('drop'); } } : undefined}
         onDragLeave={acceptaDrop ? (e) => e.currentTarget.classList.remove('drop') : undefined}

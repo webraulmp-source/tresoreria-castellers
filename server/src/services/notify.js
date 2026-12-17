@@ -14,6 +14,7 @@ export const NOTIF_TYPES = {
   missatge: 'Missatges de la junta i la tècnica',
   cotxe: 'Compartir cotxe: algú s\'apunta al teu cotxe o canvia el teu lloc',
   anunci: 'Anuncis del tauler (només quan qui publica tria avisar)',
+  baixa_pinya: 'Baixes de gent col·locada a les pinyes (tècnica)',
 };
 export const DEFAULT_PREFS = {
   canals: { email: true, push: true, whatsapp: false },

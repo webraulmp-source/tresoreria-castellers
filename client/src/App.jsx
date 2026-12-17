@@ -17,6 +17,7 @@ const CalendarPage = lazy(() => import('./pages/Calendar.jsx'));
 const EventPage = lazy(() => import('./pages/Event.jsx'));
 const EventForm = lazy(() => import('./pages/EventForm.jsx'));
 const PinyaPage = lazy(() => import('./pages/Pinya.jsx'));
+const PantallaGranPage = lazy(() => import('./pages/PantallaGran.jsx'));
 const MembersPage = lazy(() => import('./pages/Members.jsx'));
 const MemberPage = lazy(() => import('./pages/Member.jsx'));
 const NotificationsPage = lazy(() => import('./pages/Notifications.jsx'));
@@ -106,6 +107,7 @@ export default function App() {
               <Route path="/esdeveniments/:id" element={<EventPage />} />
               <Route path="/esdeveniments/:id/edita" element={<EventForm />} />
               <Route path="/esdeveniments/:id/pinyes/:cid" element={<PinyaPage />} />
+              <Route path="/esdeveniments/:id/pantalla" element={<PantallaGranPage />} />
               <Route path="/membres" element={<MembersPage />} />
               <Route path="/membres/nou" element={<MemberPage />} />
               <Route path="/membres/:id" element={<MemberPage />} />
